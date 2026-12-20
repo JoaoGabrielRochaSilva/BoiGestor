@@ -3,20 +3,16 @@ const express = require("express");
 const router = express.Router();
 
 const usuarioController = require("../controllers/usuarioController");
+const { exigirSessao, exigirPropriaConta } = require("../middlewares/sessao");
 
-// Lista todos os usuários
-router.get("/", usuarioController.listar);
-
-// Busca um usuário pelo ID
-router.get("/:id", usuarioController.buscarPorId);
-
-// Cadastra um novo usuário
+// Mantém o cadastro público de contas novas.
 router.post("/", usuarioController.cadastrar);
+router.use(exigirSessao);
 
-// Atualiza um usuário
-router.put("/:id", usuarioController.atualizar);
-
-// Remove um usuário
-router.delete("/:id", usuarioController.remover);
+// A lista e as operações por ID ficam limitadas ao perfil autenticado.
+router.get("/", usuarioController.listar);
+router.get("/:id", exigirPropriaConta, usuarioController.buscarPorId);
+router.put("/:id", exigirPropriaConta, usuarioController.atualizar);
+router.delete("/:id", exigirPropriaConta, usuarioController.remover);
 
 module.exports = router;

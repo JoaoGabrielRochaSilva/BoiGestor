@@ -1,65 +1,60 @@
 const { ObjectId } = require("mongodb");
 const { getDB } = require("../config/database");
 
+// Aceita referências antigas em ObjectId e as atuais em texto, sempre da mesma conta.
+function filtroUsuario(usuarioId) {
+    return { usuario_id: { $in: [usuarioId, ObjectId.createFromHexString(usuarioId)] } };
+}
+
 async function listar(usuarioId) {
-    const db = getDB();
-
-    const filtro = usuarioId
-        ? { usuario_id: usuarioId }
-        : {};
-
-    return await db.collection("bois")
-        .find(filtro)
-        .toArray();
+    return getDB().collection("bois").find(filtroUsuario(usuarioId)).toArray();
 }
 
-async function buscarPorId(id) {
-    const db = getDB();
-
-    return await db.collection("bois")
-        .findOne({ _id: new ObjectId(id) });
-}
-
-async function buscarPorIDAnimal(idAnimal, usuarioId) {
-    const db = getDB();
-
-    return await db.collection("bois").findOne({
-        ID: idAnimal,
-        usuario_id: usuarioId
-    });
-}
-
-async function cadastrar(dados) {
-    const db = getDB();
-
-    const resultado = await db.collection("bois")
-        .insertOne(dados);
-
-    return {
-        _id: resultado.insertedId,
-        ...dados
-    };
-}
-
-async function atualizar(id, dados) {
-    const db = getDB();
-
-    return await db.collection("bois").updateOne(
-        { _id: new ObjectId(id) },
-        { $set: dados }
+async function buscarPorId(id, usuarioId, session) {
+    return getDB().collection("bois").findOne(
+        { _id: new ObjectId(id), ...filtroUsuario(usuarioId) },
+        { session }
     );
 }
 
-async function remover(id) {
-    const db = getDB();
+async function buscarPorIds(ids, usuarioId, session) {
+    return getDB().collection("bois").find(
+        { _id: { $in: ids }, ...filtroUsuario(usuarioId) },
+        { session, projection: { nome: 1, ID: 1 } }
+    ).toArray();
+}
 
-    return await db.collection("bois")
-        .deleteOne({ _id: new ObjectId(id) });
+async function buscarPorIDAnimal(idAnimal, usuarioId, session) {
+    return getDB().collection("bois").findOne(
+        { ID: idAnimal, ...filtroUsuario(usuarioId) },
+        { session }
+    );
+}
+
+async function cadastrar(dados) {
+    const resultado = await getDB().collection("bois").insertOne(dados);
+    return { _id: resultado.insertedId, ...dados };
+}
+
+async function atualizar(id, usuarioId, dados, session) {
+    return getDB().collection("bois").updateOne(
+        { _id: new ObjectId(id), ...filtroUsuario(usuarioId) },
+        { $set: dados },
+        { session }
+    );
+}
+
+async function remover(id, usuarioId, session) {
+    return getDB().collection("bois").deleteOne(
+        { _id: new ObjectId(id), ...filtroUsuario(usuarioId) },
+        { session }
+    );
 }
 
 module.exports = {
     listar,
     buscarPorId,
+    buscarPorIds,
     buscarPorIDAnimal,
     cadastrar,
     atualizar,

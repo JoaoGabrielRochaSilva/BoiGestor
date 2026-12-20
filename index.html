@@ -21,6 +21,8 @@
     <script src="scripts/login.js"></script>
     <script src="scripts/dados.js"></script>
     <script src="scripts/interface.js"></script>
+    <script src="scripts/vacinacaoDados.js"></script>
+    <script src="scripts/vacinacaoInterface.js"></script>
     <script src="scripts/navegacao.js"></script>
 </head>
 <body>
@@ -162,14 +164,6 @@
                         <input type="text" name="tipo" id="tipo" autocomplete="off" placeholder="Ex: Reprodutor">
                     </p>
                     <p>
-                        <label for="vacina">Vacina</label>
-                        <select name="vacina" id="vacina">
-                            <option value="Em dia" selected>Em dia</option>
-                            <option value="Pendente">Pendente</option>
-                            <option value="Atrasada">Atrasada</option>
-                        </select>
-                    </p>
-                    <p>
                         <label for="producao">Produção</label>
                         <select name="producao" id="producao">
                             <option value="Normal" selected>Normal</option>
@@ -222,7 +216,7 @@
     </div>
 </dialog>
 
-        <div id="menu-EditaRemove" class="oculto">
+        <div id="menu-EditaRemove" class="oculto menu-acoes-registro">
             <button type="button" command="show-modal" commandfor="editarModal" onclick="editarTela()"><i class="fa-regular fa-pen-to-square"></i> Editar Animal</button>
             <button type="button" command="show-modal" commandfor="linhaDoTempo" onclick="linhaDoTempo()"><i class="fa-solid fa-magnifying-glass-chart"></i> Linha do Tempo</button>
             <button type="button" command="show-modal" commandfor="removerModal"><i class="fa-regular fa-trash-can"></i> Remover Animal</button>
@@ -248,14 +242,6 @@
                     <p>
                         <label for="tipoEdite">Tipo</label>
                         <input type="text" name="tipoEdite" id="tipoEdite" autocomplete="off" placeholder="Ex: Reprodutor">
-                    </p>
-                    <p>
-                        <label for="vacinaEdite">Vacina</label>
-                        <select name="vacinaEdite" id="vacinaEdite">
-                            <option value="Em dia" selected>Em dia</option>
-                            <option value="Pendente">Pendente</option>
-                            <option value="Atrasada">Atrasada</option>
-                        </select>
                     </p>
                     <p>
                         <label for="producaoEdite">Produção</label>
@@ -347,8 +333,23 @@
             <h1>Vacinação</h1>
             <h2>Controle sanitário do rebanho</h2>
 
-            <div id="resumoVacinação">
+            <p id="mensagemVacinacao" class="retorno-vacinacao" role="status"></p>
+            <button type="button" id="recarregarVacinacao" hidden>Tentar novamente</button>
+            <a id="entrarVacinacao" href="Login/login.html" hidden>Entrar novamente</a>
 
+            <div id="resumoVacinação" aria-label="Resumo das aplicações"></div>
+
+            <button type="button" id="abrirCadastroVacina" disabled>
+                <i class="fa-regular fa-square-plus" aria-hidden="true"></i> Cadastrar Vacina
+            </button>
+            <div class="divtable tabela-vacinacao" id="catalogoVacinacao">
+                <h1>Vacinas cadastradas</h1>
+                <div>
+                    <table id="tabelaCatalogoVacinas" aria-label="Vacinas cadastradas">
+                        <thead><tr><th>Vacina</th><th>Fabricante</th><th>Doença-alvo</th><th data-sortable="false">Observações</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
             </div>
 
             <div class="img" id="imgVacinacao">
@@ -357,9 +358,139 @@
                     Protegendo o que Move o Brasil — Mantenha a saúde do seu rebanho com tecnologia e organização.
                 </p>
             </div>
+
+            <button type="button" id="abrirCadastroLote" disabled>
+                <i class="fa-regular fa-square-plus" aria-hidden="true"></i> Cadastrar Lote
+            </button>
+            <div class="divtable tabela-vacinacao" id="lotesVacinacao">
+                <h1>Lotes de vacinação</h1>
+                <div>
+                    <table id="tabelaLotesVacinacao" aria-label="Lotes de vacinação">
+                        <thead>
+                            <tr><th>Lote</th><th>Vacina</th><th>Animais</th><th>Doses por animal</th><th>Intervalo</th><th>Aplicadas</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="divtable tabela-vacinacao" id="controleVacinacao">
+                <h1><i class="fa-solid fa-syringe" aria-hidden="true"></i> Aplicações por animal</h1>
+                <button type="button" id="abrirFiltroVacinacao"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filtrar</button>
+                <div>
+                    <table id="tableVacina" aria-label="Aplicações por animal">
+                        <thead>
+                            <tr><th>Animal</th><th>Raça</th><th>Tipo</th><th data-sortable="false">Aplicações por status</th><th>Próxima aplicação</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="menuAcoesVacinacao" class="menu-acoes-registro" popover="auto" aria-label="Ações do registro">
+                <button type="button" id="editarCadastroVacinacao"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> <span>Editar</span></button>
+                <button type="button" id="verAplicacoesLote"><i class="fa-solid fa-syringe" aria-hidden="true"></i> Ver aplicações</button>
+                <button type="button" id="excluirCadastroVacinacao"><i class="fa-regular fa-trash-can" aria-hidden="true"></i> <span>Excluir</span></button>
+            </div>
+
+            <dialog id="cadastroVacina" class="dialog-vacinacao" aria-labelledby="tituloCadastroVacina">
+                <button type="button" data-fechar-vacinacao aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloCadastroVacina"><i class="fa-regular fa-square-plus" aria-hidden="true"></i> <span>Cadastrar Vacina</span></h2>
+                <form id="formCadastroVacina">
+                    <p>
+                        <label for="nomeVacina">Nome da vacina</label>
+                        <input id="nomeVacina" name="nome" maxlength="100" required>
+                    </p>
+                    <p>
+                        <label for="fabricanteVacina">Fabricante (opcional)</label>
+                        <input id="fabricanteVacina" name="fabricante" maxlength="100">
+                    </p>
+                    <p class="campo-vacinacao-inteiro">
+                        <label for="doencaAlvoVacina">Doença-alvo (opcional)</label>
+                        <input id="doencaAlvoVacina" name="doenca_alvo" maxlength="150">
+                    </p>
+                    <p class="campo-vacinacao-inteiro">
+                        <label for="observacoesVacina">Observações (opcional)</label>
+                        <textarea id="observacoesVacina" name="observacoes" rows="3" maxlength="1000"></textarea>
+                    </p>
+                    <p class="campo-vacinacao-inteiro"><button type="submit">Cadastrar Vacina</button></p>
+                </form>
+            </dialog>
+
+            <dialog id="cadastroLote" class="dialog-vacinacao" aria-labelledby="tituloCadastroLote">
+                <button type="button" data-fechar-vacinacao aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloCadastroLote"><i class="fa-regular fa-square-plus" aria-hidden="true"></i> <span>Cadastrar Lote</span></h2>
+                <p id="ajudaEdicaoLote" hidden>O lote mantém os animais já vinculados e as datas das doses já geradas. A data da primeira dose vale para os animais acrescentados.</p>
+                <form id="formCadastroLote">
+                    <p>
+                        <label for="nomeLoteVacinacao">Nome do lote</label>
+                        <input id="nomeLoteVacinacao" name="nome" maxlength="100" required>
+                    </p>
+                    <p>
+                        <label for="vacinaLote">Vacina</label>
+                        <select id="vacinaLote" name="vacina_id" required></select>
+                    </p>
+                    <p>
+                        <label for="dosesLoteVacinacao">Doses por animal</label>
+                        <input id="dosesLoteVacinacao" name="quantidade_doses" type="number" min="1" step="1" value="1" required>
+                    </p>
+                    <p>
+                        <label for="intervaloLoteVacinacao">Intervalo entre doses (dias)</label>
+                        <input id="intervaloLoteVacinacao" name="intervalo_dias" type="number" min="1" step="1" required disabled>
+                    </p>
+                    <p>
+                        <label for="primeiraDoseLote">Data da primeira dose</label>
+                        <input id="primeiraDoseLote" name="data_primeira_dose" type="date" required>
+                    </p>
+                    <fieldset class="animais-lote-vacinacao">
+                        <legend>Animais do lote</legend>
+                        <label for="buscarAnimalLote">Buscar por nome ou identificação</label>
+                        <input type="search" id="buscarAnimalLote" autocomplete="off">
+                        <div id="opcoesAnimaisLote"></div>
+                        <p id="selecaoAnimaisLote" role="status"></p>
+                    </fieldset>
+                    <p class="campo-vacinacao-inteiro"><button type="submit">Cadastrar Lote</button></p>
+                </form>
+            </dialog>
+
+            <dialog id="confirmarExclusaoVacinacao" class="dialog-vacinacao" aria-labelledby="tituloExclusaoVacinacao">
+                <button type="button" data-fechar-vacinacao aria-label="Cancelar exclusão"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloExclusaoVacinacao"></h2>
+                <p id="descricaoExclusaoVacinacao"></p>
+                <form id="formExclusaoVacinacao">
+                    <p class="campo-vacinacao-inteiro"><button type="submit" data-texto-envio="Excluindo…">Confirmar exclusão</button></p>
+                </form>
+            </dialog>
+
+            <dialog id="detalhesVacinacao" class="dialog-vacinacao dialog-aplicacoes-vacinacao" aria-labelledby="tituloDetalhesVacinacao">
+                <button type="button" data-fechar-vacinacao aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloDetalhesVacinacao">Aplicações</h2>
+                <p id="resumoDetalhesVacinacao"></p>
+                <div class="rolagem-aplicacoes-vacinacao">
+                    <table id="tabelaDetalhesVacinacao" aria-label="Detalhes das aplicações">
+                        <thead>
+                            <tr><th>Animal</th><th>Vacina</th><th>Lote</th><th>Dose</th><th>Prevista</th><th>Aplicada</th><th>Status</th><th data-sortable="false">Ações</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </dialog>
+
+            <dialog id="editarAplicacaoVacinacao" class="dialog-vacinacao" aria-labelledby="tituloEditarAplicacao">
+                <button type="button" data-fechar-vacinacao aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloEditarAplicacao"></h2>
+                <p id="resumoEditarAplicacao"></p>
+                <form id="formEditarAplicacao">
+                    <p class="campo-vacinacao-inteiro">
+                        <label for="dataEditarAplicacao" id="labelDataEditarAplicacao">Data</label>
+                        <input id="dataEditarAplicacao" name="data" type="date" required>
+                    </p>
+                    <p class="campo-vacinacao-inteiro"><button type="submit">Salvar</button></p>
+                </form>
+            </dialog>
         </div>
 
-        <div class="mensagem" popover="manual">
+        <div class="mensagem" popover="manual" role="status">
             
         </div>
 
@@ -394,6 +525,7 @@
                             <option value="Todos" selected>Todos</option>
                             <option value="Em dia">Em dia</option>
                             <option value="Pendente">Pendente</option>
+                            <option value="Aplicar hoje">Aplicar hoje</option>
                             <option value="Atrasada">Atrasada</option>
                         </select>
                     </p>

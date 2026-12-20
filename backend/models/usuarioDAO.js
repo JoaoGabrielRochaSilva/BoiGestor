@@ -1,15 +1,11 @@
 const { ObjectId } = require("mongodb");
 const { getDB } = require("../config/database");
 
-// Lista todos os usuários cadastrados
-async function listar() {
-    const db = getDB();
-
-    const usuarios = await db.collection("usuarios")
-        .find({})
-        .toArray();
-
-    return usuarios;
+// Confirma que a conta da sessão continua cadastrada, sem carregar dados do perfil.
+async function existe(id) {
+    const conta = await getDB().collection("usuarios")
+        .findOne({ _id: new ObjectId(id) }, { projection: { _id: 1 } });
+    return Boolean(conta);
 }
 
 // Busca um usuário pelo ID
@@ -69,7 +65,7 @@ async function remover(id) {
 }
 
 module.exports = {
-    listar,
+    existe,
     buscarPorId,
     buscarPorUsuario,
     cadastrar,

@@ -21,13 +21,14 @@ async function validarUser(usuario, senha) {
 
         const resultado = await resposta.json();
 
-        if (!resposta.ok || !resultado.success) {
+        if (!resposta.ok || !resultado.success || !resultado.token) {
             return false;
         }
 
         userCorreto = resultado.usuario;
 
         localStorage.setItem("usuario_id", userCorreto.id);
+        localStorage.setItem("sessao_vacinacao", resultado.token);
 
         return true;
 
@@ -63,6 +64,7 @@ async function login() {
 function loginOut() {
     localStorage.removeItem("logado");
     localStorage.removeItem("usuario_id");
+    localStorage.removeItem("sessao_vacinacao");
 
     userCorreto = null;
 

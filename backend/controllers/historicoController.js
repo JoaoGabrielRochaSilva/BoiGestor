@@ -1,17 +1,21 @@
+const { ObjectId } = require("mongodb");
+const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
 
 async function listarPorBoi(req, res) {
     try {
         const { boi_id } = req.params;
 
-        if (!boi_id?.trim()) {
+        if (!ObjectId.isValid(boi_id)) {
             return res.status(400).json({
                 success: false,
-                message: "Informe o ID do animal."
+                message: "Informe um ID de animal válido."
             });
         }
 
-        const historico = await historicoDAO.buscarPorBoiId(boi_id.trim());
+        const boi = await boiDAO.buscarPorId(boi_id, req.usuarioId);
+        if (!boi) return res.status(404).json({ success: false, message: "Animal não encontrado." });
+        const historico = await historicoDAO.buscarPorBoiId(boi._id.toString(), req.usuarioId);
 
         // Mantém o retorno como array, conforme o funcionamento original.
         return res.status(200).json(
@@ -32,7 +36,6 @@ async function cadastrar(req, res) {
     try {
         const {
             boi_id,
-            usuario_id,
             peso,
             producao,
             alimentacao,
@@ -41,13 +44,13 @@ async function cadastrar(req, res) {
         } = req.body || {};
 
         if (
-            !boi_id?.trim() ||
-            !usuario_id ||
+            typeof boi_id !== "string" ||
+            !ObjectId.isValid(boi_id.trim()) ||
             peso === undefined ||
             peso === null ||
             String(peso).trim() === "" ||
-            !producao?.trim() ||
-            !alimentacao?.trim()
+            typeof producao !== "string" || !producao.trim() ||
+            typeof alimentacao !== "string" || !alimentacao.trim()
         ) {
             return res.status(400).json({
                 success: false,
@@ -65,11 +68,14 @@ async function cadastrar(req, res) {
         }
 
         let dataRegistro = new Date();
+        const dataCivil = typeof data_alteracao === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data_alteracao)
+            ? data_alteracao
+            : null;
 
         if (data_alteracao !== undefined && data_alteracao !== null) {
             dataRegistro = new Date(data_alteracao);
 
-            if (Number.isNaN(dataRegistro.getTime())) {
+            if (Number.isNaN(dataRegistro.getTime()) || (dataCivil && dataRegistro.toISOString().slice(0, 10) !== dataCivil)) {
                 return res.status(400).json({
                     success: false,
                     message: "Informe uma data válida para o histórico."
@@ -77,14 +83,18 @@ async function cadastrar(req, res) {
             }
         }
 
+        const boi = await boiDAO.buscarPorId(boi_id.trim(), req.usuarioId);
+        if (!boi) return res.status(404).json({ success: false, message: "Animal não encontrado." });
+
         const novoHistorico = {
-            boi_id: boi_id.trim(),
-            usuario_id,
+            boi_id: boi._id.toString(),
+            usuario_id: req.usuarioId,
             peso: pesoNumerico,
             producao: producao.trim(),
             alimentacao: alimentacao.trim(),
             data_alteracao: dataRegistro,
-            tipo_registro: tipo_registro?.trim() || "manual"
+            ...(dataCivil ? { data_registro: dataCivil } : {}),
+            tipo_registro: (typeof tipo_registro === "string" ? tipo_registro.trim() : "") || "manual"
         };
 
         const historicoSalvo = await historicoDAO.registrar(novoHistorico);
