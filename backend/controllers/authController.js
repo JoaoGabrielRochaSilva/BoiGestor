@@ -1,5 +1,6 @@
 const bcrypt = require("bcrypt");
 const usuarioDAO = require("../models/usuarioDAO");
+const { criarSessao } = require("../middlewares/sessao");
 
 async function login(req, res) {
     try {
@@ -63,6 +64,7 @@ async function login(req, res) {
         return res.status(200).json({
             success: true,
             message: "Login realizado com sucesso!",
+            token: criarSessao(usuarioEncontrado._id.toString()),
             usuario: formatarUsuario(usuarioEncontrado)
         });
 

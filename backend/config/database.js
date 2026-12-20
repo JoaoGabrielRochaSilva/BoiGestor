@@ -28,7 +28,13 @@ function getDB() {
     return db;
 }
 
+// Agrupa escritas relacionadas e libera a sessão mesmo quando o banco precisa reverter a operação.
+async function executarTransacao(operacao) {
+    return client.withSession(session => session.withTransaction(operacao));
+}
+
 module.exports = {
     conectarBanco,
-    getDB
+    getDB,
+    executarTransacao
 };

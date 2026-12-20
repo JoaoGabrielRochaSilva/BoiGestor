@@ -1,9 +1,9 @@
 /*
-    Busca todos os usuários cadastrados no sistema.
+    Busca o perfil disponível para a sessão atual.
 */
 async function buscarUsuarios() {
     try {
-        const resposta = await fetch(`${API_BASE_URL}/usuarios`);
+        const resposta = await requisitarComSessao("/usuarios");
 
         const resultado = await resposta.json();
 

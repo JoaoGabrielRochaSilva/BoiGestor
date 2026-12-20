@@ -3,13 +3,13 @@ const bcrypt = require("bcrypt");
 
 const usuarioDAO = require("../models/usuarioDAO");
 
-// Lista todos os usuários cadastrados
+// Preserva o formato de lista, limitado à conta da sessão.
 async function listar(req, res) {
     try {
-        const usuarios = await usuarioDAO.listar();
+        const usuario = await usuarioDAO.buscarPorId(req.usuarioId);
 
         return res.status(200).json(
-            usuarios.map(formatarUsuario)
+            usuario ? [formatarUsuario(usuario)] : []
         );
 
     } catch (erro) {
@@ -285,11 +285,9 @@ async function remover(req, res) {
 function formatarUsuario(doc) {
     if (!doc) return doc;
 
-    const { _id, senha, ...resto } = doc;
-
     return {
-        id: _id.toString(),
-        ...resto
+        id: doc._id.toString(),
+        username: doc.username
     };
 }
 

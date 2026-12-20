@@ -18,6 +18,8 @@ const boiRoutes = require("./routes/boiRoutes");
 const usuarioRoutes = require("./routes/usuarioRoutes");
 const authRoutes = require("./routes/authRoutes");
 const historicoRoutes = require("./routes/historicoRoutes");
+const vacinacaoRoutes = require("./routes/vacinacaoRoutes");
+const vacinacaoDAO = require("./models/vacinacaoDAO");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -52,12 +54,14 @@ app.use("/api/auth", authRoutes);
 
 // Rotas do histórico.
 app.use("/api/historico", historicoRoutes);
+app.use("/api/vacinacao", vacinacaoRoutes);
 
 
 // Conecta ao MongoDB antes de iniciar o servidor.
 async function iniciarServidor() {
     try {
         await conectarBanco();
+        await vacinacaoDAO.prepararColecoes();
 
         app.listen(PORT, () => {
             console.log(`Servidor rodando em http://localhost:${PORT}`);

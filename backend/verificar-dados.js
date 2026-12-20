@@ -27,11 +27,9 @@ async function verificar() {
 
         console.log(`👤 usuarios: ${totalUsuarios} documento(s)`);
         console.log(`🐮 bois: ${totalBois} documento(s)`);
-
-        const exemploUsuario = await db.collection("usuarios").findOne();
-        console.log("\nExemplo de usuário salvo:", exemploUsuario);
     } catch (erro) {
-        console.error("❌ Erro:", erro);
+        console.error("❌ Não foi possível verificar o banco.", erro.name, erro.code || "");
+        process.exitCode = 1;
     } finally {
         await client.close();
     }
