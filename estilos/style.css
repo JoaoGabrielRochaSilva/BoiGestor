@@ -74,7 +74,7 @@ header > #cabeçalho > #titulo > h2 {
 }
 
 /*=========== Configurações da navegação do site ===========*/
-nav {
+header > nav {
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -82,7 +82,7 @@ nav {
     padding: 10px 8px;
 }
 
-nav > button, #menu-hamburguer > button {
+header > nav > button, #menu-hamburguer > button {
     text-align: left;
     background-color: #15281F;
     font-size: 0.95em;
@@ -94,22 +94,22 @@ nav > button, #menu-hamburguer > button {
     transition: 0.4s;
 }
 
-nav > button > i, #menu-hamburguer > button > i {
+header > nav > button > i, #menu-hamburguer > button > i {
     font-size: 1.3em;
 }
 
-nav > button > span {
+header > nav > button > span {
     margin-left: 5px;
 }
 
-nav > button:hover, #menu-hamburguer > button:hover {
+header > nav > button:hover, #menu-hamburguer > button:hover {
     cursor: pointer;
     color: white;
     background-color: #1B3127;
     border-radius: 12px;
 }
 
-nav > button:focus, #menu-hamburguer > button:focus {
+header > nav > button:focus, #menu-hamburguer > button:focus {
     color: #A0C856;
     background-color: #22392F;
     border-radius: 12px;   
