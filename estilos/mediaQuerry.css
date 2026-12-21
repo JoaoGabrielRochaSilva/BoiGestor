@@ -148,8 +148,25 @@
         display: flex;
     }
 
-    nav {
+    header > nav {
         display: none;
+    }
+
+    .datatable-wrapper .datatable-bottom {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px 12px;
+    }
+
+    .datatable-wrapper .datatable-bottom::after {
+        content: none;
+    }
+
+    .datatable-wrapper .datatable-pagination-list {
+        display: flex;
+        flex-wrap: wrap;
     }
 
     div#footerMenu {

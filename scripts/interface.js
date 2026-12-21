@@ -312,7 +312,7 @@ function encolherMenu(bot) {
     let body = $("body");
     let titulo = $("#titulo");
     let spanMenu = $(".span-menu");
-    let nav = $("nav");
+    let nav = $("header > nav");
     
     // Encolher menu
     if (bot.classList[0] == `left`) {

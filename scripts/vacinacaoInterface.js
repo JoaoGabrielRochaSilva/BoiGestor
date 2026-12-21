@@ -457,6 +457,7 @@ const vacinacaoInterface = (() => {
         leituraDisponivel = false;
         atualizarBotoes();
         mostrarRecuperacao();
+        elemento("resumoVacinação").hidden = true;
         const orientacao = elemento("mensagemVacinacao");
         orientacao.textContent = "Carregando vacinação…";
         carregamento = (async () => {
