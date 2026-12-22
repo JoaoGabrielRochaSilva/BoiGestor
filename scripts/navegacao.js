@@ -4,6 +4,19 @@
 
 // Verifica se o user esta logado
 $(window).ready(function() {
+    for (const botao of document.querySelectorAll("button[data-aba]")) {
+        botao.addEventListener("click", () => clicou(botao.dataset.aba));
+    }
+
+    const acoes = new Map(Object.entries({
+        loginOut, encolherMenu, adicionar, editarTela, linhaDoTempo,
+        Salvar, removerAnimal, aplicarFiltro, limparFiltro
+    }));
+    for (const botao of document.querySelectorAll("button[data-acao]")) {
+        const acao = acoes.get(botao.dataset.acao);
+        if (acao) botao.addEventListener("click", () => acao(botao));
+    }
+
     let logado = localStorage.getItem("logado");
 
     if (logado !== "true") {

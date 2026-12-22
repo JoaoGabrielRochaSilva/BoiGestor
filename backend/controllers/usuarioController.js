@@ -1,7 +1,10 @@
+const { responderErro } = require("../middlewares/erros");
 const { ObjectId } = require("mongodb");
-const bcrypt = require("bcrypt");
+const { erroSenhaNova, verificarSenha, gerarHash } = require("../utils/senhas");
 
 const usuarioDAO = require("../models/usuarioDAO");
+
+const mensagemEmailDuplicado = "Este e-mail já está cadastrado.";
 
 // Preserva o formato de lista, limitado à conta da sessão.
 async function listar(req, res) {
@@ -15,10 +18,7 @@ async function listar(req, res) {
     } catch (erro) {
         console.error("Erro ao listar usuários:", erro);
 
-        return res.status(500).json({
-            success: false,
-            message: "Não foi possível listar os usuários."
-        });
+        return responderErro(res, 500, "Não foi possível listar os usuários.");
     }
 }
 
@@ -29,19 +29,13 @@ async function buscarPorId(req, res) {
 
         // Validação do ID
         if (!ObjectId.isValid(id)) {
-            return res.status(400).json({
-                success: false,
-                message: "ID do usuário inválido."
-            });
+            return responderErro(res, 400, "ID do usuário inválido.");
         }
 
         const usuario = await usuarioDAO.buscarPorId(id);
 
         if (!usuario) {
-            return res.status(404).json({
-                success: false,
-                message: "Usuário não encontrado."
-            });
+            return responderErro(res, 404, "Usuário não encontrado.");
         }
 
         return res.status(200).json({
@@ -52,10 +46,7 @@ async function buscarPorId(req, res) {
     } catch (erro) {
         console.error("Erro ao buscar usuário:", erro);
 
-        return res.status(500).json({
-            success: false,
-            message: "Não foi possível buscar o usuário."
-        });
+        return responderErro(res, 500, "Não foi possível buscar o usuário.");
     }
 }
 
@@ -66,44 +57,34 @@ async function cadastrar(req, res) {
 
         // Validação dos campos obrigatórios
         if (![nome, email, username, senha].every(campo => typeof campo === "string" && campo.trim())) {
-            return res.status(400).json({
-                success: false,
-                message: "Preencha todos os campos obrigatórios."
-            });
+            return responderErro(res, 400, "Preencha todos os campos obrigatórios.");
         }
 
         const emailCadastro = email.trim();
         if (emailCadastro.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailCadastro)) {
-            return res.status(400).json({
-                success: false,
-                message: "Informe um e-mail válido."
-            });
+            return responderErro(res, 400, "Informe um e-mail válido.");
         }
 
-        // O bcrypt considera até 72 bytes da senha.
-        if (Buffer.byteLength(senha, "utf8") > 72) {
-            return res.status(400).json({
-                success: false,
-                message: "A senha deve ter até 72 bytes."
-            });
-        }
+        const erroSenha = erroSenhaNova(senha);
+        if (erroSenha) return responderErro(res, 400, erroSenha);
 
         // Verifica se o nome de usuário já está cadastrado
         const nomeUsuario = username.trim();
         const usuarioExistente = await usuarioDAO.buscarPorUsuario(nomeUsuario);
 
         if (usuarioExistente) {
-            return res.status(409).json({
-                success: false,
-                message: "Este nome de usuário já está cadastrado."
-            });
+            return responderErro(res, 409, "Este nome de usuário já está cadastrado.");
+        }
+
+        if (await usuarioDAO.existeEmail(emailCadastro)) {
+            return responderErro(res, 409, mensagemEmailDuplicado);
         }
 
         const novoUsuario = {
             nome: nome.trim(),
             email: emailCadastro,
             username: nomeUsuario,
-            senha: await bcrypt.hash(senha, 10)
+            senha: await gerarHash(senha)
         };
 
         const usuarioSalvo = await usuarioDAO.cadastrar(novoUsuario);
@@ -115,20 +96,19 @@ async function cadastrar(req, res) {
         });
 
     } catch (erro) {
-        // O índice também impede duplicatas entre requisições simultâneas.
-        if (erro.code === 11000 && erro.keyPattern?.username) {
-            return res.status(409).json({
-                success: false,
-                message: "Este nome de usuário já está cadastrado."
-            });
+        // Os índices também impedem duplicatas entre requisições simultâneas.
+        if (erro.code === 11000) {
+            if (erro.keyPattern?.username) {
+                return responderErro(res, 409, "Este nome de usuário já está cadastrado.");
+            }
+            if (erro.keyPattern?.email) {
+                return responderErro(res, 409, mensagemEmailDuplicado);
+            }
         }
 
         console.error("Erro ao cadastrar usuário:", erro);
 
-        return res.status(500).json({
-            success: false,
-            message: "Não foi possível cadastrar o usuário."
-        });
+        return responderErro(res, 500, "Não foi possível cadastrar o usuário.");
     }
 }
 
@@ -136,52 +116,35 @@ async function cadastrar(req, res) {
 async function atualizar(req, res) {
     try {
         const { id } = req.params;
-        const { username, senha } = req.body;
+        const { username, senha, senha_atual } = req.body || {};
 
         // Validação do ID
         if (!ObjectId.isValid(id)) {
-            return res.status(400).json({
-                success: false,
-                message: "ID do usuário inválido."
-            });
+            return responderErro(res, 400, "ID do usuário inválido.");
         }
 
         // Verifica se o usuário existe
         const usuarioAntigo = await usuarioDAO.buscarPorId(id);
 
         if (!usuarioAntigo) {
-            return res.status(404).json({
-                success: false,
-                message: "Usuário não encontrado."
-            });
+            return responderErro(res, 404, "Usuário não encontrado.");
         }
 
         // Validação dos campos enviados
-        if (
-            username !== undefined && !username?.trim()
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "O nome de usuário não pode ficar vazio."
-            });
+        if (username !== undefined && (typeof username !== "string" || !username.trim())) {
+            return responderErro(res, 400, "O nome de usuário não pode ficar vazio.");
         }
 
-        if (
-            senha !== undefined &&
-            (senha === null || !String(senha).trim())
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "A senha não pode ficar vazia."
-            });
-        }
+        const erroSenha = senha === undefined ? null : erroSenhaNova(senha);
+        if (erroSenha) return responderErro(res, 400, erroSenha);
 
         // Verifica se existe alguma informação para atualizar
         if (username === undefined && senha === undefined) {
-            return res.status(400).json({
-                success: false,
-                message: "Informe pelo menos um campo para atualizar."
-            });
+            return responderErro(res, 400, "Informe pelo menos um campo para atualizar.");
+        }
+
+        if (!await verificarSenha(senha_atual, usuarioAntigo.senha)) {
+            return responderErro(res, 403, "Confirme a senha atual para alterar as credenciais.");
         }
 
         // Verifica se o novo username já pertence a outro usuário
@@ -197,10 +160,7 @@ async function atualizar(req, res) {
                 usuarioExistente &&
                 usuarioExistente._id.toString() !== id
             ) {
-                return res.status(409).json({
-                    success: false,
-                    message: `O usuário ${username} já está cadastrado.`
-                });
+                return responderErro(res, 409, "Este nome de usuário já está cadastrado.");
             }
         }
 
@@ -212,22 +172,18 @@ async function atualizar(req, res) {
         }
 
         if (senha !== undefined) {
-            dadosAtualizados.senha = await bcrypt.hash(
-                String(senha),
-                10
-            );
+            dadosAtualizados.senha = await gerarHash(senha);
         }
 
         const resultado = await usuarioDAO.atualizar(
             id,
-            dadosAtualizados
+            dadosAtualizados,
+            usuarioAntigo.senha,
+            req.versaoCredenciais
         );
 
         if (resultado.matchedCount === 0) {
-            return res.status(404).json({
-                success: false,
-                message: "Usuário não encontrado."
-            });
+            return responderErro(res, 409, "As credenciais foram alteradas. Entre novamente na sua conta.");
         }
 
         const usuarioAtualizado = await usuarioDAO.buscarPorId(id);
@@ -240,18 +196,12 @@ async function atualizar(req, res) {
 
     } catch (erro) {
         if (erro.code === 11000 && erro.keyPattern?.username) {
-            return res.status(409).json({
-                success: false,
-                message: "Este nome de usuário já está cadastrado."
-            });
+            return responderErro(res, 409, "Este nome de usuário já está cadastrado.");
         }
 
         console.error("Erro ao atualizar usuário:", erro);
 
-        return res.status(500).json({
-            success: false,
-            message: "Não foi possível atualizar o usuário."
-        });
+        return responderErro(res, 500, "Não foi possível atualizar o usuário.");
     }
 }
 
@@ -262,29 +212,24 @@ async function remover(req, res) {
 
         // Validação do ID
         if (!ObjectId.isValid(id)) {
-            return res.status(400).json({
-                success: false,
-                message: "ID do usuário inválido."
-            });
+            return responderErro(res, 400, "ID do usuário inválido.");
         }
 
         // Verifica se o usuário existe
         const usuarioExistente = await usuarioDAO.buscarPorId(id);
 
         if (!usuarioExistente) {
-            return res.status(404).json({
-                success: false,
-                message: "Usuário não encontrado."
-            });
+            return responderErro(res, 404, "Usuário não encontrado.");
         }
 
-        const resultado = await usuarioDAO.remover(id);
+        if (!await verificarSenha(req.body?.senha_atual, usuarioExistente.senha)) {
+            return responderErro(res, 403, "Confirme a senha atual para remover a conta.");
+        }
+
+        const resultado = await usuarioDAO.remover(id, usuarioExistente.senha, req.versaoCredenciais);
 
         if (resultado.deletedCount === 0) {
-            return res.status(404).json({
-                success: false,
-                message: "Usuário não encontrado."
-            });
+            return responderErro(res, 409, "As credenciais foram alteradas. Entre novamente na sua conta.");
         }
 
         return res.status(200).json({
@@ -295,10 +240,7 @@ async function remover(req, res) {
     } catch (erro) {
         console.error("Erro ao remover usuário:", erro);
 
-        return res.status(500).json({
-            success: false,
-            message: "Não foi possível remover o usuário."
-        });
+        return responderErro(res, 500, "Não foi possível remover o usuário.");
     }
 }
 
