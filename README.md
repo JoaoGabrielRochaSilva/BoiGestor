@@ -81,6 +81,16 @@ No VS Code, abra `Login/login.html` com o Live Server e clique em **Cadastre-se*
 
 O front-end usa a API local na porta 3000. Se você mudou a porta no `backend/.env`, ajuste a URL local em `scripts/config.js`.
 
+O cadastro exige um nome de usuário e um e-mail únicos. A comparação de e-mails ignora maiúsculas e minúsculas e remove espaços nas pontas do endereço informado. Antes de publicar em um banco que já tenha e-mails duplicados, resolva esses registros para que a API consiga criar o índice único na inicialização.
+
+### Segurança da API
+
+A API autoriza o front-end em `https://joaogabrielrochasilva.github.io` e as origens locais do Live Server durante o desenvolvimento. Para adicionar outra origem, configure `CORS_ORIGENS` com URLs de origem separadas por vírgulas, sem o caminho da aplicação.
+
+O limite por IP é de 20 tentativas de login sem sucesso e 10 requisições de cadastro a cada 15 minutos. Os contadores ficam na memória da instância. As sessões têm validade de 24 horas, são armazenadas no MongoDB e revogadas ao sair. Após a primeira publicação desta mudança, quem já estiver conectado precisará entrar novamente.
+
+Novas senhas devem ter pelo menos 12 caracteres e até 72 bytes. Para alterar as credenciais ou remover a própria conta pela API, envie a senha atual em `senha_atual`. Alterar o usuário ou a senha invalida as sessões anteriores.
+
 ## Estrutura do projeto
 
 | Caminho | Conteúdo |
@@ -99,8 +109,14 @@ Execute os comandos abaixo dentro de `backend/`.
 | --- | --- |
 | `npm start` | Inicia a API |
 | `npm run dev` | Inicia a API e reinicia o processo quando o código muda |
+| `npm test` | Valida as proteções e respostas HTTP com dados de teste em memória |
+| `npm run test:integracao` | Verifica a unicidade do cadastro e o isolamento dos rebanhos em um MongoDB real |
 | `npm run verificar` | Mostra coleções, contagens e exemplos de documentos no MongoDB |
 | `npm run migrar` | Importa dados da origem Supabase legada em uma migração pontual |
+
+Para o teste de integração, inicie um replica set local e informe a porta via `MONGODB_URI_TESTE`. Por exemplo, execute `MONGODB_URI_TESTE=mongodb://127.0.0.1:27017 npm run test:integracao` no diretório `backend/`. A suíte cria e remove um banco exclusivo para o teste.
+
+A migração legada lê `SUPABASE_URL` e `SUPABASE_KEY` do ambiente local.
 
 ## Licença
 

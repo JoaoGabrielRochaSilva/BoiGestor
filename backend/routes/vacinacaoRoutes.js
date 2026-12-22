@@ -1,6 +1,7 @@
 const express = require("express");
 const vacinacaoController = require("../controllers/vacinacaoController");
 const { exigirSessao } = require("../middlewares/sessao");
+const { responderErro } = require("../middlewares/erros");
 
 const router = express.Router();
 
@@ -13,11 +14,11 @@ function tratarErros(controlador) {
             return await controlador(req, res);
         } catch (error) {
             if (error.code === 11000) {
-                return res.status(409).json({ success: false, message: "Este registro já existe. Atualize a aba e tente novamente." });
+                return responderErro(res, 409, "Este registro já existe. Atualize a aba e tente novamente.");
             }
 
             console.error("Erro na vacinação:", error);
-            return res.status(500).json({ success: false, message: "Não foi possível concluir a operação de vacinação." });
+            return responderErro(res, 500, "Não foi possível concluir a operação de vacinação.");
         }
     };
 }
@@ -33,7 +34,7 @@ router.patch("/aplicacoes/:id", tratarErros(vacinacaoController.atualizarAplicac
 
 // Mantém os erros de rota no mesmo formato JSON dos erros dos formulários.
 router.use((req, res) => {
-    res.status(404).json({ success: false, message: "Esta operação não está disponível na API de vacinação." });
+    return responderErro(res, 404, "Esta operação não está disponível na API de vacinação.");
 });
 
 module.exports = router;

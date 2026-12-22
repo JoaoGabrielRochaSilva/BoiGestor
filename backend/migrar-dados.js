@@ -22,11 +22,7 @@
 require("dotenv").config();
 const { createClient } = require("@supabase/supabase-js");
 const { MongoClient } = require("mongodb");
-
-// Mesmas credenciais que estavam em scripts/supabase.js
-const supabaseUrl = "https://gymkndwvevakskrgvdqa.supabase.co";
-const supabaseKey = "sb_publishable_haOFszpBrraiwsP-lPRSvA_3zWPhfwb";
-const supabase = createClient(supabaseUrl, supabaseKey);
+const { ehHash, gerarHash } = require("./utils/senhas");
 
 const mongoUri = process.env.MONGODB_URI;
 const dbName = process.env.DB_NAME || "boiGestorDB";
@@ -35,6 +31,7 @@ async function migrar() {
     const mongoClient = new MongoClient(mongoUri);
 
     try {
+        const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
         console.log("Conectando no MongoDB Atlas...");
         await mongoClient.connect();
         const db = mongoClient.db(dbName);
@@ -54,6 +51,9 @@ async function migrar() {
 
         for (const usuarioAntigo of usuariosSupabase) {
             const { id: idAntigo, ...resto } = usuarioAntigo;
+            if (!ehHash(resto.senha) && ["string", "number"].includes(typeof resto.senha)) {
+                resto.senha = await gerarHash(resto.senha);
+            }
             const resultado = await db.collection("usuarios").insertOne(resto);
             mapaIdsUsuarios[idAntigo] = resultado.insertedId.toString();
         }

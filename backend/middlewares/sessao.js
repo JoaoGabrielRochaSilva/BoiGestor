@@ -1,51 +1,54 @@
-const { createHmac, randomBytes, timingSafeEqual } = require("node:crypto");
+const { createHash, randomBytes } = require("node:crypto");
+const sessaoDAO = require("../models/sessaoDAO");
 const usuarioDAO = require("../models/usuarioDAO");
+const { responderErro } = require("./erros");
 
-const segredo = process.env.SESSAO_SEGREDO || randomBytes(32);
 const duracaoSessao = 24 * 60 * 60 * 1000;
 
-// Assina os dados da sessão para vincular as requisições ao usuário autenticado.
-function assinar(dados) {
-    return createHmac("sha256", segredo).update(dados).digest();
+function calcularHash(token) {
+    return createHash("sha256").update(token).digest("hex");
 }
 
-// Emite a sessão depois que o controlador de login valida a senha.
-function criarSessao(usuarioId) {
-    const dados = `${usuarioId}.${Date.now() + duracaoSessao}`;
-    return `${dados}.${assinar(dados).toString("hex")}`;
+function lerToken(req) {
+    return req.get("Authorization")?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
 }
 
-// Identifica o proprietário dos registros a partir da sessão enviada no cabeçalho.
+async function criarSessao(usuarioId, versaoCredenciais) {
+    const token = randomBytes(32).toString("hex");
+    const expiraEm = new Date(Date.now() + duracaoSessao);
+
+    await sessaoDAO.cadastrar(calcularHash(token), usuarioId, expiraEm, versaoCredenciais);
+    return token;
+}
+
+async function revogarSessao(req) {
+    const token = lerToken(req);
+    if (token) await sessaoDAO.remover(calcularHash(token));
+}
+
 async function exigirSessao(req, res, next) {
-    const token = req.get("Authorization")?.match(/^Bearer ([a-f0-9]{24})\.(\d{13})\.([a-f0-9]{64})$/);
+    const token = lerToken(req);
 
     if (token) {
-        const [, usuarioId, validade, assinatura] = token;
-        const esperada = assinar(`${usuarioId}.${validade}`);
-
-        if (Number(validade) > Date.now() && timingSafeEqual(esperada, Buffer.from(assinatura, "hex"))) {
-            try {
-                if (await usuarioDAO.existe(usuarioId)) {
-                    req.usuarioId = usuarioId;
-                    return next();
-                }
-            } catch (erro) {
-                console.error("Erro ao verificar a conta da sessão:", erro);
-                return res.status(500).json({ success: false, message: "Não foi possível validar a sessão." });
+        try {
+            const sessao = await sessaoDAO.buscarAtiva(calcularHash(token));
+            if (sessao && await usuarioDAO.existe(sessao.usuario_id, sessao.versao_credenciais ?? 0)) {
+                req.usuarioId = sessao.usuario_id;
+                req.versaoCredenciais = sessao.versao_credenciais ?? 0;
+                return next();
             }
+        } catch (erro) {
+            console.error("Erro ao verificar a sessão:", erro);
+            return responderErro(res, 500, "Não foi possível validar a sessão.");
         }
     }
 
-    return res.status(401).json({
-        success: false,
-        message: "Entre novamente na sua conta para continuar."
-    });
+    return responderErro(res, 401, "Entre novamente na sua conta para continuar.");
 }
 
-// Restringe o acesso às rotas de perfil do próprio usuário autenticado.
 function exigirPropriaConta(req, res, next) {
     if (req.params.id.toLowerCase() === req.usuarioId) return next();
-    return res.status(403).json({ success: false, message: "Você só pode acessar a sua própria conta." });
+    return responderErro(res, 403, "Você só pode acessar a sua própria conta.");
 }
 
-module.exports = { criarSessao, exigirSessao, exigirPropriaConta };
+module.exports = { criarSessao, revogarSessao, exigirSessao, exigirPropriaConta };

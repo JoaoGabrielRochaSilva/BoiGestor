@@ -1,72 +1,77 @@
 /*
-    Aqui ficam as funções que mexem com o login do usuário.
+    Login e encerramento da sessão do usuário.
 */
 
-let userCorreto = null;
+document.getElementById("formLogin")?.addEventListener("submit", evento => {
+    evento.preventDefault();
+    login();
+});
 
+async function login() {
+    const usuario = document.getElementById("user");
+    const senha = document.getElementById("senha");
+    const mensagem = document.getElementById("mensagem");
+    const botao = usuario.form.querySelector("button");
+    if (botao.disabled) return;
 
-// Valida se o usuário e a senha informados são corretos.
-async function validarUser(usuario, senha) {
+    $(mensagem).stop(true, true).hide();
+    botao.disabled = true;
+
+    const mensagemPadrao = "Não foi possível realizar o login.";
+
     try {
         const resposta = await fetch(`${API_BASE_URL}/auth/login`, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                usuario: usuario.trim(),
-                senha
-            })
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ usuario: usuario.value.trim(), senha: senha.value })
         });
-
         const resultado = await resposta.json();
 
-        if (!resposta.ok || !resultado.success || !resultado.token) {
-            return false;
+        if (resposta.ok && resultado.success && resultado.token && resultado.usuario?.id) {
+            localStorage.setItem("usuario_id", resultado.usuario.id);
+            localStorage.setItem("sessao_vacinacao", resultado.token);
+            localStorage.setItem("logado", "true");
+            window.location.href = "../index.html";
+            return;
         }
 
-        userCorreto = resultado.usuario;
-
-        localStorage.setItem("usuario_id", userCorreto.id);
-        localStorage.setItem("sessao_vacinacao", resultado.token);
-
-        return true;
-
-    } catch (error) {
-        console.error("Erro ao validar usuário:", error);
-        return false;
+        mensagem.textContent = resultado.message || mensagemPadrao;
+    } catch {
+        mensagem.textContent = mensagemPadrao;
+    } finally {
+        botao.disabled = false;
     }
+
+    aparecerAnimado(mensagem);
 }
 
-
-// Recebe os dados do formulário e realiza o login.
-async function login() {
-    const usuarioRecebe = document.getElementById("user").value;
-    const senhaRecebe = document.getElementById("senha").value;
-
-    if (await validarUser(usuarioRecebe, senhaRecebe)) {
-
-        document.getElementById("user").value = "";
-        document.getElementById("senha").value = "";
-
-        localStorage.setItem("logado", "true");
-        localStorage.setItem("usuario_id", userCorreto.id);
-
-        window.location.href = "../index.html";
-
-    } else {
-        aparecerAnimado(document.getElementById("mensagem"));
-    }
-}
-
-
-// Realiza o logout do usuário.
-function loginOut() {
+function limparSessaoLocal() {
     localStorage.removeItem("logado");
     localStorage.removeItem("usuario_id");
     localStorage.removeItem("sessao_vacinacao");
-
-    userCorreto = null;
-
     window.location.href = "Login/login.html";
+}
+
+async function loginOut() {
+    if (obterTokenSessao()) {
+        const mensagemPadrao = "Não foi possível encerrar a sessão. Tente novamente.";
+
+        try {
+            const resposta = await requisitarComSessao("/auth/logout", {
+                method: "POST",
+                signal: AbortSignal.timeout(5000)
+            });
+
+            if (!resposta.ok) {
+                const resultado = await resposta.json();
+                notificarTexto("Erro ao sair", resultado.message || mensagemPadrao, 2);
+                return;
+            }
+        } catch {
+            notificarTexto("Erro ao sair", mensagemPadrao, 2);
+            return;
+        }
+    }
+
+    limparSessaoLocal();
 }

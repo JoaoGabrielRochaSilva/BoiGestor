@@ -7,11 +7,12 @@ var bois = [];
 //Conta algum campo do objeto boi (Raça, tipo ,etc...)
 function contarPorCampo(campo) {
 
-    const contagem = {};
+    const contagem = Object.create(null);
 
     for (const boi of bois) {
 
-        const valor = boi[campo].trim().toLowerCase();
+        const valor = typeof boi[campo] === "string" ? boi[campo].trim().toLowerCase() : "";
+        if (!valor) continue;
 
         contagem[valor] = (contagem[valor] || 0) + 1;
 
@@ -60,7 +61,7 @@ async function carregarBois() {
         const resposta = await requisitarComSessao("/bois");
 
         if (resposta.status === 401) {
-            loginOut();
+            limparSessaoLocal();
             return false;
         }
 

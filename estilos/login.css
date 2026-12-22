@@ -202,10 +202,6 @@ form > .acesso-alternativo {
     font-size: 0.9em;
 }
 
-form > .acesso-alternativo > strong {
-    color: black;
-}
-
 form > .acesso-alternativo > a {
     color: #27684A;
     font-weight: bold;
@@ -214,10 +210,6 @@ form > .acesso-alternativo > a {
 form > .acesso-alternativo > a:hover,
 form > .acesso-alternativo > a:focus-visible {
     color: #3C775B;
-}
-
-form > .usuario-demo {
-    margin-top: -12px;
 }
 
 .cadastro form > p {

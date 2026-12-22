@@ -2,19 +2,20 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data:; connect-src 'self' https://boigestor-backend.onrender.com http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-src https://app.powerbi.com; object-src 'none'; base-uri 'none'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Boi Gestor</title>
     <link rel="shortcut icon" href="imagens/Logo de Boi Gestor__.png" type="image/x-icon">
     <link rel="stylesheet" href="estilos/style.css">
     <link rel="stylesheet" href="estilos/mediaQuerry.css">
-    <script src="https://kit.fontawesome.com/c3634869e2.js" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous">
 
     <script src="scripts/config.js"></script>
     
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
 
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/simple-datatables@latest/dist/style.css">
-    <script src="https://cdn.jsdelivr.net/npm/simple-datatables@latest/dist/umd/simple-datatables.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/simple-datatables@10.4.0/dist/style.css" integrity="sha384-CinX6s1UC1GpaQwL9eKshF7JhtC8H2xchDD0dWqlCgZ8t+GCCcjluxCgmsbVpdEh" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/simple-datatables@10.4.0/dist/umd/simple-datatables.js" integrity="sha384-F5d3rGYO2vNbTW7SOOl6Wr+3cBRilNvqRzamDTBFNoPoxcELsy7oWRzlJCxTU1nY" crossorigin="anonymous"></script>
 
     <script src="lib/jquerry.js"></script>
     <script src="scripts/usuarios.js"></script>
@@ -35,28 +36,28 @@
             </div>
         </div>
         <nav>
-            <button type="button" onclick="clicou('Estatistica')" class="menu-btn">
+            <button type="button" data-aba="Estatistica" class="menu-btn">
                <i class="fa-solid fa-chart-simple"></i> <span class="span-menu">Estatistica</span>
             </button>
-            <button type="button" onclick="clicou('Painel')" class="menu-btn ativo">
+            <button type="button" data-aba="Painel" class="menu-btn ativo">
                <i class="fa-regular fa-clipboard"></i> <span class="span-menu">Painel</span>
             </button>
-            <button type="button" onclick="clicou('Animais')" class="menu-btn">
+            <button type="button" data-aba="Animais" class="menu-btn">
                <i class="fa-solid fa-cow"></i> <span class="span-menu">Animais</span>
             </button>
-            <button type="button" onclick="clicou('Relatório')" class="menu-btn">
+            <button type="button" data-aba="Relatório" class="menu-btn">
                <i class="fa-solid fa-clipboard-list"></i> <span class="span-menu">Relatório</span>
             </button>
-            <button type="button" onclick="clicou('Vacinação')" class="menu-btn">
+            <button type="button" data-aba="Vacinação" class="menu-btn">
                <i class="fa-solid fa-syringe"></i> <span class="span-menu">Vacinação</span>
             </button>
         </nav>
 
         <div id="footerMenu">
-            <button class="Sair" type="button" onclick="loginOut()">
+            <button class="Sair" type="button" data-acao="loginOut">
                <i class="fa-solid fa-arrow-right-from-bracket"></i> <span class="span-menu">Sair</span>
             </button>
-            <button type="button" onclick="encolherMenu(this)" class="left" id="seta">
+            <button type="button" data-acao="encolherMenu" class="left" id="seta">
                 <i class="fa-solid fa-angle-left"></i>
             </button>
         </div>
@@ -68,25 +69,25 @@
         </button>
 
         <div id="menu-hamburguer" popover>
-             <button type="button" onclick="clicou('Estatistica')" class="btn-menuHamburguer">
+             <button type="button" data-aba="Estatistica" class="btn-menuHamburguer">
                <i class="fa-solid fa-chart-simple"></i> <span>Estatistica</span>
             </button>
-            <button type="button" onclick="clicou('Painel')" class="btn-menuHamburguer ativo">
+            <button type="button" data-aba="Painel" class="btn-menuHamburguer ativo">
                <i class="fa-regular fa-clipboard"></i> <span >Painel</span>
             </button>
-            <button type="button" onclick="clicou('Animais')" class="btn-menuHamburguer">
+            <button type="button" data-aba="Animais" class="btn-menuHamburguer">
                <i class="fa-solid fa-cow"></i> <span>Animais</span>
             </button>
-            <button type="button" onclick="clicou('Relatório')" class="btn-menuHamburguer">
+            <button type="button" data-aba="Relatório" class="btn-menuHamburguer">
                <i class="fa-solid fa-clipboard-list"></i> <span >Relatório</span>
             </button>
-            <button type="button" onclick="clicou('Vacinação')" class="btn-menuHamburguer">
+            <button type="button" data-aba="Vacinação" class="btn-menuHamburguer">
                <i class="fa-solid fa-syringe"></i> <span >Vacinação</span>
             </button>
             <div>
                 
             </div>
-            <button class="Sair" type="button" onclick="loginOut()">
+            <button class="Sair" type="button" data-acao="loginOut">
                <i class="fa-solid fa-arrow-right-from-bracket"></i> <span>Sair</span>
             </button>
         </div>
@@ -187,7 +188,7 @@
                     </p>
 
                     <p id="add">
-                        <button type="button" onclick="adicionar()" id="btnCadastrar">
+                        <button type="button" data-acao="adicionar" id="btnCadastrar">
                             <i class="fa-regular fa-square-plus"></i> Cadastrar Animal
                         </button>
                     </p>
@@ -217,8 +218,8 @@
 </dialog>
 
         <div id="menu-EditaRemove" class="oculto menu-acoes-registro">
-            <button type="button" command="show-modal" commandfor="editarModal" onclick="editarTela()"><i class="fa-regular fa-pen-to-square"></i> Editar Animal</button>
-            <button type="button" command="show-modal" commandfor="linhaDoTempo" onclick="linhaDoTempo()"><i class="fa-solid fa-magnifying-glass-chart"></i> Linha do Tempo</button>
+            <button type="button" command="show-modal" commandfor="editarModal" data-acao="editarTela"><i class="fa-regular fa-pen-to-square"></i> Editar Animal</button>
+            <button type="button" command="show-modal" commandfor="linhaDoTempo" data-acao="linhaDoTempo"><i class="fa-solid fa-magnifying-glass-chart"></i> Linha do Tempo</button>
             <button type="button" command="show-modal" commandfor="removerModal"><i class="fa-regular fa-trash-can"></i> Remover Animal</button>
         </div>
 
@@ -267,7 +268,7 @@
                     </p>
 
                     <p id="add">
-                        <button type="button" onclick="Salvar()" id="btnSalvarEdicao">
+                        <button type="button" data-acao="Salvar" id="btnSalvarEdicao">
                             <i class="fa-regular fa-pen-to-square"></i> Salvar Alterações
                         </button>
                     </p>
@@ -281,7 +282,7 @@
                 Você tem certeza que deseja remover o animal do rebanho?
             </p>
             <p>
-                <button type="button" onclick="removerAnimal()" command="close" commandfor="removerModal"><i class="fa-solid fa-skull"></i> Sim</button>
+                <button type="button" data-acao="removerAnimal" command="close" commandfor="removerModal"><i class="fa-solid fa-skull"></i> Sim</button>
                 <button type="button" command="close" commandfor="removerModal"><i class="fa-solid fa-arrow-rotate-left"></i> Não</button>
             </p>
         </dialog>
@@ -548,10 +549,10 @@
                         </select>
                     </p>
                     <p>
-                        <button type="button" onclick="aplicarFiltro()" command="close" commandfor="filterAnimais">
+                        <button type="button" data-acao="aplicarFiltro" command="close" commandfor="filterAnimais">
                             <i class="fa-solid fa-filter"></i> Aplicar
                         </button>
-                        <button type="button" onclick="limparFiltro()" command="close" commandfor="filterAnimais"><i class="fa-solid fa-filter-circle-xmark"></i> Limpar</button>
+                        <button type="button" data-acao="limparFiltro" command="close" commandfor="filterAnimais"><i class="fa-solid fa-filter-circle-xmark"></i> Limpar</button>
                     </p>
                 </form>
         </dialog>
