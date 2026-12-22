@@ -19,6 +19,7 @@ const usuarioRoutes = require("./routes/usuarioRoutes");
 const authRoutes = require("./routes/authRoutes");
 const historicoRoutes = require("./routes/historicoRoutes");
 const vacinacaoRoutes = require("./routes/vacinacaoRoutes");
+const usuarioDAO = require("./models/usuarioDAO");
 const vacinacaoDAO = require("./models/vacinacaoDAO");
 
 const app = express();
@@ -61,7 +62,10 @@ app.use("/api/vacinacao", vacinacaoRoutes);
 async function iniciarServidor() {
     try {
         await conectarBanco();
-        await vacinacaoDAO.prepararColecoes();
+        await Promise.all([
+            usuarioDAO.prepararColecao(),
+            vacinacaoDAO.prepararColecoes()
+        ]);
 
         app.listen(PORT, () => {
             console.log(`Servidor rodando em http://localhost:${PORT}`);
