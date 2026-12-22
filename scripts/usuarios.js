@@ -1,12 +1,21 @@
+/*
+    Busca o perfil disponível para a sessão atual.
+*/
 async function buscarUsuarios() {
-  const { data, error } = await supabaseClient
-    .from("usuarios")
-    .select("*");
+    try {
+        const resposta = await requisitarComSessao("/usuarios");
 
-  if (error) {
-    console.log(error);
-    return [];
-  }
+        const resultado = await resposta.json();
 
-  return data;
+        if (!resposta.ok) {
+            console.error("Erro ao buscar usuários:", resultado.message);
+            return [];
+        }
+
+        return Array.isArray(resultado) ? resultado : [];
+
+    } catch (error) {
+        console.error("Erro ao buscar usuários:", error);
+        return [];
+    }
 }

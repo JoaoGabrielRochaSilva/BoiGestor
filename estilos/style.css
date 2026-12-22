@@ -74,7 +74,7 @@ header > #cabeçalho > #titulo > h2 {
 }
 
 /*=========== Configurações da navegação do site ===========*/
-nav {
+header > nav {
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -82,7 +82,7 @@ nav {
     padding: 10px 8px;
 }
 
-nav > button, #menu-hamburguer > button {
+header > nav > button, #menu-hamburguer > button {
     text-align: left;
     background-color: #15281F;
     font-size: 0.95em;
@@ -94,22 +94,22 @@ nav > button, #menu-hamburguer > button {
     transition: 0.4s;
 }
 
-nav > button > i, #menu-hamburguer > button > i {
+header > nav > button > i, #menu-hamburguer > button > i {
     font-size: 1.3em;
 }
 
-nav > button > span {
+header > nav > button > span {
     margin-left: 5px;
 }
 
-nav > button:hover, #menu-hamburguer > button:hover {
+header > nav > button:hover, #menu-hamburguer > button:hover {
     cursor: pointer;
     color: white;
     background-color: #1B3127;
     border-radius: 12px;
 }
 
-nav > button:focus, #menu-hamburguer > button:focus {
+header > nav > button:focus, #menu-hamburguer > button:focus {
     color: #A0C856;
     background-color: #22392F;
     border-radius: 12px;   
@@ -206,8 +206,8 @@ div#footerMenu > .Sair:hover, #menu-hamburguer > .Sair:hover {
     right: 16px;
     width: fit-content;
     min-width: 120px;
-    border: none;
     background-color: #15281f;
+    border: 3px solid #a0c856d5;
     padding: 7px;
     border-radius: 7px;
     box-shadow: 0px 0px 12px rgba(0, 0, 0, 0.486);
@@ -287,22 +287,25 @@ main {
     transition: 0.4s;   
 }
 
-.divs > button:hover {
+.divs > button:hover:not(:disabled) {
     cursor: pointer;
     background-color: #3C775C;
     box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.562);
 }
 
 #menu-EditaRemove {
+    position: absolute;
+}
+
+.menu-acoes-registro {
     width: fit-content;
     height: fit-content;
-    position: absolute;
     background-color: whitesmoke;
     box-shadow: 0px 2px 8px rgba(0, 0, 0, 0.301);
     border-radius: 0px 16px 16px 16px;
 }
 
-#menu-EditaRemove > button {
+.menu-acoes-registro > button {
     font-weight: bold;
     display: block;
     padding: 10px;
@@ -313,29 +316,29 @@ main {
     transition: 0.3s;
 }
 
-#menu-EditaRemove > button:hover {
+.menu-acoes-registro > button:hover {
     cursor: pointer;
 }
 
-#menu-EditaRemove > button:first-child {
+.menu-acoes-registro > button:first-child {
     color: rgb(230, 138, 0);
     background-color: rgba(255, 255, 0, 0.205);
     border: 1px solid rgb(230, 138, 0);
     border-radius: 0px 16px 0px 0px;
 }
 
-#menu-EditaRemove > button:first-child:hover {
+.menu-acoes-registro > button:first-child:hover {
     background-color: rgba(255, 255, 0, 0.336);
 }
 
-#menu-EditaRemove > button:last-child {
+.menu-acoes-registro > button:last-child {
     color: red;
     background-color: rgba(255, 0, 0, 0.13);
     border: 1px solid red;
     border-radius: 0px 0px 16px 16px;
 }
 
-#menu-EditaRemove > button:last-child:hover {
+.menu-acoes-registro > button:last-child:hover {
     background-color: rgba(255, 0, 0, 0.205);
 }
 
@@ -365,6 +368,112 @@ dialog > button {
     background-color: transparent;
     text-align: center;
     margin-left: auto;
+}
+
+div.linha-tempo-container > button {
+    margin-top: 15px;
+    padding: 10px;
+    border: none;
+    border-radius: 12px;
+    background-color: #27684A;
+    color: white;
+    font-size: 0.8em;
+    font-weight: bold;
+    text-align: center;
+    transition: 0.4s;
+}
+
+
+.lista-historico {
+    list-style: none;
+    padding: 10px 10px 10px 0;
+    margin: 0;
+
+    max-height: 350px;
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    position: relative;
+}
+
+/* Personalização da barra de rolagem */
+.lista-historico::-webkit-scrollbar {
+    width: 6px;
+}
+
+.lista-historico::-webkit-scrollbar-track {
+    background: #f1f5f3;
+    border-radius: 10px;
+}
+
+.lista-historico::-webkit-scrollbar-thumb {
+    background: #a5c5b9;
+    border-radius: 10px;
+}
+
+.lista-historico::-webkit-scrollbar-thumb:hover {
+    background: #26695B;
+}
+
+/* Cada registro */
+.lista-historico li {
+    position: relative;
+    padding: 0 0 25px 35px;
+    margin-left: 10px;
+    border-left: 2px solid #dce5e1;
+}
+
+/* Remove a linha do último elemento */
+.lista-historico li:last-child {
+    border-left: 2px solid transparent;
+    padding-bottom: 0;
+}
+
+/* Marcador da timeline */
+.lista-historico li::before {
+    content: "";
+    position: absolute;
+    left: -7px;
+    top: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: #26695B;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 2px #26695B;
+}
+
+/* Data */
+.historico-data {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #26695B;
+    margin-bottom: 5px;
+}
+
+/* Descrição */
+.historico-descricao {
+    display: block;
+    font-size: 0.95rem;
+    color: #555;
+    line-height: 1.5;
+}
+
+/* Efeito ao passar o mouse */
+.lista-historico li:hover::before {
+    background-color: #3b927e;
+    box-shadow: 0 0 0 3px #d8eee7;
+}
+
+.lista-historico li:hover .historico-descricao {
+    color: #26695B;
+}
+
+
+div.linha-tempo-container > button:hover {
+    cursor: pointer;
+    background-color: #3C775C;
 }
 
 dialog > button:hover {
@@ -498,8 +607,8 @@ div#graficos > .card-grafico:hover, div#graficosRelatorio > .card-grafico:hover 
 
 /*=========== Configurações da div que vai aparecer o resumo geral na vacinação ===========*/
 div#resumoVacinação {
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 20px;
     margin-top: 20px;
     margin-bottom: 20px;
@@ -510,9 +619,8 @@ div#resumoVacinação  > div {
     align-items: center;
     gap: 15px;
     background-color: white;
-    width: 33%;
     height: 90px;
-    padding: 20px;
+    padding: 16px;
     border-radius: 12px;
     border: 1px solid rgba(128, 128, 128, 0.26);
     box-shadow: 0px 0px 6px rgba(0, 0, 0, 0.123);
@@ -524,9 +632,234 @@ div#resumoVacinação  > div:hover {
 }
 
 div#resumoVacinação > div > p > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-size: 1.4em;
     padding: 12px;
     border-radius: 12px;
+}
+
+/* Controles, tabelas e dialogs da aba Vacinação */
+#Vacinação [hidden] {
+    display: none !important;
+}
+
+#Vacinação button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+#Vacinação .retorno-vacinacao {
+    margin: 12px 0;
+    color: #455b51;
+    font-size: 0.9em;
+}
+
+#Vacinação .retorno-vacinacao:empty {
+    display: none;
+}
+
+#Vacinação .tabela-vacinacao {
+    overflow: hidden;
+}
+
+#Vacinação .tabela-vacinacao > h1 {
+    padding: 20px 20px 12px;
+}
+
+#Vacinação .tabela-vacinacao > h1 i {
+    color: #27684A;
+}
+
+#abrirFiltroVacinacao {
+    margin-bottom: 12px;
+}
+
+#catalogoVacinacao table {
+    min-width: 0;
+    table-layout: fixed;
+}
+
+#tabelaCatalogoVacinas th,
+#tabelaCatalogoVacinas td {
+    overflow-wrap: anywhere;
+}
+
+#tabelaCatalogoVacinas td:last-child {
+    white-space: pre-wrap;
+}
+
+.linha-vacinacao-vazia:hover {
+    cursor: default;
+}
+
+.linha-vacinacao-vazia {
+    color: #586960;
+}
+
+#menuAcoesVacinacao {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+}
+
+#menuAcoesVacinacao > button {
+    width: 100%;
+}
+
+#formExclusaoVacinacao button[type="submit"] {
+    background-color: #a72727;
+}
+
+.status-vacinacao-animal,
+.acoes-dose-vacinacao {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#tableAnimais .status-vacinacao-animal {
+    min-width: 15rem;
+}
+
+.status-vacinacao {
+    display: inline-block;
+    font: inherit;
+    font-size: 0.9em;
+    white-space: nowrap;
+}
+
+.status-vacinacao.span-verde,
+#resumoVacinação .span-verde {
+    color: #27684A;
+}
+
+.status-vacinacao.span-vermelho,
+#resumoVacinação .span-vermelho {
+    color: #a72727;
+}
+
+.status-vacinacao-pendente {
+    background-color: #fff1b8;
+    border: 1px solid #e7c347;
+    color: #664700;
+}
+
+.status-vacinacao-hoje {
+    background-color: #ffe0ca;
+    border: 1px solid #eb9a5c;
+    color: #833607;
+}
+
+.status-vacinacao-pendente,
+.status-vacinacao-hoje {
+    padding: 6px;
+    border-radius: 12px;
+}
+
+button.status-vacinacao:hover {
+    cursor: pointer;
+    border-color: currentColor;
+}
+
+.link-vacinacao,
+#recarregarVacinacao,
+#entrarVacinacao {
+    border: 0;
+    background: transparent;
+    color: #27684A;
+    font: inherit;
+    font-weight: bold;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+#Vacinação button:focus-visible,
+#Vacinação a:focus-visible {
+    outline: 2px solid #27684A;
+    outline-offset: 2px;
+}
+
+.dialog-vacinacao {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+}
+
+.dialog-vacinacao > form {
+    margin-top: 16px;
+}
+
+.dialog-vacinacao > form > .campo-vacinacao-inteiro,
+.animais-lote-vacinacao {
+    width: 100%;
+}
+
+.animais-lote-vacinacao {
+    margin-bottom: 15px;
+    padding: 12px;
+    border: 1px solid #caccc7;
+    border-radius: 12px;
+    font-size: 0.9em;
+}
+
+.animais-lote-vacinacao > legend {
+    padding: 0 5px;
+    font-weight: bold;
+}
+
+#buscarAnimalLote {
+    display: block;
+    width: 100%;
+    margin: 6px 0;
+    padding: 8px;
+    border: 1px solid #caccc7;
+    border-radius: 8px;
+}
+
+#opcoesAnimaisLote {
+    max-height: 145px;
+    overflow-y: auto;
+}
+
+#opcoesAnimaisLote > label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 2px;
+    cursor: pointer;
+}
+
+#opcoesAnimaisLote input {
+    accent-color: #27684A;
+}
+
+#selecaoAnimaisLote {
+    margin-top: 8px;
+    color: #455b51;
+}
+
+.dialog-aplicacoes-vacinacao {
+    width: min(95vw, 1050px);
+}
+
+.rolagem-aplicacoes-vacinacao {
+    margin-top: 16px;
+    overflow-x: auto;
+}
+
+.rolagem-aplicacoes-vacinacao table {
+    min-width: 760px;
+}
+
+.tabela-vacinacao .datatable-container,
+.rolagem-aplicacoes-vacinacao .datatable-container {
+    overflow-x: auto;
 }
 
 section > h1 {
@@ -567,10 +900,12 @@ dialog > form > p {
     width: 48%;
 }
 
-dialog > form > p > input, select {
+dialog > form > p > input,
+dialog > form > p > textarea,
+select {
     width: 100%;
     font-size: 0.95em;
-    background-color: #ECEFE7;
+    background-color: #dbdbdb;
     height: 42px;
     border-radius: 12px;
     padding: 10px;
@@ -581,8 +916,17 @@ dialog > form > p > input, select {
     transition: 0.4s;
 }
 
-dialog > form > p > input:focus, select:focus {
+dialog > form > p > input:focus,
+dialog > form > p > textarea:focus,
+select:focus {
     border: 2px solid #27684A;
+}
+
+#observacoesVacina {
+    height: auto;
+    min-height: 84px;
+    font-family: inherit;
+    resize: vertical;
 }
 
 dialog > form >  p#add {
@@ -651,20 +995,30 @@ dialog#filterAnimais > form > p > button:last-child:hover {
 div.mensagem {
     visibility: hidden;
     opacity: 0;
-    width: 100%;
-    max-width: 375px;
-    min-width: fit-content;
+
+    width: min(375px, calc(100vw - 40px));
     height: fit-content;
-    position: sticky;
-    transform: translateX(0px);
-    margin-left: auto;
-    bottom: 15px;
-    z-index: 1;
+
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    bottom: auto;
+    left: auto;
+
+    margin: 0;
+    transform: translateX(0);
+
+    z-index: 999999;
+
     padding: 22px;
     line-height: 25px;
+    overflow-wrap: anywhere;
     border-radius: 12px;
+
     box-shadow: 0px 0px 6px rgba(0, 0, 0, 0.205);
-    transition: all 0.4s ease;
+    transition: opacity 0.4s ease, transform 0.4s ease;
+
+    border: none;
 }
 
 div.mensagem > h1 {
@@ -675,27 +1029,28 @@ div.mensagem > p {
     font-size: 0.9em;
 }
 
-div.mensagemAtiva {
+div.mensagem.mensagemAtiva {
     visibility: visible;
     opacity: 1;
 }
 
-div.mensagemDesativa {
+div.mensagem.mensagemDesativa {
     visibility: hidden;
     opacity: 0;
     transform: translateX(75px);
+    transition: opacity 0.4s ease, transform 0.4s ease, visibility 0s linear 0.4s;
 }
 
 .mensagem-branca {
     background-color: white;
     color: black;
-    border: 1px solid rgba(128, 128, 128, 0.26);
+    border: 1px solid rgba(128, 128, 128, 0.26) !important;
 }
 
 .mensagem-vermelha {
     background-color: #DC2828;
     color: white;
-    border: 1px solid #dc282834;
+    border: 1px solid #dc282834 !important;
 }
 /*=============================================*/
 
@@ -709,9 +1064,13 @@ div#imgRelatorio {
     background-image: url(../imagens/RebanhoMarrom.jpg);
 }
 
-div#imgAnimais {
+div#imgAnimais,
+div#imgVacinacao {
     margin-top: 20px;
     margin-bottom: 20px;
+}
+
+div#imgAnimais {
     background-image: url(../imagens/vacas.jpg);
 }
 
@@ -869,3 +1228,22 @@ table > tbody > tr:hover {
     border-radius: 12px;   
 }
 /*=============================================*/
+
+.dashboard-container {
+    position: relative;
+    width: 100%;
+    height: 0;
+    padding-bottom: 56.25%; /* Proporção 16:9 */
+    overflow: hidden;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.dashboard-container iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}

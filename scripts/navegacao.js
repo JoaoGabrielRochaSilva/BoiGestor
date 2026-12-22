@@ -27,21 +27,12 @@ function clicou(botao) {
         
         montarGraficos();
 
-        divtab = montarTabela(1, `<h1>Animais Cadastrados</h1><p>${bois.length} animais no rebanho</p> <button type="button" command="show-modal" commandfor="filterAnimais"><i class="fa-solid fa-filter"></i> Filtrar </button>`, bois);
-
-        $("#Painel").children(".divtable").remove(); // Remove a tabela para manter ela atualizada
-        $("#Painel").append(divtab);
-        idTable = "#tableAnimais";
-        
+        mostrarTabelaRebanho(botao);
+        return;
 
     } else if (botao == "Animais") {
-        divtab = montarTabela(1, `<h1>Animais Cadastrados</h1><p>${bois.length} animais no rebanho</p> <button type="button" command="show-modal" commandfor="filterAnimais"><i class="fa-solid fa-filter"></i> Filtrar </button>`, bois);
-
-        // Remove a tabela para manter ela atualizada
-        $("#Painel").children(".divtable").remove();
-        $("#Animais").children(".divtable").remove(); 
-        $("#Animais").append(divtab);
-        idTable = "#tableAnimais";
+        mostrarTabelaRebanho(botao);
+        return;
 
     } else if (botao == "Relatório") {
         montarGraficosRelatorio();
@@ -53,15 +44,17 @@ function clicou(botao) {
         idTable = "#tableRelatorio";
 
     } else if (botao == "Vacinação") {
-        montarResumoVacina();
+        vacinacaoInterface.abrir();
+        return;
 
-        divtab = montarTabela(3, `<h1> <i class="fa-solid fa-syringe" style="color: darkgreen;"></i> Controle de Vacinação</h1> <button type="button" command="show-modal" commandfor="filterAnimais"><i class="fa-solid fa-filter"></i> Filtrar </button>`, bois);
-
-        $("#Vacinação").children(".divtable").remove(); // Remove a tabela para manter ela atualizada
-        $("#Vacinação").append(divtab);
-        idTable = "#tableVacina";
-
-    } 
+    } else if (botao === 'Estatistica') {
+        const iframe = document.querySelector('#Estatistica iframe');
+        if (!iframe.src) {
+            iframe.src = "https://app.powerbi.com/view?r=eyJrIjoiNDg3M2FlMDktZjYxMS00YjczLWIxYzAtZTlhOTJjNTc5ZWVhIiwidCI6IjgzYmE0NWIzLTEwYWQtNDQ1Mi1hNDAxLTdiZmQwN2I3NDY4OCJ9&pageView=oneColumn";
+        }
+    }else if (botao === 'perfilAnimal'){
+        //talvez mostrar os dados do animal por meio de uma tabela?
+    }
     aparecerTabela(divtab, idTable);
 }
 

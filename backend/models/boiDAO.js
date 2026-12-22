@@ -1,0 +1,62 @@
+const { ObjectId } = require("mongodb");
+const { getDB } = require("../config/database");
+
+// Aceita referências antigas em ObjectId e as atuais em texto, sempre da mesma conta.
+function filtroUsuario(usuarioId) {
+    return { usuario_id: { $in: [usuarioId, ObjectId.createFromHexString(usuarioId)] } };
+}
+
+async function listar(usuarioId) {
+    return getDB().collection("bois").find(filtroUsuario(usuarioId)).toArray();
+}
+
+async function buscarPorId(id, usuarioId, session) {
+    return getDB().collection("bois").findOne(
+        { _id: new ObjectId(id), ...filtroUsuario(usuarioId) },
+        { session }
+    );
+}
+
+async function buscarPorIds(ids, usuarioId, session) {
+    return getDB().collection("bois").find(
+        { _id: { $in: ids }, ...filtroUsuario(usuarioId) },
+        { session, projection: { nome: 1, ID: 1 } }
+    ).toArray();
+}
+
+async function buscarPorIDAnimal(idAnimal, usuarioId, session) {
+    return getDB().collection("bois").findOne(
+        { ID: idAnimal, ...filtroUsuario(usuarioId) },
+        { session }
+    );
+}
+
+async function cadastrar(dados) {
+    const resultado = await getDB().collection("bois").insertOne(dados);
+    return { _id: resultado.insertedId, ...dados };
+}
+
+async function atualizar(id, usuarioId, dados, session) {
+    return getDB().collection("bois").updateOne(
+        { _id: new ObjectId(id), ...filtroUsuario(usuarioId) },
+        { $set: dados },
+        { session }
+    );
+}
+
+async function remover(id, usuarioId, session) {
+    return getDB().collection("bois").deleteOne(
+        { _id: new ObjectId(id), ...filtroUsuario(usuarioId) },
+        { session }
+    );
+}
+
+module.exports = {
+    listar,
+    buscarPorId,
+    buscarPorIds,
+    buscarPorIDAnimal,
+    cadastrar,
+    atualizar,
+    remover
+};

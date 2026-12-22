@@ -1,21 +1,117 @@
-Boi-Gestor-4.0
+# BoiGestor
 
-#🐂 BoiGestor A ponte entre o campo e produtor. O BoiGestor é um software brasileiro focado em tirar a gestão da fazenda do papel e do "olhômetro". Ele organiza o ciclo de vida do rebanho, garantindo que o suor do dia a dia no curral se transforme em dados para decisões inteligentes.
+O BoiGestor é uma aplicação web para gestão de rebanhos bovinos. Reúne o cadastro dos animais, o histórico de pesagens e os indicadores de vacinação, alimentação e produção em um só lugar.
 
-#🎯 O que ele resolve? Fim do "Cemitério de Dados": Transforma anotações físicas em histórico digital útil.
+O projeto foi desenvolvido em equipe durante as aulas de extensão da faculdade.
 
-Controle Sanitário: Gestão de vacinas e medicamentos sem perda de prazos.
+## Funcionalidades
 
-Decisão Precisa: Sai o "olho" e entra o GMD (Ganho de Peso Médio Diário).
+- **Painel geral** com total de animais, peso médio, alertas de vacinação e gráficos por raça e tipo.
+- **Cadastro do rebanho** com identificação individual, raça, tipo, peso e filtros para localizar registros.
+- **Histórico de pesagens** com lançamentos por animal e gráfico de evolução do peso.
+- **Controle de vacinação** com identificação de vacinas em dia, pendentes e atrasadas.
+- **Relatórios de desempenho** com indicadores de alimentação e produção do rebanho.
 
-Comunicação Real: Elimina o "telefone sem fio" entre o capataz e o proprietário.
+## Telas da aplicação
 
-#✨ Funcionalidades Cadastro: Identificação individual, raça e genealogia.
+As capturas foram feitas com um rebanho fictício.
 
-Produção: Pesagens periódicas e controle leiteiro.
+### Painel geral
 
-Saúde: Calendário sanitário e carência de medicamentos.
+Visão geral do rebanho, com indicadores e gráficos por raça e tipo.
 
-Offline: Pensado para a realidade da conectividade no campo.
+![Painel geral do BoiGestor com indicadores e gráficos do rebanho](docs/imagens/painel-geral.png)
 
-#💡 Diferencial Interface humanizada e simples, feita para quem não quer perder tempo na frente de uma tela, mas sim aumentar a rentabilidade do seu gado. Focado em todos os produtores brasileiros — do familiar ao grande confinamento.
+### Animais
+
+Listagem do rebanho com acesso ao cadastro, aos filtros e às ações de cada animal.
+
+![Tela de animais com identificação, raça, tipo, peso e situação vacinal](docs/imagens/animais.png)
+
+### Vacinação
+
+Resumo da situação vacinal e listagem por animal.
+
+![Tela de vacinação com os totais por situação e a lista de animais](docs/imagens/vacinacao.png)
+
+## Tecnologias
+
+| Camada | Tecnologias |
+| --- | --- |
+| Interface | HTML, CSS, JavaScript, jQuery e Simple-DataTables |
+| Visualização | Chart.js e painel incorporado do Power BI |
+| API | Node.js, Express e bcrypt |
+| Banco de dados | MongoDB |
+
+## Como executar localmente
+
+Você vai precisar de Git, Node.js 20.19 ou posterior, npm e uma instância MongoDB local ou do Atlas. Para servir a interface, os passos abaixo usam a extensão Live Server do VS Code.
+
+### 1. Clone o repositório
+
+```bash
+git clone https://github.com/JoaoGabrielRochaSilva/BoiGestor.git
+cd BoiGestor
+```
+
+### 2. Configure e inicie a API
+
+Crie o arquivo `backend/.env` com as configurações do seu ambiente. O exemplo usa uma instância MongoDB local.
+
+```dotenv
+MONGODB_URI=mongodb://127.0.0.1:27017
+DB_NAME=boiGestorDB
+PORT=3000
+```
+
+Para usar o Atlas, preencha `MONGODB_URI` com a URI da sua instância e autorize o acesso do seu IP no Atlas. Mantenha o arquivo `.env` fora do Git.
+
+Na raiz do repositório, execute:
+
+```bash
+npm --prefix backend ci
+npm --prefix backend start
+```
+
+Acesse [http://localhost:3000](http://localhost:3000) para confirmar que a API está respondendo.
+
+### 3. Crie uma conta de teste
+
+Com o banco vazio, cadastre uma conta na API local. Substitua a senha abaixo por uma senha exclusiva para seu ambiente.
+
+```bash
+curl --fail-with-body http://localhost:3000/api/usuarios \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"demo-local","senha":"SUBSTITUA_POR_UMA_SENHA_LOCAL"}'
+```
+
+### 4. Abra a interface
+
+Em `scripts/config.js`, defina a URL da API como `http://localhost:3000/api`. Use a mesma porta escolhida em `backend/.env`.
+
+No VS Code, abra `Login/login.html` com o Live Server e entre com a conta criada no passo anterior.
+
+## Estrutura do projeto
+
+| Caminho | Conteúdo |
+| --- | --- |
+| `index.html` | Interface principal com painel, cadastro, relatórios e vacinação |
+| `Login/` | Tela de entrada |
+| `scripts/` | Navegação, gráficos, formulários e integração com a API |
+| `estilos/` e `imagens/` | Estilos e recursos visuais da aplicação |
+| `backend/` | Servidor Express, rotas, controladores e persistência no MongoDB |
+
+## Comandos do backend
+
+Execute os comandos abaixo dentro de `backend/`.
+
+| Comando | Uso |
+| --- | --- |
+| `npm start` | Inicia a API |
+| `npm run dev` | Inicia a API e reinicia o processo quando o código muda |
+| `npm run verificar` | Mostra coleções, contagens e exemplos de documentos no MongoDB |
+| `npm run migrar` | Importa dados da origem Supabase legada em uma migração pontual |
+
+## Licença
+
+[MIT](LICENSE)
