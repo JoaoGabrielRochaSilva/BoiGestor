@@ -75,28 +75,18 @@ npm --prefix backend start
 
 Acesse [http://localhost:3000](http://localhost:3000) para confirmar que a API está respondendo.
 
-### 3. Crie uma conta de teste
+### 3. Abra a interface e crie uma conta de teste
 
-Com o banco vazio, cadastre uma conta na API local. Substitua a senha abaixo por uma senha exclusiva para seu ambiente.
+No VS Code, abra `Login/login.html` com o Live Server e clique em **Cadastre-se**. Preencha nome, e-mail, usuário e senha. Após o cadastro, a aplicação volta à tela de login para você entrar com a conta que acabou de criar.
 
-```bash
-curl --fail-with-body http://localhost:3000/api/usuarios \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"demo-local","senha":"SUBSTITUA_POR_UMA_SENHA_LOCAL"}'
-```
-
-### 4. Abra a interface
-
-Em `scripts/config.js`, defina a URL da API como `http://localhost:3000/api`. Use a mesma porta escolhida em `backend/.env`.
-
-No VS Code, abra `Login/login.html` com o Live Server e entre com a conta criada no passo anterior.
+O front-end usa a API local na porta 3000. Se você mudou a porta no `backend/.env`, ajuste a URL local em `scripts/config.js`.
 
 ## Estrutura do projeto
 
 | Caminho | Conteúdo |
 | --- | --- |
 | `index.html` | Interface principal com painel, cadastro, relatórios e vacinação |
-| `Login/` | Tela de entrada |
+| `Login/` | Telas de login e cadastro |
 | `scripts/` | Navegação, gráficos, formulários e integração com a API |
 | `estilos/` e `imagens/` | Estilos e recursos visuais da aplicação |
 | `backend/` | Servidor Express, rotas, controladores e persistência no MongoDB |

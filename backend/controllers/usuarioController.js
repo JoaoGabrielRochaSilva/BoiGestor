@@ -62,42 +62,48 @@ async function buscarPorId(req, res) {
 // Cadastra um novo usuário
 async function cadastrar(req, res) {
     try {
-        const { username, senha } = req.body;
+        const { nome, email, username, senha } = req.body || {};
 
         // Validação dos campos obrigatórios
-        if (
-            !username?.trim() ||
-            senha === undefined ||
-            senha === null ||
-            !String(senha).trim()
-        ) {
+        if (![nome, email, username, senha].every(campo => typeof campo === "string" && campo.trim())) {
             return res.status(400).json({
                 success: false,
                 message: "Preencha todos os campos obrigatórios."
             });
         }
 
+        const emailCadastro = email.trim();
+        if (emailCadastro.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailCadastro)) {
+            return res.status(400).json({
+                success: false,
+                message: "Informe um e-mail válido."
+            });
+        }
+
+        // O bcrypt considera até 72 bytes da senha.
+        if (Buffer.byteLength(senha, "utf8") > 72) {
+            return res.status(400).json({
+                success: false,
+                message: "A senha deve ter até 72 bytes."
+            });
+        }
+
         // Verifica se o nome de usuário já está cadastrado
-        const usuarioExistente = await usuarioDAO.buscarPorUsuario(
-            username.trim()
-        );
+        const nomeUsuario = username.trim();
+        const usuarioExistente = await usuarioDAO.buscarPorUsuario(nomeUsuario);
 
         if (usuarioExistente) {
             return res.status(409).json({
                 success: false,
-                message: `O usuário ${username} já está cadastrado.`
+                message: "Este nome de usuário já está cadastrado."
             });
         }
 
-        // Criptografa a senha antes de persistir
-        const senhaCriptografada = await bcrypt.hash(
-            String(senha),
-            10
-        );
-
         const novoUsuario = {
-            username: username.trim(),
-            senha: senhaCriptografada
+            nome: nome.trim(),
+            email: emailCadastro,
+            username: nomeUsuario,
+            senha: await bcrypt.hash(senha, 10)
         };
 
         const usuarioSalvo = await usuarioDAO.cadastrar(novoUsuario);
@@ -109,6 +115,14 @@ async function cadastrar(req, res) {
         });
 
     } catch (erro) {
+        // O índice também impede duplicatas entre requisições simultâneas.
+        if (erro.code === 11000 && erro.keyPattern?.username) {
+            return res.status(409).json({
+                success: false,
+                message: "Este nome de usuário já está cadastrado."
+            });
+        }
+
         console.error("Erro ao cadastrar usuário:", erro);
 
         return res.status(500).json({
@@ -225,6 +239,13 @@ async function atualizar(req, res) {
         });
 
     } catch (erro) {
+        if (erro.code === 11000 && erro.keyPattern?.username) {
+            return res.status(409).json({
+                success: false,
+                message: "Este nome de usuário já está cadastrado."
+            });
+        }
+
         console.error("Erro ao atualizar usuário:", erro);
 
         return res.status(500).json({
@@ -287,7 +308,9 @@ function formatarUsuario(doc) {
 
     return {
         id: doc._id.toString(),
-        username: doc.username
+        username: doc.username,
+        nome: doc.nome,
+        email: doc.email
     };
 }
 

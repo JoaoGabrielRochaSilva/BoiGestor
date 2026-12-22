@@ -28,10 +28,10 @@
         </div>
 
         <form action="">
-            <img src="../imagens/Logo de Boi Gestor__.png" alt="">
+            <img src="../imagens/Logo de Boi Gestor__.png" alt="Boi Gestor">
             <h1>Bem-Vindo ao <span>Boi Gestor</span></h1>
             <h2>Entre na sua conta para gerenciar seu rebanho</h2>
-            <div id="mensagem">
+            <div id="mensagem" role="alert">
                 Usuário ou senha incorretos
             </div>
             <p>
@@ -42,12 +42,12 @@
                 <label for="senha">Senha</label>
                 <input type="password" name="senha" id="senha" placeholder="Digite sua senha">
             </p>
-                <button type="button" onclick="login()">
-                   <i class="fa-solid fa-arrow-right-to-bracket"></i> Entrar
-                </button>
-                <p>Usuário demo: <strong>arthur</strong> / Senha: <strong>123</strong></p>
+            <button type="button" onclick="login()">
+                <i class="fa-solid fa-arrow-right-to-bracket"></i> Entrar
+            </button>
+            <p class="acesso-alternativo">Ainda não tem conta? <a href="cadastro.html">Cadastre-se</a></p>
+            <p class="acesso-alternativo usuario-demo">Usuário demo: <strong>arthur</strong> / Senha: <strong>123</strong></p>
         </form>
     </main>
-    
 </body>
 </html>

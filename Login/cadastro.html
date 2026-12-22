@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadastro-Boi Gestor</title>
+
+    <link rel="stylesheet" href="../estilos/login.css">
+
+    <script src="https://kit.fontawesome.com/c3634869e2.js" crossorigin="anonymous"></script>
+    <script src="../lib/jquerry.js" defer></script>
+    <script src="../scripts/config.js" defer></script>
+    <script src="../scripts/interface.js" defer></script>
+    <script src="../scripts/cadastro.js" defer></script>
+</head>
+<body>
+    <main class="cadastro">
+        <form id="formCadastro" method="post" novalidate>
+            <img src="../imagens/Logo de Boi Gestor__.png" alt="Boi Gestor">
+            <h1>Cadastre-se no <span>Boi Gestor</span></h1>
+            <h2>Crie sua conta para gerenciar seu rebanho</h2>
+            <div id="mensagem" role="alert"></div>
+            <p>
+                <label for="nome">Nome completo</label>
+                <input type="text" name="nome" id="nome" autocomplete="name" placeholder="Digite seu nome completo" required>
+            </p>
+            <p>
+                <label for="email">E-mail</label>
+                <input type="email" name="email" id="email" autocomplete="email" maxlength="254" placeholder="Digite seu e-mail" required>
+            </p>
+            <p>
+                <label for="user">Usuário</label>
+                <input type="text" name="username" id="user" autocomplete="username" placeholder="Crie um nome de usuário" required>
+            </p>
+            <p>
+                <label for="senha">Senha</label>
+                <input type="password" name="senha" id="senha" autocomplete="new-password" placeholder="Crie sua senha" required>
+            </p>
+            <button type="submit">
+                <i class="fa-solid fa-user-plus" aria-hidden="true"></i> Criar conta
+            </button>
+            <p class="acesso-alternativo">Já tem conta? <a href="login.html">Entre aqui</a></p>
+        </form>
+
+        <div id="divImg">
+            <section>
+                <h1>Gerindo o que Move o Brasil</h1>
+                <p>Modernize a gestão da sua fazenda com tecnologia inteligente para pecuária bovina.</p>
+            </section>
+        </div>
+    </main>
+</body>
+</html>
