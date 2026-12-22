@@ -1,0 +1,31 @@
+function responderErro(res, status, message) {
+    return res.status(status).json({ success: false, message });
+}
+
+function rotaNaoEncontrada(req, res) {
+    return responderErro(res, 404, "Esta operação não está disponível na API.");
+}
+
+function tratarErroHttp(erro, req, res, next) {
+    if (res.headersSent) return next(erro);
+
+    if (erro.type === "entity.too.large") {
+        return responderErro(res, 413, "O corpo da requisição excede o tamanho permitido.");
+    }
+
+    if (erro.status === 415) {
+        return responderErro(res, 415, "A codificação da requisição não é suportada.");
+    }
+
+    if (erro.status === 400) {
+        const mensagem = erro.type === "entity.parse.failed"
+            ? "Envie um JSON válido no corpo da requisição."
+            : "A requisição é inválida.";
+        return responderErro(res, 400, mensagem);
+    }
+
+    console.error("Erro ao processar requisição:", erro);
+    return responderErro(res, 500, "Não foi possível concluir a operação.");
+}
+
+module.exports = { responderErro, rotaNaoEncontrada, tratarErroHttp };

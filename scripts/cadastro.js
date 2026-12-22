@@ -29,7 +29,10 @@ formCadastro.addEventListener("submit", async (evento) => {
         return;
     }
 
+    const rotulo = botao.querySelector("span");
+    const rotuloOriginal = rotulo.textContent;
     botao.disabled = true;
+    rotulo.textContent = "Cadastrando...";
 
     try {
         const resposta = await fetch(`${API_BASE_URL}/usuarios`, {
@@ -42,6 +45,7 @@ formCadastro.addEventListener("submit", async (evento) => {
         const resultado = await resposta.json();
 
         if (resposta.ok && resultado.success) {
+            formCadastro.reset();
             window.location.href = "login.html";
             return;
         }
@@ -51,6 +55,7 @@ formCadastro.addEventListener("submit", async (evento) => {
         mensagem.textContent = "Não foi possível cadastrar o usuário.";
     } finally {
         botao.disabled = false;
+        rotulo.textContent = rotuloOriginal;
     }
 
     aparecerAnimado(mensagem);

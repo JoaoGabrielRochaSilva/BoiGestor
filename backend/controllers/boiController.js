@@ -1,14 +1,10 @@
+const { responderErro } = require("../middlewares/erros");
 const { ObjectId } = require("mongodb");
 
 const { executarTransacao } = require("../config/database");
 const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
 const vacinacaoDAO = require("../models/vacinacaoDAO");
-
-// Padroniza as respostas de validação e falha de operação.
-function responderErro(res, status, message) {
-    return res.status(status).json({ success: false, message });
-}
 
 // Valida os dados comuns ao cadastro e à edição, sem confiar na conta enviada pelo formulário.
 function validarAnimal(corpo) {
@@ -22,6 +18,10 @@ function validarAnimal(corpo) {
     const pesoNumerico = Number(peso);
     if (!Number.isFinite(pesoNumerico) || pesoNumerico <= 0) {
         return { erro: "O peso deve ser um número maior que zero." };
+    }
+
+    if ([alimentacao, producao, vacina].some(valor => valor !== undefined && valor !== null && typeof valor !== "string")) {
+        return { erro: "Informe valores de texto para alimentação, produção e vacina." };
     }
 
     return {

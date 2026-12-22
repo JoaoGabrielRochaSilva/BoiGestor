@@ -1,3 +1,4 @@
+const { responderErro } = require("../middlewares/erros");
 const { ObjectId } = require("mongodb");
 const boiDAO = require("../models/boiDAO");
 const vacinacaoDAO = require("../models/vacinacaoDAO");
@@ -35,11 +36,6 @@ function obterHoje(fuso) {
     }).formatToParts(new Date());
     const campos = Object.fromEntries(partes.map(parte => [parte.type, parte.value]));
     return `${campos.year}-${campos.month}-${campos.day}`;
-}
-
-// Padroniza as mensagens exibidas nos formulários da aba.
-function erro(res, status, message) {
-    return res.status(status).json({ success: false, message });
 }
 
 // Entrega os dados usados no catálogo, na agenda e no cadastro de lotes.
@@ -86,7 +82,7 @@ function validarVacina(dados) {
 async function cadastrarVacina(req, res) {
     const id = lerId(req.body?.id);
     const ficha = validarVacina(req.body || {});
-    if (!id || ficha.erro) return erro(res, 400, ficha.erro || "Identificador de cadastro inválido.");
+    if (!id || ficha.erro) return responderErro(res, 400, ficha.erro || "Identificador de cadastro inválido.");
 
     const vacina = await vacinacaoDAO.cadastrarVacina({
         _id: id,
@@ -103,19 +99,19 @@ async function cadastrarVacina(req, res) {
 async function atualizarVacina(req, res) {
     const id = lerId(req.params.id);
     const ficha = validarVacina(req.body || {});
-    if (!id || ficha.erro) return erro(res, 400, ficha.erro || "Identificador da vacina inválido.");
+    if (!id || ficha.erro) return responderErro(res, 400, ficha.erro || "Identificador da vacina inválido.");
 
     const vacina = await vacinacaoDAO.atualizarVacina(id, req.usuarioId, ficha.campos);
-    if (!vacina) return erro(res, 404, "Vacina não encontrada.");
+    if (!vacina) return responderErro(res, 404, "Vacina não encontrada.");
     return res.json({ vacina });
 }
 
 // Retira uma vacina do catálogo ativo usando a mesma referência no histórico.
 async function excluirVacina(req, res) {
     const id = lerId(req.params.id);
-    if (!id) return erro(res, 400, "Identificador da vacina inválido.");
+    if (!id) return responderErro(res, 400, "Identificador da vacina inválido.");
     const vacina = await vacinacaoDAO.arquivarCadastro("vacinas", id, req.usuarioId);
-    if (!vacina) return erro(res, 404, "Vacina não encontrada.");
+    if (!vacina) return responderErro(res, 404, "Vacina não encontrada.");
     return res.json({ success: true });
 }
 
@@ -152,7 +148,7 @@ function validarLote(dados) {
 async function cadastrarLote(req, res) {
     const id = lerId(req.body?.id);
     const plano = validarLote(req.body || {});
-    if (!id || plano.erro) return erro(res, 400, plano.erro || "Identificador de cadastro inválido.");
+    if (!id || plano.erro) return responderErro(res, 400, plano.erro || "Identificador de cadastro inválido.");
 
     const lote = await vacinacaoDAO.cadastrarLote({
         _id: id,
@@ -162,7 +158,7 @@ async function cadastrarLote(req, res) {
         criado_em: new Date()
     });
 
-    if (!lote) return erro(res, 404, "A vacina ou um dos animais não está disponível para este lote.");
+    if (!lote) return responderErro(res, 404, "A vacina ou um dos animais não está disponível para este lote.");
     return res.status(201).json({ lote });
 }
 
@@ -170,19 +166,19 @@ async function cadastrarLote(req, res) {
 async function atualizarLote(req, res) {
     const id = lerId(req.params.id);
     const plano = validarLote(req.body || {});
-    if (!id || plano.erro) return erro(res, 400, plano.erro || "Identificador do lote inválido.");
+    if (!id || plano.erro) return responderErro(res, 400, plano.erro || "Identificador do lote inválido.");
 
     const resultado = await vacinacaoDAO.atualizarLote(id, req.usuarioId, plano.campos, somarDias);
-    if (resultado.erro) return erro(res, resultado.status, resultado.erro);
+    if (resultado.erro) return responderErro(res, resultado.status, resultado.erro);
     return res.json({ lote: resultado.lote });
 }
 
 // Retira um lote do planejamento ativo mantendo as aplicações registradas.
 async function excluirLote(req, res) {
     const id = lerId(req.params.id);
-    if (!id) return erro(res, 400, "Identificador do lote inválido.");
+    if (!id) return responderErro(res, 400, "Identificador do lote inválido.");
     const lote = await vacinacaoDAO.arquivarCadastro("lotes_vacinacao", id, req.usuarioId);
-    if (!lote) return erro(res, 404, "Lote não encontrado.");
+    if (!lote) return responderErro(res, 404, "Lote não encontrado.");
     return res.json({ success: true });
 }
 
@@ -194,18 +190,18 @@ async function atualizarAplicacao(req, res) {
 
     if (!id || !dataValida(confirmar ? data_aplicacao : data_prevista) ||
         (confirmar && data_prevista !== undefined)) {
-        return erro(res, 400, "Informe uma data válida para aplicar ou reagendar a dose.");
+        return responderErro(res, 400, "Informe uma data válida para aplicar ou reagendar a dose.");
     }
 
     const aplicacao = await vacinacaoDAO.buscarAplicacao(id, req.usuarioId);
-    if (!aplicacao) return erro(res, 404, "Aplicação não encontrada.");
+    if (!aplicacao) return responderErro(res, 404, "Aplicação não encontrada.");
 
     if (!confirmar) {
         if (aplicacao.cancelada_em || !await boiDAO.buscarPorId(aplicacao.boi_id, req.usuarioId)) {
-            return erro(res, 409, "Esta dose foi cancelada porque o animal saiu do rebanho.");
+            return responderErro(res, 409, "Esta dose foi cancelada porque o animal saiu do rebanho.");
         }
         const atualizada = await vacinacaoDAO.reagendarAplicacao(id, req.usuarioId, data_prevista);
-        if (!atualizada) return erro(res, 409, "A dose foi aplicada ou cancelada. Atualize a lista.");
+        if (!atualizada) return responderErro(res, 409, "A dose foi aplicada ou cancelada. Atualize a lista.");
         return res.json({ aplicacao: atualizada });
     }
 
@@ -214,17 +210,17 @@ async function atualizarAplicacao(req, res) {
         hoje = obterHoje(fuso ?? "UTC");
     } catch (error) {
         if (!(error instanceof RangeError)) throw error;
-        return erro(res, 400, "Fuso horário inválido.");
+        return responderErro(res, 400, "Fuso horário inválido.");
     }
 
-    if (data_aplicacao > hoje) return erro(res, 400, "A data de aplicação não pode estar no futuro.");
+    if (data_aplicacao > hoje) return responderErro(res, 400, "A data de aplicação não pode estar no futuro.");
 
     const resultado = await vacinacaoDAO.confirmarAplicacao(id, req.usuarioId, data_aplicacao, somarDias);
-    if (!resultado) return erro(res, 404, "Aplicação não encontrada.");
-    if (resultado.cancelada) return erro(res, 409, "Esta dose foi cancelada porque o animal saiu do rebanho.");
-    if (resultado.conflito) return erro(res, 409, "Esta dose já foi confirmada em outra data.");
-    if (resultado.ordemInvalida) return erro(res, 400, "A aplicação deve ocorrer na data da dose anterior ou depois.");
-    if (resultado.proximaDataInvalida) return erro(res, 400, "O intervalo do lote ultrapassa as datas disponíveis na agenda.");
+    if (!resultado) return responderErro(res, 404, "Aplicação não encontrada.");
+    if (resultado.cancelada) return responderErro(res, 409, "Esta dose foi cancelada porque o animal saiu do rebanho.");
+    if (resultado.conflito) return responderErro(res, 409, "Esta dose já foi confirmada em outra data.");
+    if (resultado.ordemInvalida) return responderErro(res, 400, "A aplicação deve ocorrer na data da dose anterior ou depois.");
+    if (resultado.proximaDataInvalida) return responderErro(res, 400, "O intervalo do lote ultrapassa as datas disponíveis na agenda.");
     return res.json({ aplicacao: resultado.aplicacao });
 }
 

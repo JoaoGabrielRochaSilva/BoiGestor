@@ -2,12 +2,13 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data:; connect-src 'self' https://boigestor-backend.onrender.com http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-src https://app.powerbi.com; object-src 'none'; base-uri 'none'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cadastro-Boi Gestor</title>
 
     <link rel="stylesheet" href="../estilos/login.css">
 
-    <script src="https://kit.fontawesome.com/c3634869e2.js" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous">
     <script src="../lib/jquerry.js" defer></script>
     <script src="../scripts/config.js" defer></script>
     <script src="../scripts/interface.js" defer></script>
@@ -34,10 +35,10 @@
             </p>
             <p>
                 <label for="senha">Senha</label>
-                <input type="password" name="senha" id="senha" autocomplete="new-password" placeholder="Crie sua senha" required>
+                <input type="password" name="senha" id="senha" autocomplete="new-password" placeholder="Use pelo menos 12 caracteres" required>
             </p>
             <button type="submit">
-                <i class="fa-solid fa-user-plus" aria-hidden="true"></i> Criar conta
+                <i class="fa-solid fa-user-plus" aria-hidden="true"></i> <span>Criar conta</span>
             </button>
             <p class="acesso-alternativo">Já tem conta? <a href="login.html">Entre aqui</a></p>
         </form>

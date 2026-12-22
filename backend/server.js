@@ -9,7 +9,8 @@
 require("dotenv").config();
 
 const express = require("express");
-const cors = require("cors");
+const { configurarSeguranca } = require("./middlewares/seguranca");
+const { rotaNaoEncontrada, tratarErroHttp } = require("./middlewares/erros");
 
 const { conectarBanco } = require("./config/database");
 
@@ -21,14 +22,15 @@ const historicoRoutes = require("./routes/historicoRoutes");
 const vacinacaoRoutes = require("./routes/vacinacaoRoutes");
 const usuarioDAO = require("./models/usuarioDAO");
 const vacinacaoDAO = require("./models/vacinacaoDAO");
+const sessaoDAO = require("./models/sessaoDAO");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Configurações do Express.
 
-// Permite que o front-end acesse a API.
-app.use(cors());
+app.set("query parser", "simple");
+configurarSeguranca(app);
 
 // Permite receber dados no formato JSON.
 app.use(express.json());
@@ -57,6 +59,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/historico", historicoRoutes);
 app.use("/api/vacinacao", vacinacaoRoutes);
 
+app.use(rotaNaoEncontrada);
+app.use(tratarErroHttp);
 
 // Conecta ao MongoDB antes de iniciar o servidor.
 async function iniciarServidor() {
@@ -64,7 +68,8 @@ async function iniciarServidor() {
         await conectarBanco();
         await Promise.all([
             usuarioDAO.prepararColecao(),
-            vacinacaoDAO.prepararColecoes()
+            vacinacaoDAO.prepararColecoes(),
+            sessaoDAO.prepararColecao()
         ]);
 
         app.listen(PORT, () => {
@@ -77,4 +82,6 @@ async function iniciarServidor() {
     }
 }
 
-iniciarServidor();
+if (require.main === module) iniciarServidor();
+
+module.exports = app;

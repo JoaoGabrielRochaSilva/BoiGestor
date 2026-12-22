@@ -1,0 +1,247 @@
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const { once } = require("node:events");
+const { after, before, mock, test } = require("node:test");
+const { MongoClient, ObjectId } = require("mongodb");
+const database = require("../config/database");
+
+const uri = process.env.MONGODB_URI_TESTE;
+assert.match(uri || "", /^mongodb:\/\/(?:127\.0\.0\.1|\[::1\]):\d+(?:\/)?$/,
+    "Informe MONGODB_URI_TESTE como mongodb://127.0.0.1:PORTA de um replica set local.");
+
+const cliente = new MongoClient(uri, { directConnection: true, serverSelectionTimeoutMS: 5000 });
+const banco = cliente.db(`boigestor_teste_${randomUUID().replaceAll("-", "")}`);
+const senha = "senha-local-de-teste";
+const data = "2025-01-15";
+const ficha = { ID: "1", raca: "Nelore", tipo: "Corte", peso: 350 };
+let servidor;
+let api;
+let prepararBanco = false;
+let primeiraConta;
+let segundaConta;
+
+before(async () => {
+    await cliente.connect();
+    const conexao = await cliente.db("admin").command({ hello: 1 });
+    assert.ok(conexao.setName, "O MongoDB local deve estar rodando como replica set.");
+
+    mock.method(database, "getDB", () => banco);
+    mock.method(database, "executarTransacao", operacao =>
+        cliente.withSession(session => session.withTransaction(operacao))
+    );
+    const usuarioDAO = require("../models/usuarioDAO");
+    const sessaoDAO = require("../models/sessaoDAO");
+    const vacinacaoDAO = require("../models/vacinacaoDAO");
+    prepararBanco = true;
+    await banco.collection("usuarios").insertMany([
+        { username: "legado-sem-email" },
+        { username: "outro-legado-sem-email" },
+        { username: "legado-com-email", email: "Conta.Legada@EXAMPLE.TEST" },
+        { username: "arthur", senha: "123" }
+    ]);
+    await Promise.all([
+        usuarioDAO.prepararColecao(),
+        sessaoDAO.prepararColecao(),
+        vacinacaoDAO.prepararColecoes()
+    ]);
+
+    servidor = require("../server").listen(0, "127.0.0.1");
+    await once(servidor, "listening");
+    api = `http://127.0.0.1:${servidor.address().port}/api`;
+    primeiraConta = await criarConta("primeira");
+    segundaConta = await criarConta("segunda");
+});
+
+after(async () => {
+    try {
+        if (servidor) await new Promise(resolve => servidor.close(resolve));
+        if (prepararBanco) await banco.dropDatabase();
+    } finally {
+        await cliente.close();
+        mock.restoreAll();
+    }
+});
+
+async function requisitar(metodo, rota, { conta, dados, status = 200 } = {}) {
+    const headers = new Headers();
+    if (conta) headers.set("Authorization", `Bearer ${conta.token}`);
+    if (dados !== undefined) headers.set("Content-Type", "application/json");
+    const resposta = await fetch(api + rota, { method: metodo, headers, body: JSON.stringify(dados) });
+    const resultado = await resposta.json();
+    assert.equal(resposta.status, status, `${metodo} ${rota}: ${JSON.stringify(resultado)}`);
+    if (status >= 400) {
+        assert.equal(resultado.success, false);
+        assert.equal(typeof resultado.message, "string");
+    }
+    return resultado;
+}
+
+function dadosConta(username) {
+    return { nome: username, email: `${username}@example.test`, username, senha };
+}
+
+async function criarConta(username) {
+    await requisitar("POST", "/usuarios", { dados: dadosConta(username), status: 201 });
+    return requisitar("POST", "/auth/login", { dados: { usuario: username, senha } });
+}
+
+test("apenas um cadastro é gravado quando três requisições iguais chegam juntas", async () => {
+    const respostas = await Promise.all(Array.from({ length: 3 }, () => fetch(api + "/usuarios", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dadosConta("cadastro-simultaneo"))
+    })));
+    assert.deepEqual(respostas.map(resposta => resposta.status).sort(), [201, 409, 409]);
+    assert.equal(await banco.collection("usuarios").countDocuments({ username: "cadastro-simultaneo" }), 1);
+    await Promise.all(respostas.map(async resposta => {
+        const resultado = await resposta.json();
+        assert.equal(resultado.success, resposta.status === 201);
+        assert.equal(typeof resultado.message, "string");
+    }));
+});
+
+test("rejeita o e-mail de uma conta existente e preserva a validação do usuário", async () => {
+    const emailDuplicado = await requisitar("POST", "/usuarios", {
+        dados: { ...dadosConta("novo-usuario"), email: "  conta.legada@example.test  " },
+        status: 409
+    });
+    assert.deepEqual(emailDuplicado, { success: false, message: "Este e-mail já está cadastrado." });
+
+    const usuarioDuplicado = await requisitar("POST", "/usuarios", {
+        dados: { ...dadosConta("primeira"), email: "outro@example.test" },
+        status: 409
+    });
+    assert.deepEqual(usuarioDuplicado, { success: false, message: "Este nome de usuário já está cadastrado." });
+});
+
+test("grava só uma conta quando usuários diferentes enviam o mesmo e-mail ao mesmo tempo", async () => {
+    const cadastros = [
+        { ...dadosConta("email-simultaneo-a"), email: "concorrente@example.test" },
+        { ...dadosConta("email-simultaneo-b"), email: "  CONCORRENTE@Example.Test  " }
+    ];
+    const respostas = await Promise.all(cadastros.map(dados => fetch(api + "/usuarios", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dados)
+    })));
+
+    assert.deepEqual(respostas.map(resposta => resposta.status).sort(), [201, 409]);
+    const conflito = await respostas.find(resposta => resposta.status === 409).json();
+    assert.deepEqual(conflito, { success: false, message: "Este e-mail já está cadastrado." });
+    const cadastro = await respostas.find(resposta => resposta.status === 201).json();
+    assert.equal(cadastro.usuario.email.toLowerCase(), "concorrente@example.test");
+    assert.equal(await banco.collection("usuarios").countDocuments({
+        username: { $in: cadastros.map(dados => dados.username) }
+    }), 1);
+});
+
+test("isola rebanhos, histórico e vacinação em requisições diretas à API", async () => {
+    const contas = [primeiraConta, segundaConta];
+    const [primeiro, segundo] = await Promise.all(contas.map((conta, indice) =>
+        cadastrarRebanho(conta, contas[1 - indice])
+    ));
+
+    for (const [proprio, alheio] of [[primeiro, segundo], [segundo, primeiro]]) {
+        const { conta } = proprio;
+        const consulta = `?usuario_id=${alheio.conta.usuario.id}`;
+        const bois = await requisitar("GET", "/bois" + consulta, { conta });
+        assert.deepEqual(bois.map(boi => boi.id), [proprio.boi.id]);
+        assert.equal(bois[0].usuario_id, conta.usuario.id);
+
+        const historico = await requisitar("GET", "/historico/" + proprio.boi.id, { conta });
+        assert.equal(historico.length, 1);
+        assert.equal(historico[0].boi_id, proprio.boi.id);
+        assert.equal(historico[0].usuario_id, conta.usuario.id);
+        const vacinacao = await requisitar("GET", "/vacinacao" + consulta, { conta });
+        assert.deepEqual(vacinacao.animais.map(boi => boi.id), [proprio.boi.id]);
+        assert.deepEqual(vacinacao.vacinas.map(vacina => vacina._id), [proprio.vacina._id]);
+        assert.deepEqual(vacinacao.lotes.map(lote => lote._id), [proprio.lote._id]);
+        assert.equal(vacinacao.aplicacoes.length, 1);
+        assert.equal(vacinacao.aplicacoes[0].boi_id, proprio.boi.id);
+        proprio.vacinacao = vacinacao;
+        proprio.historico = historico;
+    }
+
+    for (const [metodo, rota, dados] of [
+        ["GET", "/historico/" + segundo.boi.id],
+        ["POST", "/historico", { ...segundo.pesagem, boi_id: segundo.boi.id }],
+        ["PUT", "/bois/" + segundo.boi.id, { ...ficha, nome: "Outro nome" }],
+        ["DELETE", "/bois/" + segundo.boi.id],
+        ["PATCH", "/vacinacao/vacinas/" + segundo.vacina._id, { nome: "Outra vacina" }],
+        ["DELETE", "/vacinacao/vacinas/" + segundo.vacina._id],
+        ["PATCH", "/vacinacao/lotes/" + segundo.lote._id, segundo.plano],
+        ["DELETE", "/vacinacao/lotes/" + segundo.lote._id],
+        ["PATCH", "/vacinacao/aplicacoes/" + segundo.vacinacao.aplicacoes[0]._id, { data_prevista: "2025-01-16" }],
+        ["POST", "/vacinacao/lotes", { ...primeiro.plano, id: new ObjectId().toString(), animais_ids: [segundo.boi.id] }],
+        ["POST", "/vacinacao/lotes", { ...primeiro.plano, id: new ObjectId().toString(), vacina_id: segundo.vacina._id }]
+    ]) {
+        await requisitar(metodo, rota, { conta: primeiraConta, dados, status: 404 });
+    }
+
+    for (const rota of ["/bois", "/historico/" + segundo.boi.id, "/vacinacao"]) {
+        await requisitar("GET", rota, { status: 401 });
+    }
+
+    assert.deepEqual(await requisitar("GET", "/bois", { conta: segundaConta }), [segundo.boi]);
+    assert.deepEqual(await requisitar("GET", "/historico/" + segundo.boi.id, { conta: segundaConta }), segundo.historico);
+    assert.deepEqual(await requisitar("GET", "/vacinacao", { conta: segundaConta }), segundo.vacinacao);
+    assert.deepEqual(await requisitar("GET", "/vacinacao", { conta: primeiraConta }), primeiro.vacinacao);
+
+    await requisitar("PUT", "/bois/" + primeiro.boi.id, {
+        conta: primeiraConta,
+        dados: { ...ficha, nome: "Nome atualizado" }
+    });
+});
+
+async function cadastrarRebanho(conta, outraConta) {
+    const usuario_id = outraConta.usuario.id;
+    const { boi } = await requisitar("POST", "/bois", {
+        conta, dados: { ...ficha, nome: conta.usuario.nome, usuario_id }, status: 201
+    });
+    const pesagem = { peso: 360, producao: "Normal", alimentacao: "Normal", data_alteracao: data, usuario_id };
+    await requisitar("POST", "/historico", {
+        conta, dados: { ...pesagem, boi_id: boi.id }, status: 201
+    });
+    const { vacina } = await requisitar("POST", "/vacinacao/vacinas", {
+        conta, dados: { id: new ObjectId().toString(), nome: conta.usuario.nome, usuario_id }, status: 201
+    });
+    const plano = {
+        id: new ObjectId().toString(), nome: conta.usuario.nome, vacina_id: vacina._id,
+        animais_ids: [boi.id], quantidade_doses: 1, intervalo_dias: 0, data_primeira_dose: data, usuario_id
+    };
+    const { lote } = await requisitar("POST", "/vacinacao/lotes", { conta, dados: plano, status: 201 });
+    return { conta, boi, vacina, lote, plano, pesagem };
+}
+
+test("recusa credenciais de demonstração e contas legadas sem senha", async () => {
+    for (const dados of [
+        { usuario: "arthur", senha: "123" },
+        { usuario: "legado-sem-email", senha: "undefined" }
+    ]) {
+        const resposta = await requisitar("POST", "/auth/login", { dados, status: 401 });
+        assert.equal(resposta.message, "Usuário ou senha inválidos.");
+    }
+});
+
+test("confirma a senha atual para alterar a conta e invalida as sessões anteriores", async () => {
+    const conta = primeiraConta;
+    const rota = "/usuarios/" + conta.usuario.id;
+    const outraSessao = await requisitar("POST", "/auth/login", {
+        dados: { usuario: conta.usuario.username, senha }
+    });
+    const senhaNova = "senha-nova-de-teste";
+
+    await requisitar("PUT", rota, { conta, dados: { senha: senhaNova }, status: 403 });
+    await requisitar("DELETE", rota, { conta, dados: { senha_atual: "senha-incorreta" }, status: 403 });
+    await requisitar("PUT", rota, { conta, dados: { senha: "curta", senha_atual: senha }, status: 400 });
+    await requisitar("PUT", rota, { conta, dados: { senha: senhaNova, senha_atual: senha } });
+
+    for (const sessao of [conta, outraSessao]) {
+        await requisitar("GET", rota, { conta: sessao, status: 401 });
+    }
+    await requisitar("POST", "/auth/login", { dados: { usuario: conta.usuario.username, senha }, status: 401 });
+    const sessaoNova = await requisitar("POST", "/auth/login", {
+        dados: { usuario: conta.usuario.username, senha: senhaNova }
+    });
+    await requisitar("GET", rota, { conta: sessaoNova });
+});
