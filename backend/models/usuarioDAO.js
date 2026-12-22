@@ -1,6 +1,13 @@
 const { ObjectId } = require("mongodb");
 const { getDB } = require("../config/database");
 
+async function prepararColecao() {
+    await getDB().collection("usuarios").createIndex(
+        { username: 1 },
+        { unique: true, partialFilterExpression: { username: { $type: "string" } } }
+    );
+}
+
 // Confirma que a conta da sessão continua cadastrada, sem carregar dados do perfil.
 async function existe(id) {
     const conta = await getDB().collection("usuarios")
@@ -65,6 +72,7 @@ async function remover(id) {
 }
 
 module.exports = {
+    prepararColecao,
     existe,
     buscarPorId,
     buscarPorUsuario,

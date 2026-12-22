@@ -8,17 +8,19 @@
 
 body {
     font-family: Arial, Helvetica, sans-serif;
-    height: 100vh;
     background-color: #F8F9F5;
 }
 
 main {
     display: flex;
     width: 100%;
-    height: 100%;
+    min-height: 100vh;
 }
 
 div#divImg {
+    --imagem-alternativa: url(../imagens/RebanhoMarrom.jpg);
+
+    position: relative;
     width: 50%;
     background-image: url(../imagens/imglogin.jpg);
     background-position: center;
@@ -35,6 +37,7 @@ div#divImg {
 }
 
 div#divImg > section {
+    position: relative;
     background-color: rgba(0, 0, 0, 0.363);
     border: 1px solid rgba(0, 0, 0, 0.459);
     box-shadow: 0px 0px 4px rgba(0, 0, 0, 0.219);
@@ -59,8 +62,41 @@ div#divImg > section >  p {
     color: #DDE4DD;
 }
 
+.cadastro #divImg {
+    --imagem-alternativa: url(../imagens/vacas.jpg);
+
+    background-image: url(../imagens/campo.jpg);
+    box-shadow: -8px 0px 8px rgba(0, 0, 0, 0.185);
+}
+
+#divImg::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--imagem-alternativa) center / cover no-repeat;
+    opacity: 0;
+    animation: alternar-imagens 12s ease-in-out infinite;
+}
+
+@keyframes alternar-imagens {
+    0%, 42%, 100% {
+        opacity: 0;
+    }
+
+    50%, 92% {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #divImg::before {
+        display: none;
+    }
+}
+
 form {
     width: 50%;
+    padding: 24px 0;
     display: flex;
     flex-flow: column;
     justify-content: center;
@@ -75,6 +111,7 @@ form > h1 {
     font-family: Verdana, Geneva, Tahoma, sans-serif;
     font-size: 1.74em;
     margin-top: 20px;
+    text-align: center;
 }
 
 form > h1 > span {
@@ -149,19 +186,42 @@ form > button {
     transition: 0.4s;
 }
 
-form > button:hover, button:focus {
+form > button:hover, form > button:focus {
     cursor: pointer;
     background-color: #3C775B;
 }
 
-form > p:last-child {
+form > button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+form > .acesso-alternativo {
     color: #76867D;
     text-align: center;
     font-size: 0.9em;
 }
 
-form > p:last-child  > strong {
+form > .acesso-alternativo > strong {
     color: black;
+}
+
+form > .acesso-alternativo > a {
+    color: #27684A;
+    font-weight: bold;
+}
+
+form > .acesso-alternativo > a:hover,
+form > .acesso-alternativo > a:focus-visible {
+    color: #3C775B;
+}
+
+form > .usuario-demo {
+    margin-top: -12px;
+}
+
+.cadastro form > p {
+    margin-bottom: 18px;
 }
 
 @media screen and (max-width: 1030px) {
