@@ -86,9 +86,11 @@ async function listar(req, res) {
     ]);
     const pesagens = pesagensPorAnimal(historico, inicio, fim, fuso);
     const relatorio = montarRelatorio({ animais, lotes, finalidade, pesagens, registros, detalhes: Boolean(animal) });
-    if (lote && !animal) {
+    if (!animal) {
         relatorio.tratoLoteRegistros = registros.filter(item => item.tipo === "trato_lote").map(
-            ({ data, planejado, fornecido, observacao }) => ({ data, planejado, fornecido, observacao })
+            ({ alvo_id, data, planejado, fornecido, observacao }) => ({
+                loteId: alvo_id, data, planejado, fornecido, observacao
+            })
         );
     }
     return res.json(relatorio);

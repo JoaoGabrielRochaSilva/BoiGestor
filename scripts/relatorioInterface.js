@@ -193,7 +193,6 @@ const relatorioInterface = (() => {
             ? loteAtual.nome + (loteAtual.dieta ? " · " + loteAtual.dieta : " · Dieta não cadastrada")
             : "Totais por lote. Consulte o trato individual na ficha do animal.";
         renderizarTrato(dados.tratoLote);
-        $id("abrirHistoricoTratoRelatorio").hidden = !loteAtual || !dados.tratoLote.lancamentos;
         const descricao = finalidade === "reprodutor"
             ? "A situação compara o total de coberturas no período à meta individual ou do lote."
             : "A situação compara o indicador do período à meta individual ou do lote.";
@@ -277,10 +276,14 @@ const relatorioInterface = (() => {
         return secao;
     }
 
-    function historicoTrato(titulo, registros) {
-        return montarHistorico(titulo, ["Data", "Planejado", "Fornecido", "Observação"], registros.map(item => [
-            dataExibida(item.data), medida(item.planejado, "kg"), medida(item.fornecido, "kg"), item.observacao || "—"
-        ]), "Nenhum trato registrado no período.");
+    function historicoTrato(titulo, registros, lotesPorId) {
+        const colunas = ["Data", ...(lotesPorId ? ["Lote"] : []), "Planejado", "Fornecido", "Observação"];
+        const linhas = registros.map(item => [
+            dataExibida(item.data),
+            ...(lotesPorId ? [lotesPorId.get(item.loteId) ?? "—"] : []),
+            medida(item.planejado, "kg"), medida(item.fornecido, "kg"), item.observacao || "—"
+        ]);
+        return montarHistorico(titulo, colunas, linhas, "Nenhum trato registrado no período.");
     }
 
     function mostrarDialog(id) {
@@ -325,11 +328,14 @@ const relatorioInterface = (() => {
     }
 
     function abrirHistoricoTrato() {
-        const lote = opcoes.lotes.find(item => item.id === filtrosAtivos.lote);
-        if (!lote) return;
-        $id("tituloDetalheRelatorio").textContent = "Trato de " + lote.nome;
-        $id("descricaoDetalheRelatorio").textContent = dataExibida(filtrosAtivos.inicio) + " a " + dataExibida(filtrosAtivos.fim);
-        $id("conteudoDetalheRelatorio").replaceChildren(historicoTrato("Lançamentos", relatorioAtual.tratoLoteRegistros));
+        const { lote, finalidade, inicio, fim } = filtrosAtivos;
+        const lotes = lotesDaFinalidade(finalidade);
+        const nomeLote = lotes.find(item => item.id === lote)?.nome;
+        const lotesPorId = lote ? null : new Map(lotes.map(item => [item.id, item.nome]));
+        $id("tituloDetalheRelatorio").textContent = nomeLote ? "Trato de " + nomeLote : "Trato dos lotes";
+        $id("descricaoDetalheRelatorio").textContent = dataExibida(inicio) + " a " + dataExibida(fim);
+        const historico = historicoTrato("Lançamentos", relatorioAtual.tratoLoteRegistros, lotesPorId);
+        $id("conteudoDetalheRelatorio").replaceChildren(historico);
         mostrarDialog("detalheRelatorio");
     }
 

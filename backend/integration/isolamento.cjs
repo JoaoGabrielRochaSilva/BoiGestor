@@ -272,6 +272,30 @@ test("isola os relatórios e mantém um único lançamento diário no MongoDB", 
     assert.equal(relatorio.tratoLoteRegistros[0].data, inicio);
     await requisitar("GET", consulta, { conta: segundaConta, status: 404 });
 
+    await requisitar("PUT", rota + "/lotes", {
+        conta, dados: { finalidade: "engorda", nome: "Outro lote de teste" }
+    });
+    const outrasOpcoes = await requisitar("GET", rota + "/opcoes", { conta });
+    const outroLote = outrasOpcoes.lotes.find(item => item.nome === "Outro lote de teste");
+    await requisitar("PUT", rota + "/registros", {
+        conta, dados: { ...trato, alvoId: outroLote.id, data: fim }
+    });
+    await requisitar("PUT", rota + "/registros", {
+        conta, dados: { ...trato, alvoId: outroLote.id, data: "2025-02-01" }
+    });
+
+    const periodo = rota + "?finalidade=engorda&inicio=" + inicio + "&fim=" + fim;
+    const consolidado = await requisitar("GET", periodo, { conta });
+    assert.deepEqual(consolidado.tratoLoteRegistros.map(({ loteId, data }) => [loteId, data]), [
+        [lote.id, inicio], [outroLote.id, fim]
+    ]);
+    assert.equal(consolidado.tratoLote.lancamentos, 2);
+
+    const individual = await requisitar("GET", periodo + "&lote=" + outroLote.id, { conta });
+    assert.deepEqual(individual.tratoLoteRegistros.map(item => item.loteId), [outroLote.id]);
+    const outraConta = await requisitar("GET", periodo, { conta: segundaConta });
+    assert.deepEqual(outraConta.tratoLoteRegistros, []);
+
     const registroReprodutivo = { tipo: "reprodutor", alvoId: reprodutor.id, data: fim, valor: 3 };
     await requisitar("PUT", rota + "/registros", { conta, dados: registroReprodutivo });
     const cobertura = await requisitar("GET", rota + "?finalidade=reprodutor&inicio=" + inicio + "&fim=" + fim, { conta });

@@ -96,15 +96,7 @@
 
 #imgRelatorio {
     margin-bottom: 14px;
-    background-image: linear-gradient(90deg, #15281fe8, #15281f75), url(../imagens/RebanhoMarrom.jpg);
-}
-
-#imgRelatorio > p {
-    width: min(100%, 30rem);
-    color: white;
-    font-size: clamp(1rem, 2.3vw, 1.3rem);
-    font-weight: 600;
-    line-height: 1.4;
+    background-image: url(../imagens/RebanhoMarrom.jpg);
 }
 
 .relatorio-painel {
