@@ -151,7 +151,8 @@ test("isola rebanhos, histórico e vacinação em requisições diretas à API",
         assert.equal(bois[0].usuario_id, conta.usuario.id);
 
         const historico = await requisitar("GET", "/historico/" + proprio.boi.id, { conta });
-        assert.equal(historico.length, 1);
+        assert.equal(historico.length, 2);
+        assert.equal(historico[0].tipo_registro, "cadastro");
         assert.equal(historico[0].boi_id, proprio.boi.id);
         assert.equal(historico[0].usuario_id, conta.usuario.id);
         assert.equal(bois[0].peso, historico[0].peso_pesagem);
@@ -300,6 +301,32 @@ test("isola os relatórios e mantém um único lançamento diário no MongoDB", 
     assert.equal(leite.linhas[0].situacao, "Meta atingida");
 });
 
+test("salva o cadastro e o peso inicial juntos, inclusive quando o histórico falha", async t => {
+    const conta = primeiraConta;
+    const dados = { ...ficha, ID: "peso-inicial", nome: "Peso inicial", fuso: "America/Sao_Paulo" };
+    const historicoDAO = require("../models/historicoDAO");
+    const registrar = historicoDAO.registrar;
+    let falhar = true;
+    t.mock.method(console, "error", () => {});
+    t.mock.method(historicoDAO, "registrar", (...args) => {
+        if (falhar) throw new Error("Falha simulada ao escrever o histórico.");
+        return registrar(...args);
+    });
+
+    await requisitar("POST", "/bois", { conta, dados, status: 500 });
+    const filtro = { ID: dados.ID, usuario_id: conta.usuario.id };
+    assert.equal(await banco.collection("bois").countDocuments(filtro), 0);
+
+    falhar = false;
+    const { boi } = await requisitar("POST", "/bois", { conta, dados, status: 201 });
+    await requisitar("POST", "/bois", { conta, dados, status: 409 });
+    const [pesagem, ...outros] = await requisitar("GET", "/historico/" + boi.id, { conta });
+    assert.equal(outros.length, 0);
+    assert.equal(pesagem.tipo_registro, "cadastro");
+    assert.equal(pesagem.peso_pesagem, dados.peso);
+    assert.equal(pesagem.data_alteracao, pesagem.data_registro + "T00:00:00.000Z");
+});
+
 test("corrige a última pesagem na data original e preserva o histórico", async () => {
     const conta = primeiraConta;
     const campos = { ...ficha, ID: "peso-corrigido", nome: "Correção de peso" };
@@ -309,11 +336,15 @@ test("corrige a última pesagem na data original e preserva o histórico", async
     assert.equal(boi.alimentacao, undefined);
     const rotaBoi = "/bois/" + boi.id;
     const rotaHistorico = "/historico/" + boi.id;
-    await requisitar("PUT", rotaBoi, { conta, dados: { ...campos, peso: 349, pesagemId: null, pesoAnterior: 350 } });
-    assert.deepEqual(await requisitar("GET", rotaHistorico, { conta }), []);
+    const [inicial] = await requisitar("GET", rotaHistorico, { conta });
+    await requisitar("PUT", rotaBoi, { conta, dados: { ...campos, peso: 349, pesagemId: inicial.id, pesoAnterior: 350 } });
+    const [inicialCorrigida, ...pesagensExtras] = await requisitar("GET", rotaHistorico, { conta });
+    assert.equal(pesagensExtras.length, 0);
+    assert.equal(inicialCorrigida.id, inicial.id);
+    assert.equal(inicialCorrigida.peso_pesagem, 349);
 
-    const fim = "2025-02-11";
-    const inicio = "2025-02-01";
+    const inicio = inicial.data_registro;
+    const fim = new Date(Date.parse(inicio) + 10 * 86_400_000).toISOString().slice(0, 10);
     const { historico: ultima } = await requisitar("POST", "/historico", {
         conta, dados: { boi_id: boi.id, peso: 375, data_alteracao: fim }, status: 201
     });
@@ -330,7 +361,7 @@ test("corrige a última pesagem na data original e preserva o histórico", async
     await requisitar("PUT", rotaBoi, { conta, dados: correcao });
 
     const historico = await requisitar("GET", rotaHistorico, { conta });
-    assert.deepEqual(historico.map(registro => registro.peso_pesagem), [374, 350]);
+    assert.deepEqual(historico.map(registro => registro.peso_pesagem), [374, 350, 349]);
     assert.equal(historico[0].id, ultima.id);
     assert.equal(historico[0].data_registro, fim);
     assert.ok(historico[0].peso_corrigido_em);
@@ -338,8 +369,9 @@ test("corrige a última pesagem na data original e preserva o histórico", async
     const semPeso = { nome: "Nome corrigido", ID: campos.ID, tipo: campos.tipo, raca: campos.raca };
     await requisitar("PUT", rotaBoi, { conta, dados: semPeso });
     const historicoEdicao = await requisitar("GET", rotaHistorico, { conta });
-    assert.equal(historicoEdicao[0].tipo_registro, "edicao");
-    assert.equal(historicoEdicao[0].peso_pesagem, null);
+    const edicao = historicoEdicao.find(registro => registro.tipo_registro === "edicao");
+    assert.ok(edicao);
+    assert.equal(edicao.peso_pesagem, null);
 
     const filtros = new URLSearchParams({ finalidade: "engorda", inicio, fim, animal: boi.id });
     const relatorio = await requisitar("GET", "/relatorios?" + filtros, { conta });

@@ -31,8 +31,8 @@ async function buscarPorIDAnimal(idAnimal, usuarioId, session) {
     );
 }
 
-async function cadastrar(dados) {
-    const resultado = await getDB().collection("bois").insertOne(dados);
+async function cadastrar(dados, session) {
+    const resultado = await getDB().collection("bois").insertOne(dados, { session });
     return { _id: resultado.insertedId, ...dados };
 }
 

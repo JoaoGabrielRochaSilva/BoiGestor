@@ -6,7 +6,7 @@ const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
 const vacinacaoDAO = require("../models/vacinacaoDAO");
 const { tipoDeCadastro, finalidadeAnimal } = require("../utils/tipoAnimal");
-const { pesoDaPesagem } = require("../utils/pesagens");
+const { pesoDaPesagem, dataCivilNoFuso } = require("../utils/pesagens");
 
 // Valida os dados comuns ao cadastro e à edição, sem confiar na conta enviada pelo formulário.
 function validarAnimal(corpo, { exigirPeso = true } = {}) {
@@ -49,12 +49,32 @@ async function cadastrar(req, res) {
         campos.tipo = tipoDeCadastro(campos.tipo);
         if (!campos.tipo) return responderErro(res, 400, "Selecione Engorda, Leiteira ou Reprodutor.");
 
-        const existente = await boiDAO.buscarPorIDAnimal(campos.ID, req.usuarioId);
-        if (existente) {
-            return responderErro(res, 409, `Já existe um animal cadastrado com o ID ${campos.ID}.`);
+        const { fuso = "UTC" } = req.body;
+        let dataRegistro;
+        try {
+            if (typeof fuso === "string" && fuso.length <= 80) dataRegistro = dataCivilNoFuso(new Date(), fuso);
+        } catch (erro) {
+            if (!(erro instanceof RangeError)) throw erro;
         }
+        if (!dataRegistro) return responderErro(res, 400, "Informe um fuso horário válido.");
 
-        const boi = await boiDAO.cadastrar({ ...campos, usuario_id: req.usuarioId });
+        const boi = await executarTransacao(async session => {
+            const existente = await boiDAO.buscarPorIDAnimal(campos.ID, req.usuarioId, session);
+            if (existente) return null;
+
+            const cadastrado = await boiDAO.cadastrar({ ...campos, usuario_id: req.usuarioId }, session);
+            await historicoDAO.registrar({
+                boi_id: cadastrado._id.toString(),
+                usuario_id: req.usuarioId,
+                peso: cadastrado.peso,
+                data_alteracao: new Date(dataRegistro),
+                data_registro: dataRegistro,
+                tipo_registro: "cadastro"
+            }, session);
+            return cadastrado;
+        });
+        if (!boi) return responderErro(res, 409, `Já existe um animal cadastrado com o ID ${campos.ID}.`);
+
         return res.status(201).json({
             success: true,
             message: "Animal cadastrado com sucesso!",

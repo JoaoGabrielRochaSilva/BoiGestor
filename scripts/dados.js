@@ -117,7 +117,8 @@ async function adicionar() {
         ID: document.getElementById("id").value.trim(),
         raca: formatarTexto(document.getElementById("raça").value),
         tipo: document.getElementById("tipo").value,
-        peso: document.getElementById("peso").value.trim()
+        peso: document.getElementById("peso").value.trim(),
+        fuso: Intl.DateTimeFormat().resolvedOptions().timeZone
     };
 
     const peso = Number(boiadd.peso);

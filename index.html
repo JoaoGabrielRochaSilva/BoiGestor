@@ -241,7 +241,7 @@
                     <p>
                         <label for="pesoEdite">Peso (kg)</label>
                         <input type="number" name="pesoEdite" id="pesoEdite" min="0.01" step="any" aria-describedby="orientacaoPesoEdite">
-                        <small id="orientacaoPesoEdite">Alterar o peso corrige a última pesagem na data original.</small>
+                        <small id="orientacaoPesoEdite" class="ajuda-campo"></small>
                     </p>
 
                     <p id="add">
@@ -355,7 +355,9 @@
                     </section>
                 </div>
 
-                <div class="img" id="imgRelatorio" role="img" aria-label="Rebanho bovino no pasto"></div>
+                <div class="img" id="imgRelatorio">
+                    <p>Cada número conta uma história — Acompanhe o desempenho do seu rebanho com precisão.</p>
+                </div>
 
                 <section class="relatorio-painel" aria-labelledby="tituloAnimaisRelatorio">
                     <div class="relatorio-cabecalho">

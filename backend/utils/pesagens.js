@@ -9,4 +9,12 @@ function pesoDaPesagem(registro) {
     return edicaoSemMudanca ? null : peso;
 }
 
-module.exports = { pesoDaPesagem };
+function dataCivilNoFuso(instante, fuso) {
+    const formatador = new Intl.DateTimeFormat("en-CA", {
+        timeZone: fuso, year: "numeric", month: "2-digit", day: "2-digit"
+    });
+    const partes = Object.fromEntries(formatador.formatToParts(instante).map(({ type, value }) => [type, value]));
+    return `${partes.year}-${partes.month}-${partes.day}`;
+}
+
+module.exports = { pesoDaPesagem, dataCivilNoFuso };

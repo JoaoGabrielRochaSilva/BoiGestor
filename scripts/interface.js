@@ -467,6 +467,7 @@ async function editarTela() {
     const dialog = document.getElementById("editarModal");
     const botao = document.getElementById("btnSalvarEdicao");
     const campoPeso = document.getElementById("pesoEdite");
+    const orientacaoPeso = document.getElementById("orientacaoPesoEdite");
     const campoTipo = document.getElementById("tipoEdite");
 
     document.getElementById("nomeEdite").value = animal.nome;
@@ -480,6 +481,7 @@ async function editarTela() {
     }
     campoTipo.value = animal.tipo;
     campoPeso.value = "";
+    orientacaoPeso.textContent = "";
     campoPeso.disabled = true;
     botao.disabled = true;
 
@@ -490,6 +492,8 @@ async function editarTela() {
         const peso = ultima?.peso_pesagem ?? Number(animal.peso);
         pesoEmEdicao = { animalId: animal.id, pesagemId: ultima?.id ?? null, peso };
         campoPeso.value = peso;
+        orientacaoPeso.textContent = ultima ? "Corrige a última pesagem e mantém a data."
+            : "Atualiza o peso na ficha do animal.";
         campoPeso.disabled = false;
         botao.disabled = false;
     } catch {
@@ -564,7 +568,10 @@ async function linhaDoTempo() {
             descricao.className = "historico-descricao";
             if (Number.isFinite(registro.peso_pesagem)) {
                 const peso = registro.peso_pesagem.toLocaleString("pt-BR") + " kg";
-                descricao.textContent = registro.peso_corrigido_em ? "Pesagem corrigida · " + peso : "Pesagem · " + peso;
+                const rotulo = registro.tipo_registro === "cadastro"
+                    ? (registro.peso_corrigido_em ? "Peso inicial corrigido" : "Peso inicial do cadastro")
+                    : (registro.peso_corrigido_em ? "Pesagem corrigida" : "Pesagem");
+                descricao.textContent = rotulo + " · " + peso;
             } else {
                 descricao.textContent = "Dados do animal foram editados.";
             }

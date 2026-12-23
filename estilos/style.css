@@ -941,6 +941,22 @@ dialog > form > p > label {
     font-weight: 550;
 }
 
+#pesoEdite {
+    margin-bottom: 0;
+}
+
+dialog .ajuda-campo {
+    display: block;
+    margin: 4px 2px 0;
+    color: #50665a;
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+dialog .ajuda-campo:empty {
+    display: none;
+}
+
 dialog > form > p > button,
 dialog.dialog-relatorio > form > button[type="submit"] {
     width: 100%;
