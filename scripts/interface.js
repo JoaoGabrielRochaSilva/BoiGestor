@@ -85,7 +85,6 @@ function mostrarTabelaRebanho(aba, filtro = null) {
     filtroRebanho = filtro;
     const animais = filtro ? Filtrar(bois, filtro) : bois;
     const divtab = montarTabela(
-        1,
         `<h1>Animais Cadastrados</h1>
         <p>${animais.length} animais no rebanho</p>
         <button type="button" command="show-modal" commandfor="filterAnimais">
@@ -162,56 +161,22 @@ function montarTabelaAnimais(animais) {
     return tabela;
 }
 
-// Insere os dados do Relatório como texto e mantém os indicadores de desempenho.
-function montarTabelaRelatorio(animais) {
-    const tabela = document.createElement("table");
-    tabela.id = "tableRelatorio";
-    tabela.innerHTML = `<thead><tr>
-        <th>NOME</th><th>ID</th><th>RAÇA</th><th>ALIMENTAÇÃO</th><th>PRODUÇÃO</th>
-    </tr></thead>`;
-    const corpo = tabela.createTBody();
-    const cores = new Map([
-        ["Acima do Normal", "span-verde"],
-        ["Abaixo do Normal", "span-vermelho"]
-    ]);
+// Monta a tabela compartilhada pelo Painel e pela aba Animais.
+function montarTabela(htmlheader, bois) {
+    const conteudo = document.createElement("div");
+    const secao = document.createElement("div");
+    secao.innerHTML = htmlheader;
 
-    for (const animal of animais) {
-        const linha = corpo.insertRow();
-        linha.insertCell().textContent = animal.nome;
-        linha.insertCell().textContent = `#${animal.ID}`;
-        linha.insertCell().textContent = animal.raca;
-        for (const valor of [animal.alimentacao, animal.producao]) {
-            const etiqueta = document.createElement("span");
-            etiqueta.className = cores.get(valor) || "span-cinza";
-            etiqueta.textContent = valor || "—";
-            linha.insertCell().append(etiqueta);
-        }
-    }
+    conteudo.append(montarTabelaAnimais(bois));
+    // A biblioteca recria as linhas ao ordenar ou paginar a tabela.
+    conteudo.addEventListener("click", evento => {
+        const linha = evento.target.closest("tr[data-boi-id]");
+        if (linha) EditaRemove(linha.dataset.boiId, evento);
+    });
 
-    return tabela;
-}
-
-// Monta diferentes tipos de tabela
-function montarTabela(tipo, htmlheader, bois) {
-    let divTable = document.createElement("div"); // Cria a div que vai receber a tabela
-    let header = document.createElement("div"); // Cria a div que vai receber o header e a tabela
-    header.innerHTML = htmlheader;
-
-    // Tabela Painel e Animais
-    if (tipo == 1) {
-        divTable.append(montarTabelaAnimais(bois));
-        // A biblioteca recria as linhas ao ordenar ou paginar a tabela.
-        divTable.addEventListener("click", evento => {
-            const linha = evento.target.closest("tr[data-boi-id]");
-            if (linha) EditaRemove(linha.dataset.boiId, evento);
-        });
-    } else if (tipo == 2) {
-        divTable.append(montarTabelaRelatorio(bois));
-    }
-
-    header.appendChild(divTable);
-    header.setAttribute("class", "divtable");
-    return header;
+    secao.append(conteudo);
+    secao.className = "divtable";
+    return secao;
 }
 
 //Retorna a aba amostra
@@ -233,11 +198,6 @@ function aplicarFiltro() {
 
     if (Aba === "Painel" || Aba === "Animais") {
         mostrarTabelaRebanho(Aba, lerFiltroAnimais());
-    } else if (Aba === "Relatório") {
-        const divtab = montarTabela(2, `<h1>Relatório de Desempenho</h1><p>Alimentação e produção do rebanho</p> <button type="button" command="show-modal" commandfor="filterAnimais"><i class="fa-solid fa-filter"></i> Filtrar </button>`, Filtrar());
-        $("#Relatório").children(".divtable").remove();
-        $("#Relatório").append(divtab);
-        aparecerTabela(divtab, "#tableRelatorio");
     }
 }
 
@@ -512,8 +472,6 @@ function editarTela() {
         tipo: null,
         producao: null,
         peso: null,
-        producaoR: null,
-        alimentacaoR: null,
         linhaTempo: null
     };
     
@@ -1029,202 +987,6 @@ function montarGraficos() {
         }
     });
 
-}
-
-//Monta os graficos dinamicamente na aba relatório
-function montarGraficosRelatorio() {
-    const producao = document.getElementById("producaoR");
-    const alimentacao = document.getElementById("alimentacaoR");
-
-    DestruirGrafico(graficos.producaoR);
-
-    graficos.producaoR = new Chart(producao, {
-        type: "doughnut",
-
-        data: {
-            labels: [
-                "Acima do Normal",
-                "Normal",
-                "Abaixo do Normal"
-            ],
-
-            datasets: [{
-                data: [contProducao("Acima do Normal"), contProducao("Normal"), contProducao("Abaixo do Normal")],
-
-                backgroundColor: [
-                    "#16a34aa8",
-                    "#f59f0ba1",
-                    "#dc2626a6"
-                ],
-
-                borderColor: [
-                    "#00ff5e",
-                    "#ff6f00",
-                    "#ff0000"
-                ],
-
-                borderWidth: 1
-            }], 
-        },
-
-        options: {
-            cutout: "60%",
-            responsive: true,
-            maintainAspectRatio: false,
-            resizeDelay: 200,
-            plugins: {
-                title: {
-                    display: true,
-                    text: "Produção do Rebanho",
-                    font: {
-                        size: 20,
-                        weight: "bold"
-                    }
-                },
-
-                legend: {
-                    position: "bottom",
-
-                    labels: {
-                        padding: 20,
-                        font: {
-                            size: 12
-                        },
-
-                        usePointStyle: true,
-                        pointStyle: "circle"
-                    }
-                },
-
-                tooltip: {
-
-                    backgroundColor: "#1F2937",
-
-                    titleFont: {
-                        size: 15
-                    },
-
-                    bodyFont: {
-                        size: 14
-                    },
-
-                    callbacks: {
-                        label: function(context) {
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const value = context.raw;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${context.label}: ${value} (${percentage}%)`;
-                        }
-                    }
-
-                }
-            },
-            animation: {
-                animateRotate: true,
-                animateScale: true,
-                duration: 1200,
-                delay: 300,
-                easing: "easeOutQuart"
-            }
-            
-        }
-  
-    });
-
-    DestruirGrafico(graficos.alimentacaoR);
-
-    graficos.alimentacaoR = new Chart(alimentacao, {
-        type: "doughnut",
-
-        data: {
-            labels: [
-                "Acima do Normal",
-                "Normal",
-                "Abaixo do Normal"
-            ],
-
-            datasets: [{
-                data: [contAlimentacao("Acima do Normal"), contAlimentacao("Normal"), contAlimentacao("Abaixo do Normal")],
-
-                backgroundColor: [
-                    "#37a316b2",
-                    "#f5690ba9",
-                    "#d626dc9c"
-                ],
-
-                borderColor: [
-                    "#3cff00",
-                    "#ff6600",
-                    "#f700ff"
-                ],
-
-                borderWidth: 1
-            }], 
-        },
-
-        options: {
-            cutout: "60%",
-            responsive: true,
-            maintainAspectRatio: false,
-            resizeDelay: 200,
-            plugins: {
-                title: {
-                    display: true,
-                    text: "Alimentação do Rebanho",
-                    font: {
-                        size: 20,
-                        weight: "bold"
-                    }
-                },
-
-                legend: {
-                    position: "bottom",
-
-                    labels: {
-                        padding: 20,
-                        font: {
-                            size: 12
-                        },
-
-                        usePointStyle: true,
-                        pointStyle: "circle"
-                    }
-                },
-
-                tooltip: {
-
-                    backgroundColor: "#1F2937",
-
-                    titleFont: {
-                        size: 15
-                    },
-
-                    bodyFont: {
-                        size: 14
-                    },
-
-                    callbacks: {
-                        label: function(context) {
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const value = context.raw;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${context.label}: ${value} (${percentage}%)`;
-                        }
-                    }
-
-                }
-            },
-            animation: {
-                animateRotate: true,
-                animateScale: true,
-                duration: 1200,
-                delay: 300,
-                easing: "easeOutQuart"
-            }
-            
-        }
-  
-    });
 }
 
 // Atualiza as tabelas e os totais se o sistema ficar aberto durante a virada do dia.

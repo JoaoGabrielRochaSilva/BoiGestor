@@ -1,0 +1,546 @@
+/*
+    Filtros, formulários e visualização da aba Alimentação e desempenho.
+*/
+const relatorioInterface = (() => {
+    const { finalidades, requisitar, listar, medida } = relatorioDados;
+    const $id = id => document.getElementById(id);
+    let opcoes = { animais: [], lotes: [] };
+    let consulta;
+    let consultaDetalhe;
+    let filtrosAtivos;
+    let relatorioAtual;
+    let grafico;
+    let iniciado = false;
+    let opcoesCarregadas = false;
+    let modoLancamento;
+
+    function elemento(tag, texto, classe) {
+        const item = document.createElement(tag);
+        item.textContent = texto;
+        if (classe) item.className = classe;
+        return item;
+    }
+
+    function mensagemErro(erro, mensagem) {
+        mensagem.textContent = erro.message || "Não foi possível concluir a operação.";
+        if (erro.status === 401) $id("entrarRelatorio").hidden = false;
+    }
+
+    function dataExibida(data) {
+        return data ? data.split("-").reverse().join("/") : "—";
+    }
+
+    function opcoesSelect(select, itens, rotulo, selecionado = "") {
+        select.replaceChildren(new Option(rotulo, ""), ...itens.map(item => new Option(item.nome, item.id)));
+        select.value = itens.some(item => item.id === selecionado) ? selecionado : "";
+    }
+
+    function animaisDaFinalidade(finalidade) {
+        return opcoes.animais.filter(animal => animal.finalidade === finalidade);
+    }
+
+    function lotesDaFinalidade(finalidade) {
+        return opcoes.lotes.filter(lote => lote.finalidade === finalidade);
+    }
+
+    function rotularAnimais(animais) {
+        return animais.map(animal => ({
+            id: animal.id,
+            nome: animal.identificacao ? animal.nome + " · " + animal.identificacao : animal.nome
+        }));
+    }
+
+    function atualizarLotesDoFiltro() {
+        const { lote, finalidade } = $id("filtrosRelatorio").elements;
+        opcoesSelect(lote, lotesDaFinalidade(finalidade.value), "Todos os lotes", lote.value);
+    }
+
+    function lerFiltros() {
+        return Object.fromEntries(new FormData($id("filtrosRelatorio")).entries());
+    }
+
+    async function carregar({ atualizarOpcoes = false, aviso = "" } = {}) {
+        const form = $id("filtrosRelatorio");
+        if (!form.reportValidity()) return;
+        consulta?.abort();
+        const controle = new AbortController();
+        consulta = controle;
+        const mensagem = $id("mensagemRelatorio");
+        $id("entrarRelatorio").hidden = true;
+        $id("conteudoRelatorio").hidden = true;
+        mensagem.textContent = "Carregando relatório…";
+
+        try {
+            if (atualizarOpcoes || !opcoesCarregadas) {
+                const dados = await requisitar("/opcoes", { signal: controle.signal });
+                if (controle.signal.aborted) return;
+                opcoes = dados;
+                opcoesCarregadas = true;
+                atualizarLotesDoFiltro();
+            }
+            $id("abrirPerfilRelatorio").disabled = !opcoes.animais.length;
+            $id("abrirTratoRelatorio").disabled = false;
+            $id("abrirMedicaoRelatorio").disabled = false;
+            const filtros = lerFiltros();
+            if (!filtros.lote) delete filtros.lote;
+            const resultado = await listar(filtros, controle.signal);
+            if (controle.signal.aborted) return;
+            filtrosAtivos = filtros;
+            relatorioAtual = resultado;
+            $id("conteudoRelatorio").hidden = false;
+            renderizar(resultado, filtros);
+            mensagem.textContent = aviso;
+        } catch (erro) {
+            if (!controle.signal.aborted) mensagemErro(erro, mensagem);
+        }
+    }
+
+    function atualizarAcoes() {
+        const finalidade = $id("filtrosRelatorio").elements.finalidade.value;
+        const nomes = { engorda: "Registrar pesagem", leite: "Registrar leite", reprodutor: "Registrar coberturas" };
+        $id("abrirMedicaoRelatorio").querySelector("span").textContent = nomes[finalidade];
+    }
+
+    function renderizarGrafico(serie, filtros) {
+        const { finalidade, inicio, fim } = filtros;
+        const area = $id("areaGraficoRelatorio");
+        grafico?.destroy();
+        grafico = null;
+        area.hidden = !serie.length || typeof Chart === "undefined";
+        if (area.hidden) return;
+        const canvas = $id("graficoDesempenhoRelatorio");
+        const unidade = finalidades[finalidade].medida;
+        const formatarDia = instante => new Date(instante * 86_400_000).toISOString().slice(0, 10);
+        canvas.setAttribute("aria-label", finalidades[finalidade].grafico + ". " + serie.length + " datas com registros.");
+        grafico = new Chart(canvas, {
+            type: finalidade === "reprodutor" ? "bar" : "line",
+            data: {
+                datasets: [{
+                    data: serie.map(ponto => ({ x: Date.parse(ponto.data) / 86_400_000, y: ponto.valor, animais: ponto.animais })),
+                    borderColor: "#27684a",
+                    backgroundColor: "#80b690",
+                    borderWidth: 2,
+                    pointRadius: 3,
+                    tension: 0,
+                    maxBarThickness: 28
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                animation: false,
+                scales: {
+                    x: {
+                        type: "linear",
+                        min: Date.parse(inicio) / 86_400_000 - 0.5,
+                        max: Date.parse(fim) / 86_400_000 + 0.5,
+                        ticks: {
+                            maxTicksLimit: 6, precision: 0, includeBounds: false,
+                            callback: instante => dataExibida(formatarDia(instante)).slice(0, 5)
+                        }
+                    },
+                    y: { beginAtZero: finalidade !== "engorda", ticks: { maxTicksLimit: 5 } }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            title: itens => dataExibida(formatarDia(itens[0].parsed.x)),
+                            label: item => medida(item.parsed.y, unidade) + " · " +
+                                item.raw.animais + (item.raw.animais === 1 ? " animal" : " animais")
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function totalTrato(trato) {
+        if (!trato.lancamentos) return "Nenhum trato registrado no período.";
+        if (trato.diferenca === null) return "Registre o planejado e o fornecido na mesma data para comparar.";
+        const comparaveis = trato.comparaveis + " de " + trato.lancamentos + " lançamentos comparáveis";
+        if (Math.abs(trato.diferenca) < 0.005) return "Fornecido igual ao planejado · " + comparaveis + ".";
+        const direcao = trato.diferenca < 0 ? " abaixo" : " acima";
+        return medida(Math.abs(trato.diferenca), "kg") + direcao + " do planejado · " + comparaveis + ".";
+    }
+
+    function renderizarTrato(trato) {
+        const maior = Math.max(trato.planejado ?? 0, trato.fornecido ?? 0, 1);
+        for (const [id, valor] of [["tratoPlanejadoRelatorio", trato.planejado], ["tratoFornecidoRelatorio", trato.fornecido]]) {
+            const campo = $id(id);
+            campo.textContent = medida(valor, "kg");
+            const faixa = campo.nextElementSibling;
+            faixa.hidden = valor === null;
+            faixa.firstElementChild.style.width = valor === null ? "0%" : valor / maior * 100 + "%";
+        }
+        $id("coberturaTratoRelatorio").textContent = totalTrato(trato);
+    }
+
+    function renderizar(dados, filtros) {
+        const { finalidade, lote } = filtros;
+        const tipo = finalidades[finalidade];
+        const loteAtual = opcoes.lotes.find(item => item.id === lote);
+        $id("descricaoEvolucaoRelatorio").textContent = tipo.grafico;
+        const unidadeGrupo = finalidade === "leite" ? "L/vaca/dia" : tipo.unidade;
+        $id("indicadorRelatorio").textContent = medida(dados.indicador, unidadeGrupo, tipo.casas);
+        const total = dados.linhas.length;
+        const cobertura = dados.cobertura + " de " + total +
+            (total === 1 ? " animal com dados para o indicador." : " animais com dados para o indicador.");
+        const resumo = finalidade === "engorda" ? "Ganho médio diário do grupo. "
+            : finalidade === "leite" ? "Média diária do grupo nos dias medidos. " : "Total de coberturas no período. ";
+        $id("coberturaRelatorio").textContent = dados.cobertura ? resumo + cobertura : cobertura;
+        $id("tituloTratoRelatorio").textContent = loteAtual ? "Trato do lote" : "Trato dos lotes";
+        $id("dietaLoteRelatorio").textContent = loteAtual
+            ? loteAtual.nome + (loteAtual.dieta ? " · " + loteAtual.dieta : " · Dieta não cadastrada")
+            : "Totais por lote. Consulte o trato individual na ficha do animal.";
+        renderizarTrato(dados.tratoLote);
+        $id("abrirHistoricoTratoRelatorio").hidden = !loteAtual || !dados.tratoLote.lancamentos;
+        const descricao = finalidade === "reprodutor"
+            ? "A situação compara o total de coberturas no período à meta individual ou do lote."
+            : "A situação compara o indicador do período à meta individual ou do lote.";
+        $id("descricaoSituacaoRelatorio").textContent = descricao + (loteAtual ? " O filtro usa o lote atual de cada animal." : "");
+        $id("totalAnimaisRelatorio").textContent = dados.linhas.length + (dados.linhas.length === 1 ? " animal" : " animais");
+        const vazio = $id("vazioAnimaisRelatorio");
+        vazio.hidden = Boolean(dados.linhas.length);
+        vazio.textContent = "Nenhum animal para esta seleção. Use Configurar animal para definir a finalidade ou o lote.";
+        $id("areaTabelaRelatorio").hidden = !dados.linhas.length;
+        renderizarTabela(dados.linhas, tipo, finalidade);
+        renderizarGrafico(dados.serie, filtros);
+    }
+
+    function renderizarTabela(linhas, tipo, finalidade) {
+        const engorda = finalidade === "engorda";
+        const nomeIndicador = { engorda: "Ganho diário", leite: "Média diária", reprodutor: "Coberturas" };
+        const colunas = ["Animal", ...(engorda ? ["Peso inicial", "Peso final"] : ["Dias registrados"]), nomeIndicador[finalidade], "Meta", "Situação"];
+        $id("colunasRelatorio").replaceChildren(...colunas.map((texto, indice) => {
+            const secundaria = indice === 1 || (engorda && indice === 2);
+            const coluna = elemento("th", texto, secundaria ? "relatorio-coluna-secundaria" : "");
+            coluna.scope = "col";
+            return coluna;
+        }));
+        $id("linhasRelatorio").replaceChildren(...linhas.map(animal => {
+            const linha = document.createElement("tr");
+            const nome = document.createElement("td");
+            const botao = elemento("button", animal.nome, "relatorio-link");
+            botao.type = "button";
+            botao.addEventListener("click", () => abrirDetalhe(animal));
+            const lote = opcoes.lotes.find(item => item.id === animal.loteId);
+            const contexto = [animal.identificacao, lote?.nome, animal.dietaOrigem === "Individual" ? "Dieta individual" : null];
+            nome.append(botao, elemento("small", contexto.filter(Boolean).join(" · ")));
+
+            linha.append(nome);
+            if (engorda) {
+                [animal.registros > 1 ? animal.primeira : null, animal.ultima].forEach(ponto => {
+                    const coluna = elemento("td", medida(ponto?.valor, "kg"), "relatorio-coluna-secundaria");
+                    if (ponto) coluna.append(elemento("small", dataExibida(ponto.data)));
+                    linha.append(coluna);
+                });
+            } else {
+                linha.append(elemento("td", String(animal.registros), "relatorio-coluna-secundaria"));
+            }
+
+            const indicador = elemento("td", medida(animal.indicador, tipo.unidade, tipo.casas));
+            if (engorda && animal.indicador !== null) {
+                const ganho = animal.ultima.valor - animal.primeira.valor;
+                indicador.append(elemento("small", (ganho > 0 ? "+" : "") + medida(ganho, "kg") + " no período"));
+            }
+            const meta = elemento("td", medida(animal.meta, tipo.unidade, tipo.casas));
+            if (animal.metaOrigem) meta.append(elemento("small", animal.metaOrigem));
+            const situacao = document.createElement("td");
+            const classe = { "Meta atingida": "relatorio-situacao-meta", "Abaixo da meta": "relatorio-situacao-atencao" };
+            situacao.append(elemento("span", animal.situacao, "relatorio-situacao " + (classe[animal.situacao] ?? "")));
+            linha.append(indicador, meta, situacao);
+            return linha;
+        }));
+    }
+
+    function montarHistorico(titulo, colunas, linhas, vazio) {
+        const secao = document.createElement("section");
+        secao.append(elemento("h3", titulo));
+        if (!linhas.length) {
+            secao.append(elemento("p", vazio, "relatorio-nota"));
+            return secao;
+        }
+
+        const rolagem = elemento("div", "", "relatorio-rolagem");
+        const tabela = elemento("table", "", "relatorio-tabela");
+        tabela.setAttribute("aria-label", titulo);
+        const linhaCabecalho = tabela.createTHead().insertRow();
+        linhaCabecalho.append(...colunas.map(texto => {
+            const coluna = elemento("th", texto);
+            coluna.scope = "col";
+            return coluna;
+        }));
+        const corpo = tabela.createTBody();
+        linhas.forEach(linha => corpo.insertRow().append(...linha.map(texto => elemento("td", texto))));
+        rolagem.append(tabela);
+        secao.append(rolagem);
+        return secao;
+    }
+
+    function historicoTrato(titulo, registros) {
+        return montarHistorico(titulo, ["Data", "Planejado", "Fornecido", "Observação"], registros.map(item => [
+            dataExibida(item.data), medida(item.planejado, "kg"), medida(item.fornecido, "kg"), item.observacao || "—"
+        ]), "Nenhum trato registrado no período.");
+    }
+
+    function mostrarDialog(id) {
+        const dialog = $id(id);
+        const mensagem = dialog.querySelector('[role="status"]');
+        if (mensagem) mensagem.textContent = "";
+        dialog.showModal();
+    }
+
+    async function abrirDetalhe(animal) {
+        const filtros = { ...filtrosAtivos, animal: animal.id };
+        const mensagem = $id("mensagemDetalheRelatorio");
+        const conteudo = $id("conteudoDetalheRelatorio");
+        const tipo = finalidades[filtros.finalidade];
+        consultaDetalhe?.abort();
+        const controle = new AbortController();
+        consultaDetalhe = controle;
+
+        $id("tituloDetalheRelatorio").textContent = animal.nome;
+        $id("descricaoDetalheRelatorio").textContent =
+            tipo.nome + " · " + dataExibida(filtros.inicio) + " a " + dataExibida(filtros.fim);
+        conteudo.replaceChildren();
+        mostrarDialog("detalheRelatorio");
+        mensagem.textContent = "Carregando lançamentos…";
+        try {
+            const { linhas: [detalhe] } = await listar(filtros, controle.signal);
+            if (controle.signal.aborted) return;
+            mensagem.textContent = "";
+            const dieta = detalhe.dieta ? "Dieta " + detalhe.dietaOrigem.toLowerCase() + " · " + detalhe.dieta
+                : "Dieta não cadastrada.";
+            const titulo = { engorda: "Pesagens", leite: "Registros de leite", reprodutor: "Registros de cobertura" };
+            conteudo.append(
+                elemento("p", dieta, "relatorio-nota"),
+                montarHistorico(titulo[filtros.finalidade], ["Data", "Medição", "Observação"], detalhe.medidas.map(item => [
+                    dataExibida(item.data), medida(item.valor, tipo.medida, tipo.casasMedida), item.observacao || "—"
+                ]), "Nenhuma medição registrada no período."),
+                historicoTrato("Trato individual", detalhe.tratoIndividual)
+            );
+        } catch (erro) {
+            if (!controle.signal.aborted) mensagemErro(erro, mensagem);
+        }
+    }
+
+    function abrirHistoricoTrato() {
+        const lote = opcoes.lotes.find(item => item.id === filtrosAtivos.lote);
+        if (!lote) return;
+        $id("tituloDetalheRelatorio").textContent = "Trato de " + lote.nome;
+        $id("descricaoDetalheRelatorio").textContent = dataExibida(filtrosAtivos.inicio) + " a " + dataExibida(filtrosAtivos.fim);
+        $id("conteudoDetalheRelatorio").replaceChildren(historicoTrato("Lançamentos", relatorioAtual.tratoLoteRegistros));
+        mostrarDialog("detalheRelatorio");
+    }
+
+    function configurarCampoMeta(form, finalidade, rotulo) {
+        const unidade = finalidades[finalidade]?.meta;
+        form.querySelector("[data-meta-relatorio]").textContent = unidade ? rotulo + " (" + unidade + ")" : rotulo;
+        form.elements.meta.step = finalidade === "reprodutor" ? "1" : finalidade === "leite" ? "0.1" : "0.01";
+        form.elements.meta.min = form.elements.meta.step;
+    }
+
+    function atualizarPerfil({ trocarAnimal = false } = {}) {
+        const form = $id("formPerfilRelatorio");
+        const campos = form.elements;
+        const animal = opcoes.animais.find(item => item.id === campos.animal.value);
+        if (trocarAnimal) {
+            campos.finalidade.value = animal?.finalidade ?? "";
+            campos.dieta.value = animal?.dieta ?? "";
+            campos.meta.value = animal?.meta ?? "";
+        } else {
+            campos.meta.value = "";
+        }
+        opcoesSelect(campos.lote, lotesDaFinalidade(campos.finalidade.value), "Sem lote",
+            trocarAnimal ? animal?.loteId : campos.lote.value);
+        configurarCampoMeta(form, campos.finalidade.value, "Meta individual");
+    }
+
+    function abrirPerfil() {
+        const form = $id("formPerfilRelatorio");
+        form.reset();
+        opcoesSelect(form.elements.animal, rotularAnimais(opcoes.animais), "Selecione");
+        atualizarPerfil({ trocarAnimal: true });
+        mostrarDialog("perfilRelatorio");
+    }
+
+    function atualizarLote() {
+        const form = $id("formLoteRelatorio");
+        const campos = form.elements;
+        const lote = opcoes.lotes.find(item => item.id === campos.existente.value);
+        campos.nome.value = lote?.nome ?? "";
+        campos.nome.readOnly = Boolean(lote);
+        campos.dieta.value = lote?.dieta ?? "";
+        campos.meta.value = lote?.meta ?? "";
+        configurarCampoMeta(form, campos.finalidade.value, "Meta do lote");
+    }
+
+    function atualizarOpcoesLote(selecionado = "") {
+        const { existente, finalidade } = $id("formLoteRelatorio").elements;
+        opcoesSelect(existente, lotesDaFinalidade(finalidade.value), "Novo lote", selecionado);
+        atualizarLote();
+    }
+
+    function abrirLote() {
+        const form = $id("formLoteRelatorio");
+        form.reset();
+        const { finalidade, lote } = $id("filtrosRelatorio").elements;
+        form.elements.finalidade.value = finalidade.value;
+        atualizarOpcoesLote(lote.value);
+        mostrarDialog("loteRelatorio");
+    }
+
+    function atualizarAlvo() {
+        const campos = $id("formLancamentoRelatorio").elements;
+        const { finalidade, lote } = $id("filtrosRelatorio").elements;
+        const paraLote = modoLancamento === "trato" && campos.escopo.value === "lote";
+        const itens = paraLote ? lotesDaFinalidade(finalidade.value) : rotularAnimais(animaisDaFinalidade(finalidade.value));
+        $id("rotuloAlvoRelatorio").textContent = paraLote ? "Lote" : "Animal";
+        opcoesSelect(campos.alvo, itens, itens.length ? "Selecione" : "Nenhum cadastro para esta finalidade",
+            paraLote ? lote.value : "");
+    }
+
+    function abrirLancamento(modo) {
+        const form = $id("formLancamentoRelatorio");
+        const campos = form.elements;
+        form.reset();
+        const finalidade = $id("filtrosRelatorio").elements.finalidade.value;
+        modoLancamento = modo === "trato" ? "trato" : finalidade;
+        const trato = modoLancamento === "trato";
+        const peso = modoLancamento === "engorda";
+        $id("campoEscopoRelatorio").hidden = !trato;
+        $id("campoPlanejadoRelatorio").hidden = !trato;
+        $id("campoFornecidoRelatorio").hidden = !trato;
+        $id("campoDataLancamentoRelatorio").hidden = peso;
+        $id("campoObservacaoRelatorio").hidden = peso;
+        $id("campoValorRelatorio").hidden = trato || peso;
+        campos.data.required = !peso;
+        campos.data.value = vacinacaoDados.hoje();
+        campos.valor.required = !trato && !peso;
+        campos.valor.step = finalidade === "reprodutor" ? "1" : "0.01";
+        $id("rotuloValorRelatorio").textContent = finalidade === "leite" ? "Total de leite no dia (L)" : "Total de coberturas no dia";
+        $id("instrucoesLancamentoRelatorio").textContent = peso
+            ? "Escolha o animal para abrir o histórico e registrar a pesagem."
+            : "Um novo lançamento para o mesmo dia e o mesmo animal ou lote atualiza os valores daquele dia.";
+        const rotulos = { trato: "Registrar trato", engorda: "Registrar pesagem", leite: "Registrar leite", reprodutor: "Registrar coberturas" };
+        $id("tituloLancamentoRelatorio").textContent = rotulos[modoLancamento];
+        form.querySelector('button[type="submit"]').textContent = peso ? "Abrir histórico" : "Salvar lançamento";
+        atualizarAlvo();
+        mostrarDialog("lancamentoRelatorio");
+    }
+
+    function numeroOpcional(campo) {
+        return campo.value === "" ? null : campo.valueAsNumber;
+    }
+
+    async function salvarFormulario(evento, operacao) {
+        evento.preventDefault();
+        const form = evento.currentTarget;
+        const dialog = form.closest("dialog");
+        const botao = form.querySelector('button[type="submit"]');
+        if (botao.disabled) return;
+        botao.disabled = true;
+        const mensagem = form.querySelector('[role="status"]');
+        mensagem.textContent = "Salvando…";
+        try {
+            await operacao(form.elements);
+            dialog.close();
+            await carregar({ atualizarOpcoes: true, aviso: "Alteração salva." });
+        } catch (erro) {
+            mensagemErro(erro, mensagem);
+        } finally {
+            botao.disabled = false;
+        }
+    }
+
+    async function salvarLancamento(evento) {
+        if (modoLancamento === "engorda") {
+            evento.preventDefault();
+            const id = evento.currentTarget.elements.alvo.value;
+            const animal = bois.find(item => item.id === id);
+            if (!animal) {
+                evento.currentTarget.querySelector('[role="status"]').textContent = "Atualize a página para carregar a ficha do animal.";
+                return;
+            }
+
+            $id("lancamentoRelatorio").close();
+            animalSelecionado = animal;
+            const dialog = $id("linhaDoTempo");
+            dialog.addEventListener("close", () => carregar(), { once: true });
+            $id("dataRegistro").value = vacinacaoDados.hoje();
+            dialog.showModal();
+            await linhaDoTempo();
+            return;
+        }
+        await salvarFormulario(evento, campos => requisitar("/registros", { dados: {
+            tipo: modoLancamento === "trato" ? "trato_" + campos.escopo.value : modoLancamento,
+            alvoId: campos.alvo.value, data: campos.data.value,
+            valor: numeroOpcional(campos.valor), planejado: numeroOpcional(campos.planejado),
+            fornecido: numeroOpcional(campos.fornecido), observacao: campos.observacao.value
+        } }));
+    }
+
+    function iniciar() {
+        const form = $id("filtrosRelatorio");
+        const { finalidade, inicio, fim } = form.elements;
+        const hoje = vacinacaoDados.hoje();
+        inicio.value = new Date(Date.parse(hoje) - 29 * 86_400_000).toISOString().slice(0, 10);
+        fim.value = hoje;
+
+        form.addEventListener("submit", evento => {
+            evento.preventDefault();
+            carregar({ atualizarOpcoes: true });
+        });
+        finalidade.addEventListener("change", () => {
+            atualizarAcoes();
+            atualizarLotesDoFiltro();
+            carregar();
+        });
+        form.elements.lote.addEventListener("change", () => carregar());
+        $id("abrirPerfilRelatorio").addEventListener("click", abrirPerfil);
+        $id("abrirLoteRelatorio").addEventListener("click", abrirLote);
+        $id("abrirTratoRelatorio").addEventListener("click", () => abrirLancamento("trato"));
+        $id("abrirMedicaoRelatorio").addEventListener("click", () => abrirLancamento("desempenho"));
+        $id("abrirHistoricoTratoRelatorio").addEventListener("click", abrirHistoricoTrato);
+        $id("detalheRelatorio").addEventListener("close", () => consultaDetalhe?.abort());
+        for (const dialog of document.querySelectorAll("#Relatório .dialog-relatorio")) {
+            dialog.querySelector("button[command]").addEventListener("click", evento => {
+                evento.preventDefault();
+                dialog.close();
+            });
+        }
+
+        const perfil = $id("formPerfilRelatorio");
+        perfil.elements.animal.addEventListener("change", () => atualizarPerfil({ trocarAnimal: true }));
+        perfil.elements.finalidade.addEventListener("change", () => atualizarPerfil());
+        perfil.addEventListener("submit", evento => salvarFormulario(evento, campos => requisitar(
+            "/animais/" + encodeURIComponent(campos.animal.value), { dados: {
+                finalidade: campos.finalidade.value, loteId: campos.lote.value || null,
+                meta: numeroOpcional(campos.meta), dieta: campos.dieta.value
+            } }
+        )));
+
+        const lote = $id("formLoteRelatorio");
+        lote.elements.finalidade.addEventListener("change", () => atualizarOpcoesLote());
+        lote.elements.existente.addEventListener("change", atualizarLote);
+        lote.addEventListener("submit", evento => salvarFormulario(evento, campos => requisitar("/lotes", { dados: {
+            loteId: campos.existente.value || null, finalidade: campos.finalidade.value, nome: campos.nome.value,
+            dieta: campos.dieta.value, meta: numeroOpcional(campos.meta)
+        } })));
+
+        const lancamento = $id("formLancamentoRelatorio");
+        lancamento.elements.escopo.addEventListener("change", atualizarAlvo);
+        lancamento.addEventListener("submit", salvarLancamento);
+        atualizarAcoes();
+    }
+
+    function abrir() {
+        if (!iniciado) {
+            iniciar();
+            iniciado = true;
+        }
+        return carregar({ atualizarOpcoes: true });
+    }
+
+    return { abrir };
+})();

@@ -27,7 +27,24 @@ async function buscarPorBoiId(boiId, usuarioId) {
     return historico;
 }
 
+// Os IDs são obtidos da lista de animais da conta antes desta consulta em lote.
+function buscarPesagensDeAnimais(ids, usuarioId, inicio, fim) {
+    return getDB().collection("historicoBois").find({
+        boi_id: { $in: ids.flatMap(id => [id, new ObjectId(id)]) },
+        usuario_id: { $in: [usuarioId, new ObjectId(usuarioId), null] },
+        data_alteracao: {
+            $gte: inicio, $lt: fim
+        }
+    }, {
+        projection: {
+            boi_id: 1, data_alteracao: 1, data_registro: 1, peso: 1,
+            "dados_antigos.peso": 1, "dados_novos.peso": 1
+        }
+    }).sort({ data_alteracao: 1, _id: 1 }).toArray();
+}
+
 module.exports = {
     registrar,
-    buscarPorBoiId
+    buscarPorBoiId,
+    buscarPesagensDeAnimais
 };
