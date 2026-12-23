@@ -1,5 +1,6 @@
 const { ObjectId } = require("mongodb");
 const { responderErro } = require("../middlewares/erros");
+const { executarTransacao } = require("../config/database");
 const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
 const relatorioDAO = require("../models/relatorioDAO");
@@ -8,6 +9,10 @@ const { dataCivilNoFuso } = require("../utils/pesagens");
 const {
     FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas
 } = require("../services/relatorioService");
+
+function idValido(valor) {
+    return typeof valor === "string" && ObjectId.isValid(valor);
+}
 
 function texto(valor, limite) {
     if (typeof valor !== "string") return null;
@@ -80,15 +85,15 @@ async function metas(req, res) {
 }
 
 async function listar(req, res) {
-    const { finalidade, inicio, fim, lote, animal, fuso = "UTC" } = req.query;
+    const { finalidade, inicio, fim, lote: filtroLote, animal: filtroAnimal, fuso = "UTC" } = req.query;
     const primeiroDia = dataCivil(inicio);
     const ultimoDia = dataCivil(fim);
     if (!FINALIDADES.includes(finalidade) || !primeiroDia || !ultimoDia ||
         primeiroDia > ultimoDia || ultimoDia - primeiroDia >= 366 * DIA_MS) {
         return responderErro(res, 400, "Informe uma finalidade e um período válido de até 366 dias.");
     }
-    if ((lote !== undefined && !ObjectId.isValid(lote)) ||
-        (animal !== undefined && !ObjectId.isValid(animal)) ||
+    if ((filtroLote !== undefined && !idValido(filtroLote)) ||
+        (filtroAnimal !== undefined && !idValido(filtroAnimal)) ||
         typeof fuso !== "string" || fuso.length > 80) {
         return responderErro(res, 400, "Confira os filtros do relatório.");
     }
@@ -98,6 +103,8 @@ async function listar(req, res) {
         return responderErro(res, 400, "Informe um fuso horário válido.");
     }
 
+    const lote = filtroLote?.toLowerCase();
+    const animal = filtroAnimal?.toLowerCase();
     const dados = await carregarOpcoes(req.usuarioId);
     const lotes = dados.lotes.filter(item => item.finalidade === finalidade && (!lote || item.id === lote));
     if (lote && !lotes.length) return responderErro(res, 404, "Lote não encontrado para esta finalidade.");
@@ -131,7 +138,7 @@ async function salvarPerfil(req, res) {
     const { id } = req.params;
     const { finalidade: finalidadeEnviada, loteId = null, meta = null, dieta = "" } = req.body ?? {};
     const dietaValidada = texto(dieta, 160);
-    if (!ObjectId.isValid(id) || dietaValidada === null || (loteId !== null && !ObjectId.isValid(loteId))) {
+    if (!idValido(id) || dietaValidada === null || (loteId !== null && !idValido(loteId))) {
         return responderErro(res, 400, "Confira o animal, o lote e a dieta.");
     }
 
@@ -157,7 +164,7 @@ async function salvarLote(req, res) {
     const nomeValidado = texto(nome, 80);
     const dietaValidada = texto(dieta, 160);
     if (!FINALIDADES.includes(finalidade) || !nomeValidado || dietaValidada === null ||
-        !metaValida(meta, finalidade) || (loteId !== null && !ObjectId.isValid(loteId))) {
+        !metaValida(meta, finalidade) || (loteId !== null && !idValido(loteId))) {
         return responderErro(res, 400, "Informe o nome, a finalidade e uma meta válida para o lote.");
     }
     const status = await relatorioDAO.salvarLote(req.usuarioId, loteId ? new ObjectId(loteId) : null, {
@@ -173,7 +180,7 @@ async function salvarRegistro(req, res) {
     const { tipo, alvoId, data, valor, planejado = null, fornecido = null, observacao = "" } = req.body ?? {};
     const observacaoValidada = texto(observacao, 300);
     if (!["leite", "reprodutor", "trato_animal", "trato_lote"].includes(tipo) ||
-        !ObjectId.isValid(alvoId) || !dataCivil(data) || observacaoValidada === null) {
+        !idValido(alvoId) || !dataCivil(data) || observacaoValidada === null) {
         return responderErro(res, 400, "Confira o tipo, o animal ou lote e a data do lançamento.");
     }
 
@@ -188,22 +195,32 @@ async function salvarRegistro(req, res) {
         return responderErro(res, 400, "Informe um total diário válido.");
     }
 
-    if (tipo === "trato_lote") {
-        const lote = await relatorioDAO.buscarLote(new ObjectId(alvoId), req.usuarioId);
-        if (!lote) return responderErro(res, 404, "Lote não encontrado.");
-    } else {
-        const animal = await boiDAO.buscarPorId(alvoId, req.usuarioId);
-        if (!animal) return responderErro(res, 404, "Animal não encontrado.");
-        const finalidade = finalidadeAnimal(animal);
-        if (!FINALIDADES.includes(finalidade) || (!trato && finalidade !== tipo)) {
-            return responderErro(res, 400, "O lançamento não corresponde à finalidade do animal.");
-        }
-    }
-
-    await relatorioDAO.salvarRegistro(req.usuarioId, {
+    const dados = {
         tipo, alvo_id: alvoId.toLowerCase(), data, observacao: observacaoValidada,
         ...(trato ? { planejado, fornecido } : { valor })
-    });
+    };
+    const usuarioId = req.usuarioId;
+    if (tipo === "trato_lote") {
+        const lote = await relatorioDAO.buscarLote(new ObjectId(alvoId), usuarioId);
+        if (!lote) return responderErro(res, 404, "Lote não encontrado.");
+
+        await relatorioDAO.salvarRegistro(usuarioId, dados);
+    } else {
+        const falha = await executarTransacao(async session => {
+            const animal = await boiDAO.buscarPorId(alvoId, usuarioId, session);
+            if (!animal) return { status: 404, mensagem: "Animal não encontrado." };
+            const finalidade = finalidadeAnimal(animal);
+            if (!FINALIDADES.includes(finalidade) || (!trato && finalidade !== tipo)) {
+                return { status: 400, mensagem: "O lançamento não corresponde à finalidade do animal." };
+            }
+
+            await boiDAO.registrarVinculos([animal._id], usuarioId, session);
+            await relatorioDAO.salvarRegistro(usuarioId, dados, session);
+            return null;
+        });
+        if (falha) return responderErro(res, falha.status, falha.mensagem);
+    }
+
     return res.json({ success: true });
 }
 

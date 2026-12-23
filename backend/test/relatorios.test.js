@@ -4,6 +4,7 @@ const { after, before, mock, test } = require("node:test");
 const { ObjectId } = require("mongodb");
 const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
+const database = require("../config/database");
 const relatorioDAO = require("../models/relatorioDAO");
 const sessaoDAO = require("../models/sessaoDAO");
 const usuarioDAO = require("../models/usuarioDAO");
@@ -149,6 +150,7 @@ test("agrupa a situação das metas por finalidade usando as mesmas regras da ta
 before(async () => {
     mock.method(sessaoDAO, "buscarAtiva", async () => ({ usuario_id: usuarioId }));
     mock.method(usuarioDAO, "existe", async id => id === usuarioId);
+    mock.method(database, "executarTransacao", async operacao => operacao({}));
     servidor = require("../server").listen(0, "127.0.0.1");
     await once(servidor, "listening");
     url = "http://127.0.0.1:" + servidor.address().port + "/api/relatorios";
@@ -177,6 +179,7 @@ test("API exige sessão e valida tipo, período, data e unidade antes de consult
     }
     assert.equal((await put("/registros", { tipo: "reprodutor", alvoId: animalId, data: inicio, valor: 1.5 })).status, 400);
     assert.equal((await put("/registros", { tipo: "trato_lote", alvoId: loteId, data: inicio })).status, 400);
+    assert.equal((await put("/registros", { tipo: "leite", alvoId: { id: animalId }, data: inicio, valor: 18 })).status, 400);
 });
 
 test("API delimita consultas e lançamentos a animais e lotes da sessão", async t => {

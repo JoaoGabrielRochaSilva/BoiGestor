@@ -384,6 +384,16 @@ div.linha-tempo-container > button {
 }
 
 
+#graficosLinhaTempo {
+    position: relative;
+    height: 300px;
+    margin-top: 20px;
+}
+
+.linha-tempo-container {
+    margin-bottom: 15px;
+}
+
 .lista-historico {
     list-style: none;
     padding: 10px 10px 10px 0;
@@ -960,7 +970,7 @@ select:focus {
     resize: vertical;
 }
 
-dialog > form >  p#add {
+dialog > form > .acoes-formulario-animal {
     width: 100%;
 }
 

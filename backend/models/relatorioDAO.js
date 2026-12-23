@@ -38,10 +38,10 @@ async function salvarLote(usuarioId, id, dados) {
     }
 }
 
-async function salvarRegistro(usuarioId, dados) {
+async function salvarRegistro(usuarioId, dados, session) {
     const { tipo, alvo_id, data, ...campos } = dados;
     const filtro = { usuario_id: usuarioId, tipo, alvo_id, data };
-    await getDB().collection("relatorioRegistros").updateOne(filtro, { $set: campos }, { upsert: true });
+    await getDB().collection("relatorioRegistros").updateOne(filtro, { $set: campos }, { upsert: true, session });
 }
 
 function listarRegistros(usuarioId, animais, lotes, inicio, fim, tipo) {

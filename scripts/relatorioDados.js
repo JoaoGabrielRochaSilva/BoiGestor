@@ -12,18 +12,11 @@ const relatorioDados = (() => {
     };
     const fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-    async function requisitar(caminho, { dados, signal } = {}) {
-        const resposta = await requisitarComSessao("/relatorios" + caminho, {
-            signal,
-            ...(dados ? { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) } : {})
+    function requisitar(caminho, { dados, signal } = {}) {
+        return requisitarJson("/relatorios" + caminho, {
+            metodo: dados === undefined ? "GET" : "PUT",
+            dados, signal, mensagem: "Não foi possível concluir a operação de relatórios."
         });
-        const resultado = await resposta.json().catch(() => null);
-        if (!resposta.ok || !resultado) {
-            throw Object.assign(new Error(resultado?.message || "Não foi possível consultar o relatório."), {
-                status: resposta.status
-            });
-        }
-        return resultado;
     }
 
     function listar(filtros, signal) {

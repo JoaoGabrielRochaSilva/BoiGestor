@@ -18,14 +18,12 @@ formCadastro.addEventListener("submit", async (evento) => {
     };
 
     if (!dados.nome || !dados.email || !dados.username || !dados.senha.trim()) {
-        mensagem.textContent = "Preencha todos os campos obrigatórios.";
-        aparecerAnimado(mensagem);
+        mostrarErroAutenticacao("Preencha todos os campos obrigatórios.");
         return;
     }
 
     if (!campos.email.validity.valid) {
-        mensagem.textContent = "Informe um e-mail válido.";
-        aparecerAnimado(mensagem);
+        mostrarErroAutenticacao("Informe um e-mail válido.");
         return;
     }
 
@@ -35,28 +33,18 @@ formCadastro.addEventListener("submit", async (evento) => {
     rotulo.textContent = "Cadastrando...";
 
     try {
-        const resposta = await fetch(`${API_BASE_URL}/usuarios`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(dados)
+        const mensagemPadrao = "Não foi possível cadastrar o usuário.";
+        const resultado = await requisitarJson("/usuarios", {
+            metodo: "POST", dados, autenticada: false, mensagem: mensagemPadrao
         });
-        const resultado = await resposta.json();
+        if (!resultado.success) throw new Error(mensagemPadrao);
 
-        if (resposta.ok && resultado.success) {
-            formCadastro.reset();
-            window.location.href = "login.html";
-            return;
-        }
-
-        mensagem.textContent = resultado.message || "Não foi possível cadastrar o usuário.";
-    } catch {
-        mensagem.textContent = "Não foi possível cadastrar o usuário.";
+        formCadastro.reset();
+        window.location.href = "login.html";
+    } catch (erro) {
+        mostrarErroAutenticacao(erro.message);
     } finally {
         botao.disabled = false;
         rotulo.textContent = rotuloOriginal;
     }
-
-    aparecerAnimado(mensagem);
 });

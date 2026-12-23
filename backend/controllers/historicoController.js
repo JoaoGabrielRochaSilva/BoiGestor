@@ -1,4 +1,4 @@
-const { responderErro } = require("../middlewares/erros");
+const { responderErro, registrarFalha } = require("../middlewares/erros");
 const { ObjectId } = require("mongodb");
 const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
@@ -23,7 +23,7 @@ async function listarPorBoi(req, res) {
         );
 
     } catch (erro) {
-        console.error("Erro ao listar histórico do animal:", erro);
+        registrarFalha("Erro ao listar histórico do animal:", erro);
 
         return responderErro(res, 500, "Não foi possível consultar o histórico do animal.");
     }
@@ -60,6 +60,9 @@ async function cadastrar(req, res) {
             : null;
 
         if (data_alteracao !== undefined && data_alteracao !== null) {
+            if (!["string", "number"].includes(typeof data_alteracao)) {
+                return responderErro(res, 400, "Informe uma data válida para o histórico.");
+            }
             dataRegistro = new Date(data_alteracao);
 
             if (Number.isNaN(dataRegistro.getTime()) || (dataCivil && dataRegistro.toISOString().slice(0, 10) !== dataCivil)) {
@@ -84,12 +87,9 @@ async function cadastrar(req, res) {
                 tipo_registro: "manual"
             }, session);
 
-            if (!ultima || dataRegistro >= new Date(ultima.data_alteracao)) {
-                await boiDAO.atualizar(boi._id, req.usuarioId, {
-                    peso: pesoNumerico,
-                    ultima_pesagem_id: registro._id
-                }, session);
-            }
+            const pesoDaFicha = !ultima || dataRegistro >= new Date(ultima.data_alteracao)
+                ? { peso: pesoNumerico } : undefined;
+            await boiDAO.registrarVinculos([boi._id], req.usuarioId, session, pesoDaFicha);
             return registro;
         });
         if (!historicoSalvo) return responderErro(res, 404, "Animal não encontrado.");
@@ -101,7 +101,7 @@ async function cadastrar(req, res) {
         });
 
     } catch (erro) {
-        console.error("Erro ao cadastrar histórico:", erro);
+        registrarFalha("Erro ao cadastrar histórico:", erro);
 
         return responderErro(res, 500, "Não foi possível cadastrar o registro no histórico.");
     }

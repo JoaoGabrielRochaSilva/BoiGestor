@@ -19,10 +19,11 @@
     <script src="https://cdn.jsdelivr.net/npm/simple-datatables@10.4.0/dist/umd/simple-datatables.js" integrity="sha384-F5d3rGYO2vNbTW7SOOl6Wr+3cBRilNvqRzamDTBFNoPoxcELsy7oWRzlJCxTU1nY" crossorigin="anonymous"></script>
 
     <script src="lib/jquerry.js"></script>
-    <script src="scripts/usuarios.js"></script>
+    <script src="scripts/notificacoes.js"></script>
     <script src="scripts/login.js"></script>
     <script src="scripts/dados.js"></script>
     <script src="scripts/interface.js"></script>
+    <script src="scripts/rebanhoInterface.js"></script>
     <script src="scripts/vacinacaoDados.js"></script>
     <script src="scripts/vacinacaoInterface.js"></script>
     <script src="scripts/relatorioDados.js"></script>
@@ -182,7 +183,7 @@
                         <input type="number" name="peso" id="peso" placeholder="Ex: 850">
                     </p>
 
-                    <p id="add">
+                    <p class="acoes-formulario-animal">
                         <button type="button" data-acao="adicionar" id="btnCadastrar">
                             <i class="fa-regular fa-square-plus"></i> Cadastrar Animal
                         </button>
@@ -190,27 +191,24 @@
                 </form>
             </dialog>
         </div>
-<!-- Modal da Linha do Tempo -->
-<dialog id="linhaDoTempo">
-    <button command="close" commandfor="linhaDoTempo"><i class="fa-solid fa-circle-xmark"></i></button>
-    
-    <h2 id="nomeAnimal"><i class="fa-solid fa-magnifying-glass-chart"></i> Linha do Tempo</h2>
-    <p>Evolução do peso e métricas do animal</p>
-    
-    <div class="linha-tempo-container" style="margin-bottom: 15px;">
-        <button type="button" command="show-modal" commandfor="modalNovoRegistroTempo">
-            <i class="fa-regular fa-square-plus"></i> Novo Registo de Peso
-        </button>
-    </div>
+        <dialog id="linhaDoTempo">
+            <button type="button" command="close" commandfor="linhaDoTempo" aria-label="Fechar">
+                <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+            </button>
+            <h2 id="nomeAnimal"><i class="fa-solid fa-magnifying-glass-chart" aria-hidden="true"></i> Linha do Tempo</h2>
+            <p>Evolução do peso e métricas do animal</p>
 
-    <div id="conteudoLinhaDoTempo"></div>
+            <div class="linha-tempo-container">
+                <button type="button" command="show-modal" commandfor="modalNovoRegistroTempo">
+                    <i class="fa-regular fa-square-plus" aria-hidden="true"></i> Registrar pesagem
+                </button>
+            </div>
 
-    <div id="graficosLinhaTempo" style="margin-top: 20px; height: 300px; width: 100%;">
-        <div class="card-grafico" style="height: 100%;">
-            <canvas id="graficoLinhaTempo"></canvas>
-        </div>
-    </div>
-</dialog>
+            <div id="conteudoLinhaDoTempo"></div>
+            <div id="graficosLinhaTempo" hidden>
+                <canvas id="graficoLinhaTempo"></canvas>
+            </div>
+        </dialog>
 
         <div id="menu-EditaRemove" class="oculto menu-acoes-registro">
             <button type="button" command="show-modal" commandfor="editarModal" data-acao="editarTela"><i class="fa-regular fa-pen-to-square"></i> Editar Animal</button>
@@ -249,8 +247,8 @@
                         <small id="orientacaoPesoEdite" class="ajuda-campo"></small>
                     </p>
 
-                    <p id="add">
-                        <button type="button" data-acao="Salvar" id="btnSalvarEdicao">
+                    <p class="acoes-formulario-animal">
+                        <button type="button" data-acao="salvarEdicaoAnimal" id="btnSalvarEdicao">
                             <i class="fa-regular fa-pen-to-square"></i> Salvar Alterações
                         </button>
                     </p>
@@ -264,28 +262,28 @@
                 Você tem certeza que deseja remover o animal do rebanho?
             </p>
             <p>
-                <button type="button" data-acao="removerAnimal" command="close" commandfor="removerModal"><i class="fa-solid fa-skull"></i> Sim</button>
+                <button type="button" data-acao="removerAnimal"><i class="fa-solid fa-skull"></i> Sim</button>
                 <button type="button" command="close" commandfor="removerModal"><i class="fa-solid fa-arrow-rotate-left"></i> Não</button>
             </p>
         </dialog>
 
-        <!-- Modal para Novo Registo na Linha do Tempo (Adicione junto aos outros dialogs) -->
+        <!-- Formulário de pesagem da linha do tempo -->
         <dialog id="modalNovoRegistroTempo">
             <button command="close" commandfor="modalNovoRegistroTempo"><i class="fa-solid fa-circle-xmark"></i></button>
-            <h2><i class="fa-solid fa-weight-scale"></i> Novo Registo de Peso</h2>
+            <h2><i class="fa-solid fa-weight-scale"></i> Registrar pesagem</h2>
             <p>Insira a nova medição para atualizar o histórico</p>
             <form id="formNovoRegistroTempo">
                 <p>
                     <label for="dataRegistro">Data</label>
-                    <input type="date" name="dataRegistro" id="dataRegistro">
+                    <input type="date" name="dataRegistro" id="dataRegistro" required>
                 </p>
                 <p>
                     <label for="pesoRegistro">Peso (Kg)</label>
                     <input type="number" name="pesoRegistro" id="pesoRegistro" min="0.01" step="0.01" required placeholder="Ex: 850">
                 </p>
-                <p id="add">
+                <p class="acoes-formulario-animal">
                     <button type="submit" id="btnSalvarRegistroTempo">
-                        <i class="fa-solid fa-floppy-disk"></i> Salvar Registo
+                        <i class="fa-solid fa-floppy-disk"></i> Salvar pesagem
                     </button>
                 </p>
             </form>
@@ -295,7 +293,7 @@
             <h1>Alimentação e desempenho</h1>
             <h2>Acompanhe o trato do lote e a evolução de cada animal.</h2>
 
-            <form id="filtrosRelatorio" class="relatorio-filtros">
+            <form id="filtrosRelatorio" class="relatorio-filtros" novalidate>
                 <label>Finalidade
                     <select name="finalidade" required>
                         <option value="engorda">Engorda</option>
@@ -313,12 +311,13 @@
 
             <div class="relatorio-acoes">
                 <button type="button" id="abrirPerfilRelatorio" disabled><i class="fa-solid fa-sliders" aria-hidden="true"></i> Configurar animal</button>
-                <button type="button" id="abrirLoteRelatorio"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Configurar lote</button>
+                <button type="button" id="abrirLoteRelatorio" disabled><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Configurar lote</button>
                 <button type="button" id="abrirTratoRelatorio" disabled><i class="fa-solid fa-wheat-awn" aria-hidden="true"></i> Registrar trato</button>
                 <button type="button" id="abrirMedicaoRelatorio" disabled class="relatorio-primario"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Registrar desempenho</span></button>
             </div>
 
             <p id="mensagemRelatorio" class="relatorio-mensagem" role="status"></p>
+            <button type="button" id="recarregarRelatorio" hidden>Tentar novamente</button>
             <a id="entrarRelatorio" href="Login/login.html" hidden>Entrar novamente</a>
 
             <div id="conteudoRelatorio" hidden>

@@ -24,9 +24,13 @@ async function buscarPorIds(ids, usuarioId, session) {
     ).toArray();
 }
 
-async function buscarPorIDAnimal(idAnimal, usuarioId, session) {
+function buscarPorIDAnimal(idAnimal, usuarioId, session) {
+    const numeroLegado = Number(idAnimal);
+    const identificacoes = [idAnimal];
+    if (Number.isFinite(numeroLegado) && String(numeroLegado) === idAnimal) identificacoes.push(numeroLegado);
+
     return getDB().collection("bois").findOne(
-        { ID: idAnimal, ...filtroUsuario(usuarioId) },
+        { ID: { $in: identificacoes }, ...filtroUsuario(usuarioId) },
         { session }
     );
 }
@@ -40,6 +44,17 @@ async function atualizar(id, usuarioId, dados, session) {
     return getDB().collection("bois").updateOne(
         { _id: new ObjectId(id), ...filtroUsuario(usuarioId) },
         { $set: dados },
+        { session }
+    );
+}
+
+// Uma escrita no cadastro sincroniza lançamentos vinculados com sua remoção ou edição.
+function registrarVinculos(ids, usuarioId, session, campos) {
+    const atualizacao = { $inc: { revisao_vinculos: 1 } };
+    if (campos) atualizacao.$set = campos;
+    return getDB().collection("bois").updateMany(
+        { _id: { $in: ids }, ...filtroUsuario(usuarioId) },
+        atualizacao,
         { session }
     );
 }
@@ -65,6 +80,7 @@ module.exports = {
     buscarPorIDAnimal,
     cadastrar,
     atualizar,
+    registrarVinculos,
     salvarPerfilRelatorio,
     remover
 };

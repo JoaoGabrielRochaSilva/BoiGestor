@@ -101,7 +101,7 @@ function mostrarTabelaRebanho(aba, filtro = null) {
 // Atualiza a aba após o cadastro, a edição ou a remoção de um animal.
 async function atualizarTabela() {
     const [sessaoValida] = await Promise.all([carregarBois(), carregarResumoVacinacao()]);
-    if (sessaoValida === false) return;
+    if (sessaoValida !== true) return;
 
     const aba = QualAba();
     if (aba === "Painel") {
@@ -371,61 +371,6 @@ function mostraDiv(botao) {
     }
 }
 
-// Publica conteúdo de usuários e da API sem interpretá-lo como marcação.
-function notificarTexto(titulo, texto, tipo, dialog) {
-    const conteudo = document.createDocumentFragment();
-    const cabecalho = document.createElement("h1");
-    cabecalho.textContent = titulo;
-    conteudo.append(cabecalho);
-
-    if (texto) {
-        const descricao = document.createElement("p");
-        descricao.textContent = texto;
-        conteudo.append(descricao);
-    }
-
-    mostraMensagem(conteudo, tipo, dialog);
-}
-
-// Mostra uma mensagem de sucesso ou erro do formulário
-let temporizadorMensagem;
-function mostraMensagem(conteudo, tipo, dialog) {
-    let mensagem = $(".mensagem");
-    const elementoMensagem = mensagem[0];
-    const destino = dialog?.open ? dialog : elementoMensagem.closest("main");
-
-    clearTimeout(temporizadorMensagem);
-
-    // Coloca a notificação acima do dialog ativo e permite anunciar seu conteúdo dentro dele.
-    if (elementoMensagem.matches(":popover-open")) elementoMensagem.hidePopover();
-    if (elementoMensagem.parentElement !== destino) destino.append(elementoMensagem);
-    elementoMensagem.replaceChildren(conteudo);
-
-    mensagem.removeClass(
-        "mensagem-branca mensagem-vermelha mensagemAtiva mensagemDesativa"
-    );
-
-    if (tipo == 1) {
-        mensagem.addClass("mensagem-branca");
-    } else if (tipo == 2) {
-        mensagem.addClass("mensagem-vermelha");
-    }
-
-    elementoMensagem.showPopover();
-    mensagem.addClass("mensagemAtiva");
-
-    temporizadorMensagem = setTimeout(() => {
-        mensagem.removeClass("mensagemAtiva");
-        mensagem.addClass("mensagemDesativa");
-
-        temporizadorMensagem = setTimeout(() => {
-            mensagem.removeClass("mensagemDesativa");
-            elementoMensagem.hidePopover();
-        }, 400);
-
-    }, 5000);
-}
-
 //Edita ou Remove? Faz aparecer o menu de opções
 let animalSelecionado = null; //Animal selecionado para manipulação
 function EditaRemove(id, event) {
@@ -487,9 +432,9 @@ async function editarTela() {
             : "Atualiza o peso na ficha do animal.";
         campoPeso.disabled = false;
         botao.disabled = false;
-    } catch {
+    } catch (erro) {
         if (consultaEdicao === consulta && dialog.open) {
-            notificarTexto("Erro ao carregar a última pesagem", "Feche e abra a edição novamente.", 2, dialog);
+            notificarTexto("Erro ao carregar a última pesagem", erro.message, 2, dialog);
         }
     }
 }
@@ -510,39 +455,33 @@ function DestruirGrafico(grafico) {
         grafico.destroy();
 }
 
-// Funcionalidade Linha do Tempo
+let consultaLinhaDoTempo;
+
 async function linhaDoTempo() {
-    if (!animalSelecionado) return;
+    const animalId = animalSelecionado?.id;
+    if (!animalId) return;
 
+    consultaLinhaDoTempo?.abort();
+    const controle = new AbortController();
+    consultaLinhaDoTempo = controle;
+    const dialog = document.getElementById("linhaDoTempo");
     const divHistorico = document.getElementById("conteudoLinhaDoTempo");
+    const grafico = document.getElementById("graficosLinhaTempo");
 
-    if (!divHistorico) {
-        console.error("Elemento conteudoLinhaDoTempo não encontrado.");
-        return;
-    }
+    dialog.addEventListener("close", () => controle.abort(), { once: true, signal: controle.signal });
+    const mensagem = document.createElement("p");
+    mensagem.textContent = "Carregando linha do tempo…";
+    divHistorico.replaceChildren(mensagem);
 
-    divHistorico.innerHTML = "<p>Carregando linha do tempo...</p>";
-
-    // Limpa o gráfico anterior
-    const canvasGrafico = document.getElementById("graficoLinhaTempo");
-    const chartExistente = Chart.getChart(canvasGrafico);
-
-    if (chartExistente) {
-        chartExistente.destroy();
-    }
-
-    if (window.graficoLinhaTempoInstancia) {
-        window.graficoLinhaTempoInstancia.destroy();
-        window.graficoLinhaTempoInstancia = null;
-    }
+    window.graficoLinhaTempoInstancia?.destroy();
+    window.graficoLinhaTempoInstancia = null;
+    grafico.hidden = true;
 
     try {
-        // Busca os dados no arquivo de dados
-        const historico = await buscarHistoricoAnimal(animalSelecionado.id);
-
+        const historico = await buscarHistoricoAnimal(animalId, controle.signal);
+        if (controle.signal.aborted || animalSelecionado?.id !== animalId) return;
         if (historico.length === 0) {
-            divHistorico.innerHTML =
-                "<p>Nenhuma alteração registrada para este animal.</p>";
+            mensagem.textContent = "Nenhuma alteração registrada para este animal.";
             return;
         }
 
@@ -575,13 +514,14 @@ async function linhaDoTempo() {
 
         // Renderiza o gráfico
         const pesagens = historico.filter(registro => Number.isFinite(registro.peso_pesagem)).reverse();
-        if (pesagens.length) renderizarGraficoLinhaTempo(pesagens);
-
-    } catch (error) {
-        console.error("Erro ao carregar histórico:", error);
-
-        divHistorico.innerHTML =
-            "<p>Ocorreu um erro ao carregar a linha do tempo.</p>";
+        if (pesagens.length && typeof Chart === "function") {
+            grafico.hidden = false;
+            renderizarGraficoLinhaTempo(pesagens);
+        }
+    } catch (erro) {
+        if (controle.signal.aborted || animalSelecionado?.id !== animalId) return;
+        divHistorico.replaceChildren();
+        notificarTexto("Erro ao carregar a linha do tempo", erro.message, 2, dialog);
     }
 }
 
@@ -603,17 +543,6 @@ function formatarDataHistorico(registro, incluirHora = false) {
 function renderizarGraficoLinhaTempo(historico) {
     const canvasGrafico = document.getElementById("graficoLinhaTempo");
     
-    // Método infalível do Chart.js para pegar e destruir o gráfico existente no canvas
-    let chartExistente = Chart.getChart(canvasGrafico);
-    if (chartExistente) {
-        chartExistente.destroy();
-    }
-
-    // Alternativa de segurança para limpar a instância global
-    if (window.graficoLinhaTempoInstancia) {
-        window.graficoLinhaTempoInstancia.destroy();
-    }
-
     const labels = historico.map(registro => formatarDataHistorico(registro));
     
     const dados = historico.map(registro => registro.peso_pesagem);
@@ -721,12 +650,17 @@ async function montarGraficoMetasPainel() {
         if (controle.signal.aborted) return;
         area.hidden = true;
         mensagem.hidden = false;
-        mensagem.textContent = "Não foi possível carregar as metas do rebanho.";
+        mensagem.textContent = "Metas indisponíveis.";
+        notificarTexto("Erro ao carregar as metas do rebanho", erro.message, 2);
     }
 }
 
 //Monta os graficos dinamicamente no dashboard
 function montarGraficos() {
+    if (typeof Chart !== "function") {
+        notificarTexto("Gráficos indisponíveis", "Não foi possível carregar a biblioteca de gráficos.", 2);
+        return;
+    }
 
     const vacina = document.getElementById("graficoVacina");
     const raca = document.getElementById("graficoRaca");

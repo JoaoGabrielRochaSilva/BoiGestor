@@ -10,7 +10,7 @@ require("dotenv").config();
 
 const express = require("express");
 const { configurarSeguranca } = require("./middlewares/seguranca");
-const { rotaNaoEncontrada, tratarErroHttp } = require("./middlewares/erros");
+const { registrarFalha, rotaNaoEncontrada, tratarErroHttp } = require("./middlewares/erros");
 
 const { conectarBanco } = require("./config/database");
 
@@ -81,7 +81,7 @@ async function iniciarServidor() {
         });
 
     } catch (erro) {
-        console.error("Erro ao iniciar o servidor:", erro);
+        registrarFalha("Erro ao iniciar o servidor", erro);
         process.exit(1);
     }
 }

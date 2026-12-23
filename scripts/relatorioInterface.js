@@ -22,9 +22,24 @@ const relatorioInterface = (() => {
         return item;
     }
 
-    function mensagemErro(erro, mensagem) {
-        mensagem.textContent = erro.message || "Não foi possível concluir a operação.";
-        if (erro.status === 401) $id("entrarRelatorio").hidden = false;
+    function sinalizarErro(titulo, erro, dialog) {
+        if (erro.status === 401) {
+            opcoes = { animais: [], lotes: [] };
+            opcoesCarregadas = false;
+            relatorioAtual = null;
+            filtrosAtivos = null;
+            $id("conteudoRelatorio").hidden = true;
+            $id("entrarRelatorio").hidden = false;
+            atualizarBotoes(false);
+        }
+        notificarTexto(titulo, erro.message, 2, dialog);
+    }
+
+    function atualizarBotoes(disponiveis) {
+        $id("abrirPerfilRelatorio").disabled = !disponiveis || !opcoes.animais.some(animal => animal.finalidade);
+        $id("abrirLoteRelatorio").disabled = !disponiveis;
+        $id("abrirTratoRelatorio").disabled = !disponiveis;
+        $id("abrirMedicaoRelatorio").disabled = !disponiveis;
     }
 
     function dataExibida(data) {
@@ -60,15 +75,23 @@ const relatorioInterface = (() => {
         return Object.fromEntries(new FormData($id("filtrosRelatorio")).entries());
     }
 
-    async function carregar({ atualizarOpcoes = false, aviso = "" } = {}) {
-        const form = $id("filtrosRelatorio");
-        if (!form.reportValidity()) return;
+    async function carregar({ atualizarOpcoes = false, alteracaoSalva = false } = {}) {
         consulta?.abort();
+        const filtros = lerFiltros();
+        const dias = (Date.parse(filtros.fim) - Date.parse(filtros.inicio)) / 86_400_000;
+        if (!Number.isFinite(dias) || dias < 0 || dias >= 366) {
+            $id("mensagemRelatorio").textContent = "";
+            notificarTexto("Período inválido", "Informe as datas de início e fim de um período de até 366 dias.", 2);
+            return;
+        }
+
         const controle = new AbortController();
         consulta = controle;
         const mensagem = $id("mensagemRelatorio");
         $id("entrarRelatorio").hidden = true;
+        $id("recarregarRelatorio").hidden = true;
         $id("conteudoRelatorio").hidden = true;
+        atualizarBotoes(false);
         mensagem.textContent = "Carregando relatório…";
 
         try {
@@ -79,20 +102,25 @@ const relatorioInterface = (() => {
                 opcoesCarregadas = true;
                 atualizarLotesDoFiltro();
             }
-            $id("abrirPerfilRelatorio").disabled = !opcoes.animais.some(animal => animal.finalidade);
-            $id("abrirTratoRelatorio").disabled = false;
-            $id("abrirMedicaoRelatorio").disabled = false;
-            const filtros = lerFiltros();
-            if (!filtros.lote) delete filtros.lote;
+
+            if (!lotesDaFinalidade(filtros.finalidade).some(lote => lote.id === filtros.lote)) delete filtros.lote;
             const resultado = await listar(filtros, controle.signal);
             if (controle.signal.aborted) return;
+
             filtrosAtivos = filtros;
             relatorioAtual = resultado;
             $id("conteudoRelatorio").hidden = false;
             renderizar(resultado, filtros);
-            mensagem.textContent = aviso;
+            atualizarBotoes(true);
+            mensagem.textContent = "";
         } catch (erro) {
-            if (!controle.signal.aborted) mensagemErro(erro, mensagem);
+            if (controle.signal.aborted || QualAba() !== "Relatório") return;
+
+            mensagem.textContent = "";
+            $id("conteudoRelatorio").hidden = true;
+            $id("recarregarRelatorio").hidden = erro.status === 401;
+            const titulo = alteracaoSalva ? "Alteração salva. Falha ao atualizar o relatório." : "Erro ao carregar o relatório";
+            sinalizarErro(titulo, erro);
         }
     }
 
@@ -377,7 +405,9 @@ const relatorioInterface = (() => {
                 historicoTrato("Trato individual", detalhe.tratoIndividual)
             );
         } catch (erro) {
-            if (!controle.signal.aborted) mensagemErro(erro, mensagem);
+            if (controle.signal.aborted) return;
+            mensagem.textContent = "";
+            sinalizarErro("Erro ao carregar os lançamentos", erro, $id("detalheRelatorio"));
         }
     }
 
@@ -452,7 +482,8 @@ const relatorioInterface = (() => {
         const campos = $id("formLancamentoRelatorio").elements;
         const { finalidade, lote } = $id("filtrosRelatorio").elements;
         const paraLote = modoLancamento === "trato" && campos.escopo.value === "lote";
-        const itens = paraLote ? lotesDaFinalidade(finalidade.value) : rotularAnimais(animaisDaFinalidade(finalidade.value));
+        const animais = animaisDaFinalidade(finalidade.value).filter(animal => !lote.value || animal.loteId === lote.value);
+        const itens = paraLote ? lotesDaFinalidade(finalidade.value) : rotularAnimais(animais);
         $id("rotuloAlvoRelatorio").textContent = paraLote ? "Lote" : "Animal";
         opcoesSelect(campos.alvo, itens, itens.length ? "Selecione" : "Nenhum cadastro para esta finalidade",
             paraLote ? lote.value : "");
@@ -498,15 +529,19 @@ const relatorioInterface = (() => {
         const botao = form.querySelector('button[type="submit"]');
         if (botao.disabled) return;
         botao.disabled = true;
+        dialog.dataset.enviando = "";
         const mensagem = form.querySelector('[role="status"]');
         mensagem.textContent = "Salvando…";
         try {
-            await operacao(form.elements);
+            const resultado = await operacao(form.elements);
             dialog.close();
-            await carregar({ atualizarOpcoes: true, aviso: "Alteração salva." });
+            notificarTexto("Alteração salva", resultado?.message, 1);
+            await carregar({ atualizarOpcoes: true, alteracaoSalva: true });
         } catch (erro) {
-            mensagemErro(erro, mensagem);
+            sinalizarErro("Erro ao salvar no relatório", erro, dialog);
         } finally {
+            mensagem.textContent = "";
+            delete dialog.dataset.enviando;
             botao.disabled = false;
         }
     }
@@ -517,7 +552,8 @@ const relatorioInterface = (() => {
             const id = evento.currentTarget.elements.alvo.value;
             const animal = bois.find(item => item.id === id);
             if (!animal) {
-                evento.currentTarget.querySelector('[role="status"]').textContent = "Atualize a página para carregar a ficha do animal.";
+                notificarTexto("Ficha do animal indisponível", "Atualize a página para carregar a ficha do animal.", 2,
+                    $id("lancamentoRelatorio"));
                 return;
             }
 
@@ -555,6 +591,7 @@ const relatorioInterface = (() => {
             carregar();
         });
         form.elements.lote.addEventListener("change", () => carregar());
+        $id("recarregarRelatorio").addEventListener("click", () => carregar({ atualizarOpcoes: true }));
         $id("abrirPerfilRelatorio").addEventListener("click", abrirPerfil);
         $id("abrirLoteRelatorio").addEventListener("click", abrirLote);
         $id("abrirTratoRelatorio").addEventListener("click", () => abrirLancamento("trato"));
@@ -562,9 +599,13 @@ const relatorioInterface = (() => {
         $id("abrirHistoricoTratoRelatorio").addEventListener("click", abrirHistoricoTrato);
         $id("detalheRelatorio").addEventListener("close", () => consultaDetalhe?.abort());
         for (const dialog of document.querySelectorAll("#Relatório .dialog-relatorio")) {
+            const enviando = () => dialog.hasAttribute("data-enviando");
+            dialog.addEventListener("cancel", evento => {
+                if (enviando()) evento.preventDefault();
+            });
             dialog.querySelector("button[command]").addEventListener("click", evento => {
                 evento.preventDefault();
-                dialog.close();
+                if (!enviando()) dialog.close();
             });
         }
 
