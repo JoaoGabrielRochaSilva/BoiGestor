@@ -9,7 +9,7 @@ const relatorioInterface = (() => {
     let consultaDetalhe;
     let filtrosAtivos;
     let relatorioAtual;
-    let filtroTabela = { nome: "", identificacao: "", situacao: "" };
+    let filtroTabela = { nome: "", identificacao: "", raca: "", situacao: "" };
     let grafico;
     let iniciado = false;
     let opcoesCarregadas = false;
@@ -128,7 +128,8 @@ const relatorioInterface = (() => {
             },
             options: {
                 maintainAspectRatio: false,
-                animation: false,
+                animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                    ? false : { duration: 550, easing: "easeOutQuart" },
                 scales: {
                     x: {
                         type: "linear",
@@ -205,10 +206,12 @@ const relatorioInterface = (() => {
     function filtrarLinhas(linhas) {
         const nome = filtroTabela.nome.toLowerCase();
         const identificacao = filtroTabela.identificacao.toLowerCase();
+        const raca = filtroTabela.raca.toLowerCase();
         const situacao = filtroTabela.situacao;
         return linhas.filter(animal => {
             if (!animal.nome.toLowerCase().includes(nome)) return false;
             if (!String(animal.identificacao ?? "").toLowerCase().includes(identificacao)) return false;
+            if (!String(animal.raca ?? "").toLowerCase().includes(raca)) return false;
             if (situacao === "Dados insuficientes") {
                 return animal.indicador === null;
             }
@@ -241,8 +244,13 @@ const relatorioInterface = (() => {
         });
         form.addEventListener("submit", evento => {
             evento.preventDefault();
-            const { nome, identificacao, situacao } = form.elements;
-            filtroTabela = { nome: nome.value.trim(), identificacao: identificacao.value.trim(), situacao: situacao.value };
+            const { nome, identificacao, raca, situacao } = form.elements;
+            filtroTabela = {
+                nome: nome.value.trim(),
+                identificacao: identificacao.value.trim(),
+                raca: raca.value.trim(),
+                situacao: situacao.value
+            };
             atualizarTabelaDesempenho();
             dialog.close();
         });

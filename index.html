@@ -120,8 +120,13 @@
                 <div class="card-grafico">
                     <canvas id="graficoVacina"></canvas>
                 </div>
-                <div class="card-grafico">
-                    <canvas id="graficoProducao"></canvas>
+                <div id="cardMetasPainel" class="card-grafico">
+                    <h3>Metas do rebanho</h3>
+                    <p class="periodo-metas-painel">Últimos 30 dias</p>
+                    <p id="mensagemMetasPainel" role="status">Carregando metas…</p>
+                    <div id="areaGraficoMetasPainel" hidden>
+                        <canvas id="graficoMetasPainel" role="img" aria-label="Situação das metas por finalidade"></canvas>
+                    </div>
                 </div>
                 <div class="card-grafico">
                     <canvas id="graficoRaca"></canvas>
@@ -674,6 +679,10 @@
                 <p>
                     <label for="idFiltroTabelaRelatorio">ID</label>
                     <input type="text" name="identificacao" id="idFiltroTabelaRelatorio" autocomplete="off" placeholder="Ex: 1234">
+                </p>
+                <p>
+                    <label for="racaFiltroTabelaRelatorio">Raça</label>
+                    <input type="text" name="raca" id="racaFiltroTabelaRelatorio" autocomplete="off" placeholder="Ex: Nelore">
                 </p>
                 <p>
                     <label for="situacaoMetaRelatorio">Situação da meta</label>

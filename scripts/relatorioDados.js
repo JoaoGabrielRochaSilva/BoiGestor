@@ -31,11 +31,16 @@ const relatorioDados = (() => {
         return requisitar("?" + parametros, { signal });
     }
 
+    function metas(signal) {
+        const parametros = new URLSearchParams({ fuso });
+        return requisitar("/metas?" + parametros, { signal });
+    }
+
     function medida(valor, unidade, casas = 2) {
         if (valor === null || valor === undefined) return "—";
         if (valor === 1 && unidade === "coberturas") unidade = "cobertura";
         return valor.toLocaleString("pt-BR", { maximumFractionDigits: casas }) + " " + unidade;
     }
 
-    return { finalidades, requisitar, listar, medida };
+    return { finalidades, requisitar, listar, metas, medida };
 })();

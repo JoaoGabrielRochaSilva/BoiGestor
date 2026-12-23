@@ -499,7 +499,7 @@ async function editarTela() {
         vacina: null,
         raca: null,
         tipo: null,
-        producao: null,
+        metas: null,
         peso: null,
         linhaTempo: null
     };
@@ -655,11 +655,80 @@ function renderizarGraficoLinhaTempo(historico) {
     });
 }
 
+let consultaMetasPainel;
+
+async function montarGraficoMetasPainel() {
+    consultaMetasPainel?.abort();
+    const controle = new AbortController();
+    consultaMetasPainel = controle;
+    const area = document.getElementById("areaGraficoMetasPainel");
+    const mensagem = document.getElementById("mensagemMetasPainel");
+    DestruirGrafico(graficos.metas);
+    graficos.metas = null;
+    area.hidden = true;
+    mensagem.hidden = false;
+    mensagem.textContent = "Carregando metas…";
+
+    try {
+        const { grupos } = await relatorioDados.metas(controle.signal);
+        if (controle.signal.aborted || QualAba() !== "Painel") return;
+
+        const categorias = [
+            { campo: "metaAtingida", rotulo: "Meta atingida", cor: "#27684a" },
+            { campo: "abaixoDaMeta", rotulo: "Abaixo da meta", cor: "#b87323" },
+            { campo: "semMeta", rotulo: "Sem meta", cor: "#64736b" },
+            { campo: "dadosInsuficientes", rotulo: "Dados insuficientes", cor: "#527695" }
+        ];
+        if (!grupos.some(grupo => categorias.some(({ campo }) => grupo[campo] > 0))) {
+            mensagem.textContent = "Nenhum animal com finalidade cadastrada.";
+            return;
+        }
+
+        const nomes = grupos.map(grupo => relatorioDados.finalidades[grupo.finalidade].nome);
+        const canvas = document.getElementById("graficoMetasPainel");
+        const descricao = grupos.map((grupo, indice) => nomes[indice] + ". " +
+            categorias.map(({ campo, rotulo }) => rotulo + " " + grupo[campo]).join(", "));
+        canvas.setAttribute("aria-label", descricao.join(". "));
+        mensagem.hidden = true;
+        area.hidden = false;
+        graficos.metas = new Chart(canvas, {
+            type: "bar",
+            data: {
+                labels: nomes,
+                datasets: categorias.map(({ campo, rotulo, cor }) => ({
+                    label: rotulo,
+                    data: grupos.map(grupo => grupo[campo]),
+                    backgroundColor: cor,
+                    maxBarThickness: 30
+                }))
+            },
+            options: {
+                indexAxis: "y",
+                maintainAspectRatio: false,
+                animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                    ? false : { duration: 650, easing: "easeOutQuart" },
+                scales: {
+                    x: { stacked: true, beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 6 } },
+                    y: { stacked: true, grid: { display: false } }
+                },
+                plugins: {
+                    legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+                    tooltip: { mode: "index", intersect: false }
+                }
+            }
+        });
+    } catch (erro) {
+        if (controle.signal.aborted) return;
+        area.hidden = true;
+        mensagem.hidden = false;
+        mensagem.textContent = "Não foi possível carregar as metas do rebanho.";
+    }
+}
+
 //Monta os graficos dinamicamente no dashboard
 function montarGraficos() {
 
     const vacina = document.getElementById("graficoVacina");
-    const producao = document.getElementById("graficoProducao");
     const raca = document.getElementById("graficoRaca");
     const tipo = document.getElementById("graficoTipo");
 
@@ -741,100 +810,7 @@ function montarGraficos() {
           
     });
 
-    DestruirGrafico(graficos.producao);
-
-    graficos.producao = new Chart(producao, {
-        type: "doughnut",
-
-        data: {
-            labels: [
-                "Acima do Normal",
-                "Normal",
-                "Abaixo do Normal"
-            ],
-
-            datasets: [{
-                data: [contProducao("Acima do Normal"), contProducao("Normal"), contProducao("Abaixo do Normal")],
-
-                backgroundColor: [
-                    "#167ba38a",
-                    "#f50bbb86",
-                    "#dc26269a"
-                ],
-
-                borderColor: [
-                    "#00b7ff",
-                    "#ff00bf",
-                    "#ff0000"
-                ],
-
-                borderWidth: 1
-            }], 
-        },
-
-        options: {
-            cutout: "60%",
-            responsive: true,
-            maintainAspectRatio: false,
-            resizeDelay: 200,
-            plugins: {
-                title: {
-                    display: true,
-                    text: "Produção do Rebanho",
-                    font: {
-                        size: 20,
-                        weight: "bold"
-                    }
-                },
-
-                legend: {
-                    position: "bottom",
-
-                    labels: {
-                        padding: 20,
-                        font: {
-                            size: 12
-                        },
-
-                        usePointStyle: true,
-                        pointStyle: "circle"
-                    }
-                },
-
-                tooltip: {
-
-                    backgroundColor: "#1F2937",
-
-                    titleFont: {
-                        size: 15
-                    },
-
-                    bodyFont: {
-                        size: 14
-                    },
-
-                    callbacks: {
-                        label: function(context) {
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const value = context.raw;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${context.label}: ${value} (${percentage}%)`;
-                        }
-                    }
-
-                }
-            },
-            animation: {
-                animateRotate: true,
-                animateScale: true,
-                duration: 1200,
-                delay: 300,
-                easing: "easeOutQuart"
-            }
-            
-        }
-  
-    });
+    montarGraficoMetasPainel();
 
     const contraca = contarPorCampo("raca");
 

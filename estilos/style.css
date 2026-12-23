@@ -603,6 +603,37 @@ div#graficos > .card-grafico:hover {
     height: 100% !important;
     display: block;
 }
+#cardMetasPainel {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+}
+
+#cardMetasPainel h3 {
+    color: #666;
+    font-size: 1.25rem;
+}
+
+.periodo-metas-painel,
+#mensagemMetasPainel {
+    color: #50665a;
+    font-size: 0.875rem;
+}
+
+.periodo-metas-painel {
+    margin: 4px 0 8px;
+}
+
+#mensagemMetasPainel {
+    margin: auto 0;
+}
+
+#areaGraficoMetasPainel {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
+
 /*=============================================*/
 
 /*=========== Configurações da div que vai aparecer o resumo geral na vacinação ===========*/
@@ -1148,10 +1179,14 @@ div.divtable > p {
 }
 
 div.divtable > button {
-    width: 100px;
-    display: block;
     margin-left: auto;
     margin-right: 15px;
+}
+
+div.divtable > button,
+#Relatório .relatorio-controles-tabela > button {
+    width: 100px;
+    display: block;
     padding: 12px;
     border: none;
     border-radius: 12px;
@@ -1164,7 +1199,8 @@ div.divtable > button {
     transition: 0.4s;
 }
 
-div.divtable > button:hover {
+div.divtable > button:hover,
+#Relatório .relatorio-controles-tabela > button:not(:disabled):hover {
     cursor: pointer;
     background-color: #3C775C;
     box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.356);

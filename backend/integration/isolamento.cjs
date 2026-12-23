@@ -403,6 +403,34 @@ test("corrige a última pesagem na data original e preserva o histórico", async
     assert.equal(relatorio.linhas[0].registros, 2);
 });
 
+test("resume as metas dos últimos 30 dias da própria conta e mantém a situação da tabela", async () => {
+    const rota = "/relatorios";
+    const resumo = await requisitar("GET", rota + "/metas?fuso=America%2FSao_Paulo", { conta: primeiraConta });
+    assert.equal((Date.parse(resumo.fim) - Date.parse(resumo.inicio)) / 86_400_000, 29);
+
+    for (const grupo of resumo.grupos) {
+        const filtros = new URLSearchParams({
+            finalidade: grupo.finalidade, inicio: resumo.inicio, fim: resumo.fim, fuso: "America/Sao_Paulo"
+        });
+        const { linhas } = await requisitar("GET", rota + "?" + filtros, { conta: primeiraConta });
+        assert.deepEqual(grupo, {
+            finalidade: grupo.finalidade,
+            metaAtingida: linhas.filter(linha => linha.situacao === "Meta atingida").length,
+            abaixoDaMeta: linhas.filter(linha => linha.situacao === "Abaixo da meta").length,
+            semMeta: linhas.filter(linha => linha.situacao === "Sem meta").length,
+            dadosInsuficientes: linhas.filter(linha => linha.indicador === null).length
+        });
+        assert.ok(linhas.every(linha => typeof linha.raca === "string"));
+    }
+
+    const outraConta = await requisitar("GET", rota + "/metas", { conta: segundaConta });
+    assert.deepEqual(outraConta.grupos, [
+        { finalidade: "engorda", metaAtingida: 0, abaixoDaMeta: 0, semMeta: 0, dadosInsuficientes: 1 },
+        { finalidade: "leite", metaAtingida: 0, abaixoDaMeta: 0, semMeta: 0, dadosInsuficientes: 0 },
+        { finalidade: "reprodutor", metaAtingida: 0, abaixoDaMeta: 0, semMeta: 0, dadosInsuficientes: 0 }
+    ]);
+});
+
 test("confirma a senha atual para alterar a conta e invalida as sessões anteriores", async () => {
     const conta = primeiraConta;
     const rota = "/usuarios/" + conta.usuario.id;

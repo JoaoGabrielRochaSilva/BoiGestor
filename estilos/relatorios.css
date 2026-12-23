@@ -291,3 +291,35 @@
         display: none;
     }
 }
+
+
+@media (prefers-reduced-motion: no-preference) {
+    #Relatório > :is(h1, h2, .relatorio-filtros, .relatorio-acoes),
+    #conteudoRelatorio:not([hidden]) :is(.relatorio-painel, #imgRelatorio) {
+        animation: aparecer-relatorio 300ms ease-out backwards;
+    }
+
+    #conteudoRelatorio .relatorio-paineis > .relatorio-painel + .relatorio-painel {
+        animation-delay: 55ms;
+    }
+
+    #conteudoRelatorio > #imgRelatorio {
+        animation-delay: 110ms;
+    }
+
+    #conteudoRelatorio > .relatorio-painel {
+        animation-delay: 165ms;
+    }
+}
+
+@keyframes aparecer-relatorio {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

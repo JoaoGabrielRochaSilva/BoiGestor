@@ -4,8 +4,9 @@ const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
 const relatorioDAO = require("../models/relatorioDAO");
 const { finalidadeAnimal } = require("../utils/tipoAnimal");
+const { dataCivilNoFuso } = require("../utils/pesagens");
 const {
-    FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio
+    FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas
 } = require("../services/relatorioService");
 
 function texto(valor, limite) {
@@ -21,6 +22,7 @@ function formatarAnimal(animal) {
         id: animal._id.toString(),
         identificacao: animal.ID,
         nome: animal.nome,
+        raca: animal.raca,
         tipo: animal.tipo,
         finalidade,
         loteId: perfil?.lote_id?.toString() ?? null,
@@ -41,6 +43,40 @@ async function carregarOpcoes(usuarioId) {
 
 async function opcoes(req, res) {
     return res.json(await carregarOpcoes(req.usuarioId));
+}
+
+function buscarPesagensDoPeriodo(usuarioId, ids, primeiroDia, ultimoDia) {
+    if (!ids.length) return [];
+    // Um dia de margem em cada ponta cobre a conversão dos registros legados para o fuso local.
+    return historicoDAO.buscarPesagensDeAnimais(
+        ids, usuarioId, new Date(+primeiroDia - DIA_MS), new Date(+ultimoDia + 2 * DIA_MS)
+    );
+}
+
+async function metas(req, res) {
+    const { fuso = "UTC" } = req.query;
+    if (typeof fuso !== "string" || fuso.length > 80) return responderErro(res, 400, "Informe um fuso horário válido.");
+
+    let fim;
+    try {
+        fim = dataCivilNoFuso(new Date(), fuso);
+    } catch (erro) {
+        if (!(erro instanceof RangeError)) throw erro;
+        return responderErro(res, 400, "Informe um fuso horário válido.");
+    }
+
+    const ultimoDia = dataCivil(fim);
+    const primeiroDia = new Date(+ultimoDia - 29 * DIA_MS);
+    const inicio = primeiroDia.toISOString().slice(0, 10);
+    const { animais, lotes } = await carregarOpcoes(req.usuarioId);
+    const idsEngorda = animais.filter(animal => animal.finalidade === "engorda").map(animal => animal.id);
+    const idsMedicoes = animais.filter(animal => ["leite", "reprodutor"].includes(animal.finalidade)).map(animal => animal.id);
+    const [historico, registros] = await Promise.all([
+        buscarPesagensDoPeriodo(req.usuarioId, idsEngorda, primeiroDia, ultimoDia),
+        idsMedicoes.length ? relatorioDAO.listarMedicoes(req.usuarioId, idsMedicoes, inicio, fim) : []
+    ]);
+    const pesagens = pesagensPorAnimal(historico, inicio, fim, fuso);
+    return res.json({ inicio, fim, grupos: resumirMetas({ animais, lotes, pesagens, registros }) });
 }
 
 async function listar(req, res) {
@@ -77,12 +113,7 @@ async function listar(req, res) {
 
     const [registros, historico] = await Promise.all([
         relatorioDAO.listarRegistros(req.usuarioId, idsAnimais, idsLotes, inicio, fim, finalidade),
-        finalidade === "engorda" && idsAnimais.length
-            // A margem de um dia cobre a conversão para o fuso local das edições automáticas.
-            ? historicoDAO.buscarPesagensDeAnimais(
-                idsAnimais, req.usuarioId, new Date(+primeiroDia - DIA_MS), new Date(+ultimoDia + 2 * DIA_MS)
-            )
-            : []
+        finalidade === "engorda" ? buscarPesagensDoPeriodo(req.usuarioId, idsAnimais, primeiroDia, ultimoDia) : []
     ]);
     const pesagens = pesagensPorAnimal(historico, inicio, fim, fuso);
     const relatorio = montarRelatorio({ animais, lotes, finalidade, pesagens, registros, detalhes: Boolean(animal) });
@@ -176,4 +207,4 @@ async function salvarRegistro(req, res) {
     return res.json({ success: true });
 }
 
-module.exports = { opcoes, listar, salvarPerfil, salvarLote, salvarRegistro };
+module.exports = { opcoes, metas, listar, salvarPerfil, salvarLote, salvarRegistro };

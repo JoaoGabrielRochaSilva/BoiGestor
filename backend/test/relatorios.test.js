@@ -7,7 +7,7 @@ const historicoDAO = require("../models/historicoDAO");
 const relatorioDAO = require("../models/relatorioDAO");
 const sessaoDAO = require("../models/sessaoDAO");
 const usuarioDAO = require("../models/usuarioDAO");
-const { montarRelatorio, pesagensPorAnimal } = require("../services/relatorioService");
+const { montarRelatorio, pesagensPorAnimal, resumirMetas } = require("../services/relatorioService");
 const { finalidadeAnimal, tipoDeCadastro } = require("../utils/tipoAnimal");
 
 const usuarioId = new ObjectId().toString();
@@ -113,6 +113,39 @@ test("reprodutor distingue dia sem coberturas registradas de ausência de dados 
     assert.equal(resultado.linhas[2].situacao, "Sem lançamentos");
 });
 
+test("agrupa a situação das metas por finalidade usando as mesmas regras da tabela", () => {
+    const semMeta = new ObjectId().toString();
+    const leiteira = new ObjectId().toString();
+    const reprodutor = new ObjectId().toString();
+    const semFinalidade = new ObjectId().toString();
+    const resumo = resumirMetas({
+        animais: [
+            { ...animal(), finalidade: "engorda" },
+            { ...animal(terceiroId), finalidade: "engorda" },
+            { ...animal(semMeta), loteId: null, finalidade: "engorda" },
+            { ...animal(leiteira, 20), finalidade: "leite" },
+            { ...animal(reprodutor, 2), finalidade: "reprodutor" },
+            { ...animal(semFinalidade), finalidade: null }
+        ],
+        lotes: [{ id: loteId, meta: 0.75 }],
+        pesagens: new Map([
+            [animalId, [{ data: inicio, valor: 360 }, { data: fim, valor: 384 }]],
+            [semMeta, [{ data: inicio, valor: 360 }, { data: fim, valor: 372 }]]
+        ]),
+        registros: [
+            registro("leite", inicio, { alvo_id: leiteira, valor: 18 }),
+            registro("reprodutor", inicio, { alvo_id: leiteira, valor: 50 }),
+            registro("reprodutor", inicio, { alvo_id: reprodutor, valor: 2 })
+        ]
+    });
+
+    assert.deepEqual(resumo, [
+        { finalidade: "engorda", metaAtingida: 1, abaixoDaMeta: 0, semMeta: 1, dadosInsuficientes: 1 },
+        { finalidade: "leite", metaAtingida: 0, abaixoDaMeta: 1, semMeta: 0, dadosInsuficientes: 0 },
+        { finalidade: "reprodutor", metaAtingida: 1, abaixoDaMeta: 0, semMeta: 0, dadosInsuficientes: 0 }
+    ]);
+});
+
 before(async () => {
     mock.method(sessaoDAO, "buscarAtiva", async () => ({ usuario_id: usuarioId }));
     mock.method(usuarioDAO, "existe", async id => id === usuarioId);
@@ -136,6 +169,8 @@ function consulta(filtros = {}) {
 
 test("API exige sessão e valida tipo, período, data e unidade antes de consultar o banco", async () => {
     assert.equal((await fetch(url + "/opcoes")).status, 401);
+    assert.equal((await fetch(url + "/metas")).status, 401);
+    assert.equal((await fetch(url + "/metas?fuso=Planeta%2FDesconhecido", { headers })).status, 400);
     for (const invalido of [{ finalidade: "matriz" }, { fim: "2026-11-31" }, { inicio: "2025-11-01" },
         { lote: "invalido" }, { fuso: "Planeta/Desconhecido" }]) {
         assert.equal((await fetch(url + consulta(invalido), { headers })).status, 400);

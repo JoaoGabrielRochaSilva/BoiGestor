@@ -55,4 +55,13 @@ function listarRegistros(usuarioId, animais, lotes, inicio, fim, tipo) {
     }).sort({ data: 1 }).toArray();
 }
 
-module.exports = { prepararColecoes, listarLotes, buscarLote, salvarLote, salvarRegistro, listarRegistros };
+function listarMedicoes(usuarioId, ids, inicio, fim) {
+    return getDB().collection("relatorioRegistros").find({
+        usuario_id: usuarioId,
+        alvo_id: { $in: ids },
+        tipo: { $in: ["leite", "reprodutor"] },
+        data: { $gte: inicio, $lte: fim }
+    }, { projection: { _id: 0, alvo_id: 1, tipo: 1, valor: 1 } }).toArray();
+}
+
+module.exports = { prepararColecoes, listarLotes, buscarLote, salvarLote, salvarRegistro, listarRegistros, listarMedicoes };

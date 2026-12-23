@@ -21,16 +21,6 @@ function contarPorCampo(campo) {
     return contagem;
 }
 
-//Conta algum status de producao no rebanho
-function contProducao(status) {
-    let total = 0;
-    for (const boi of bois) {
-        if (boi.producao == status)
-            total++;
-    }
-    return total;
-}
-
 // Retorna a quantidade de aplicações registradas no status informado.
 function contVacinacao(status) {
     return vacinacaoDados.obterResumo()?.totais[status] ?? null;
