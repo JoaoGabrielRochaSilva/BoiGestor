@@ -1,3 +1,5 @@
+const { pesoDaPesagem } = require("../utils/pesagens");
+
 const FINALIDADES = ["engorda", "leite", "reprodutor"];
 const DIA_MS = 86_400_000;
 
@@ -18,15 +20,6 @@ function metaValida(valor, finalidade) {
     return numero(valor, limites[finalidade]) !== null && valor === arredondarIndicador(valor, finalidade);
 }
 
-function finalidadeAnimal(animal) {
-    if (animal.relatorio) return animal.relatorio.finalidade;
-    const tipo = String(animal.tipo ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
-    if (["engorda", "recria", "terminacao", "corte", "boi de corte"].includes(tipo)) return "engorda";
-    if (["leite", "leiteira", "leiteiro", "vaca leiteira", "vaca de leite", "lactacao"].includes(tipo)) return "leite";
-    if (["reprodutor", "touro reprodutor"].includes(tipo)) return "reprodutor";
-    return null;
-}
-
 // Edições de raça, nome ou outros campos não acrescentam uma pesagem ao relatório.
 function pesagensPorAnimal(historico, inicio, fim, fuso) {
     const porAnimal = new Map();
@@ -38,9 +31,8 @@ function pesagensPorAnimal(historico, inicio, fim, fuso) {
         if (!registro.data_alteracao || !Number.isFinite(+instante)) continue;
 
         const avulsa = !registro.dados_novos;
-        const peso = Number(avulsa ? registro.peso : registro.dados_novos.peso);
-        if (!Number.isFinite(peso) || peso <= 0 ||
-            (!avulsa && Number(registro.dados_antigos?.peso) === peso)) continue;
+        const peso = pesoDaPesagem(registro);
+        if (peso === null) continue;
 
         const iso = instante.toISOString();
         const meiaNoiteLegada = avulsa && iso.endsWith("T00:00:00.000Z");
@@ -103,6 +95,45 @@ function arredondarIndicador(valor, finalidade) {
     return Math.round(valor * escala) / escala;
 }
 
+const situacoesMeta = {
+    metaAtingida: "Meta atingida",
+    abaixoDaMeta: "Abaixo da meta",
+    semMeta: "Sem meta"
+};
+
+function avaliarDesempenho(animal, finalidade, medida, lote) {
+    const meta = animal.meta ?? lote?.meta ?? null;
+    const calculado = calcularIndicador(finalidade, medida);
+    if (calculado === null) return { meta, indicador: null, categoria: "dadosInsuficientes" };
+
+    const indicador = arredondarIndicador(calculado, finalidade);
+    const categoria = meta === null ? "semMeta" : indicador >= meta ? "metaAtingida" : "abaixoDaMeta";
+    return { meta, indicador, categoria };
+}
+
+function resumirMetas({ animais, lotes, pesagens, registros }) {
+    const lotesPorId = new Map(lotes.map(lote => [lote.id, lote]));
+    const medidasPorFinalidade = new Map([
+        ["engorda", pesagens],
+        ["leite", agruparPorAlvo(registros.filter(registro => registro.tipo === "leite"))],
+        ["reprodutor", agruparPorAlvo(registros.filter(registro => registro.tipo === "reprodutor"))]
+    ]);
+    const resumo = new Map(FINALIDADES.map(finalidade => [
+        finalidade, { finalidade, metaAtingida: 0, abaixoDaMeta: 0, semMeta: 0, dadosInsuficientes: 0 }
+    ]));
+
+    for (const animal of animais) {
+        const grupo = resumo.get(animal.finalidade);
+        if (!grupo) continue;
+
+        const medidas = medidasPorFinalidade.get(animal.finalidade).get(animal.id) ?? [];
+        const { categoria } = avaliarDesempenho(animal, animal.finalidade, medidas, lotesPorId.get(animal.loteId));
+        grupo[categoria]++;
+    }
+
+    return [...resumo.values()];
+}
+
 function montarRelatorio({ animais, lotes, finalidade, pesagens, registros, detalhes }) {
     const medidas = agruparPorAlvo(registros.filter(registro => registro.tipo === finalidade));
     const tratoAnimal = agruparPorAlvo(registros.filter(registro => registro.tipo === "trato_animal"));
@@ -120,12 +151,8 @@ function montarRelatorio({ animais, lotes, finalidade, pesagens, registros, deta
         }
 
         const lote = lotesPorId.get(animal.loteId);
-        const meta = animal.meta ?? lote?.meta ?? null;
-        const calculado = calcularIndicador(finalidade, medida);
-        const indicador = calculado === null ? null : arredondarIndicador(calculado, finalidade);
-        const situacao = indicador === null
-            ? (finalidade === "engorda" ? "Pesagem insuficiente" : "Sem lançamentos")
-            : meta === null ? "Sem meta" : indicador >= meta ? "Meta atingida" : "Abaixo da meta";
+        const { meta, indicador, categoria } = avaliarDesempenho(animal, finalidade, medida, lote);
+        const situacao = situacoesMeta[categoria] ?? (finalidade === "engorda" ? "Pesagem insuficiente" : "Sem lançamentos");
         const individual = tratoAnimal.get(animal.id) ?? [];
         return {
             ...animal,
@@ -163,4 +190,4 @@ function montarRelatorio({ animais, lotes, finalidade, pesagens, registros, deta
     };
 }
 
-module.exports = { FINALIDADES, DIA_MS, dataCivil, numero, metaValida, finalidadeAnimal, pesagensPorAnimal, montarRelatorio };
+module.exports = { FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas };

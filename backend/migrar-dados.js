@@ -23,6 +23,7 @@ require("dotenv").config();
 const { createClient } = require("@supabase/supabase-js");
 const { MongoClient } = require("mongodb");
 const { ehHash, gerarHash } = require("./utils/senhas");
+const { registrarFalha } = require("./middlewares/erros");
 
 const mongoUri = process.env.MONGODB_URI;
 const dbName = process.env.DB_NAME || "boiGestorDB";
@@ -83,7 +84,8 @@ async function migrar() {
 
         console.log("\n🎉 Migração concluída com sucesso!");
     } catch (erro) {
-        console.error("\n❌ Erro durante a migração:", erro);
+        registrarFalha("Erro durante a migração", erro);
+        process.exitCode = 1;
     } finally {
         await mongoClient.close();
     }

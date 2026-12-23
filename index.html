@@ -2,7 +2,7 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data:; connect-src 'self' https://boigestor-backend.onrender.com http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-src https://app.powerbi.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data:; connect-src 'self' https://boigestor-backend.onrender.com http://localhost:* http://127.0.0.1:*; frame-src https://app.powerbi.com; object-src 'none'; base-uri 'none'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Boi Gestor</title>
     <link rel="shortcut icon" href="imagens/Logo de Boi Gestor__.png" type="image/x-icon">
@@ -19,10 +19,11 @@
     <script src="https://cdn.jsdelivr.net/npm/simple-datatables@10.4.0/dist/umd/simple-datatables.js" integrity="sha384-F5d3rGYO2vNbTW7SOOl6Wr+3cBRilNvqRzamDTBFNoPoxcELsy7oWRzlJCxTU1nY" crossorigin="anonymous"></script>
 
     <script src="lib/jquerry.js"></script>
-    <script src="scripts/usuarios.js"></script>
+    <script src="scripts/notificacoes.js"></script>
     <script src="scripts/login.js"></script>
     <script src="scripts/dados.js"></script>
     <script src="scripts/interface.js"></script>
+    <script src="scripts/rebanhoInterface.js"></script>
     <script src="scripts/vacinacaoDados.js"></script>
     <script src="scripts/vacinacaoInterface.js"></script>
     <script src="scripts/relatorioDados.js"></script>
@@ -120,8 +121,13 @@
                 <div class="card-grafico">
                     <canvas id="graficoVacina"></canvas>
                 </div>
-                <div class="card-grafico">
-                    <canvas id="graficoProducao"></canvas>
+                <div id="cardMetasPainel" class="card-grafico">
+                    <h3>Metas do rebanho</h3>
+                    <p class="periodo-metas-painel">Últimos 30 dias</p>
+                    <p id="mensagemMetasPainel" role="status">Carregando metas…</p>
+                    <div id="areaGraficoMetasPainel" hidden>
+                        <canvas id="graficoMetasPainel" role="img" aria-label="Situação das metas por finalidade"></canvas>
+                    </div>
                 </div>
                 <div class="card-grafico">
                     <canvas id="graficoRaca"></canvas>
@@ -165,32 +171,19 @@
                     </p>
                     <p>
                         <label for="tipo">Tipo</label>
-                        <input type="text" name="tipo" id="tipo" autocomplete="off" placeholder="Ex: Reprodutor">
-                    </p>
-                    <p>
-                        <label for="producao">Produção</label>
-                        <select name="producao" id="producao">
-                            <option value="Normal" selected>Normal</option>
-                            <option value="Acima do Normal">Acima do Normal</option>
-                            <option value="Abaixo do Normal">Abaixo do Normal</option>
+                        <select name="tipo" id="tipo" required>
+                            <option value="" disabled selected>Selecione o tipo</option>
+                            <option value="Engorda">Engorda</option>
+                            <option value="Leiteira">Leiteira</option>
+                            <option value="Reprodutor">Reprodutor</option>
                         </select>
                     </p>
-
-                    <p>
-                        <label for="alimentacao">Alimentação</label>
-                        <select name="alimentacao" id="alimentacao">
-                            <option value="Normal" selected>Normal</option>
-                            <option value="Acima do Normal">Acima do Normal</option>
-                            <option value="Abaixo do Normal">Abaixo do Normal</option>
-                        </select>
-                    </p>
-                    
                     <p>
                         <label for="peso">Peso (Kg)</label>
                         <input type="number" name="peso" id="peso" placeholder="Ex: 850">
                     </p>
 
-                    <p id="add">
+                    <p class="acoes-formulario-animal">
                         <button type="button" data-acao="adicionar" id="btnCadastrar">
                             <i class="fa-regular fa-square-plus"></i> Cadastrar Animal
                         </button>
@@ -198,27 +191,24 @@
                 </form>
             </dialog>
         </div>
-<!-- Modal da Linha do Tempo -->
-<dialog id="linhaDoTempo">
-    <button command="close" commandfor="linhaDoTempo"><i class="fa-solid fa-circle-xmark"></i></button>
-    
-    <h2 id="nomeAnimal"><i class="fa-solid fa-magnifying-glass-chart"></i> Linha do Tempo</h2>
-    <p>Evolução do peso e métricas do animal</p>
-    
-    <div class="linha-tempo-container" style="margin-bottom: 15px;">
-        <button type="button" command="show-modal" commandfor="modalNovoRegistroTempo">
-            <i class="fa-regular fa-square-plus"></i> Novo Registo de Peso
-        </button>
-    </div>
+        <dialog id="linhaDoTempo">
+            <button type="button" command="close" commandfor="linhaDoTempo" aria-label="Fechar">
+                <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+            </button>
+            <h2 id="nomeAnimal"><i class="fa-solid fa-magnifying-glass-chart" aria-hidden="true"></i> Linha do Tempo</h2>
+            <p>Evolução do peso e métricas do animal</p>
 
-    <div id="conteudoLinhaDoTempo"></div>
+            <div class="linha-tempo-container">
+                <button type="button" command="show-modal" commandfor="modalNovoRegistroTempo">
+                    <i class="fa-regular fa-square-plus" aria-hidden="true"></i> Registrar pesagem
+                </button>
+            </div>
 
-    <div id="graficosLinhaTempo" style="margin-top: 20px; height: 300px; width: 100%;">
-        <div class="card-grafico" style="height: 100%;">
-            <canvas id="graficoLinhaTempo"></canvas>
-        </div>
-    </div>
-</dialog>
+            <div id="conteudoLinhaDoTempo"></div>
+            <div id="graficosLinhaTempo" hidden>
+                <canvas id="graficoLinhaTempo"></canvas>
+            </div>
+        </dialog>
 
         <div id="menu-EditaRemove" class="oculto menu-acoes-registro">
             <button type="button" command="show-modal" commandfor="editarModal" data-acao="editarTela"><i class="fa-regular fa-pen-to-square"></i> Editar Animal</button>
@@ -245,33 +235,20 @@
                     </p>
                     <p>
                         <label for="tipoEdite">Tipo</label>
-                        <input type="text" name="tipoEdite" id="tipoEdite" autocomplete="off" placeholder="Ex: Reprodutor">
-                    </p>
-                    <p>
-                        <label for="producaoEdite">Produção</label>
-                        <select name="producaoEdite" id="producaoEdite">
-                            <option value="Normal" selected>Normal</option>
-                            <option value="Acima do Normal">Acima do Normal</option>
-                            <option value="Abaixo do Normal">Abaixo do Normal</option>
+                        <select name="tipoEdite" id="tipoEdite" required>
+                            <option value="Engorda">Engorda</option>
+                            <option value="Leiteira">Leiteira</option>
+                            <option value="Reprodutor">Reprodutor</option>
                         </select>
                     </p>
-
                     <p>
-                        <label for="alimentacaoEdite">Alimentação</label>
-                        <select name="alimentacaoEdite" id="alimentacaoEdite">
-                            <option value="Normal" selected>Normal</option>
-                            <option value="Acima do Normal">Acima do Normal</option>
-                            <option value="Abaixo do Normal">Abaixo do Normal</option>
-                        </select>
-                    </p>
-                    
-                    <p>
-                        <label for="pesoEdite">Peso (Kg)</label>
-                        <input type="number" name="pesoEdite" id="pesoEdite" placeholder="Ex: 850">
+                        <label for="pesoEdite">Peso (kg)</label>
+                        <input type="number" name="pesoEdite" id="pesoEdite" min="0.01" step="any" aria-describedby="orientacaoPesoEdite">
+                        <small id="orientacaoPesoEdite" class="ajuda-campo"></small>
                     </p>
 
-                    <p id="add">
-                        <button type="button" data-acao="Salvar" id="btnSalvarEdicao">
+                    <p class="acoes-formulario-animal">
+                        <button type="button" data-acao="salvarEdicaoAnimal" id="btnSalvarEdicao">
                             <i class="fa-regular fa-pen-to-square"></i> Salvar Alterações
                         </button>
                     </p>
@@ -285,28 +262,28 @@
                 Você tem certeza que deseja remover o animal do rebanho?
             </p>
             <p>
-                <button type="button" data-acao="removerAnimal" command="close" commandfor="removerModal"><i class="fa-solid fa-skull"></i> Sim</button>
+                <button type="button" data-acao="removerAnimal"><i class="fa-solid fa-skull"></i> Sim</button>
                 <button type="button" command="close" commandfor="removerModal"><i class="fa-solid fa-arrow-rotate-left"></i> Não</button>
             </p>
         </dialog>
 
-        <!-- Modal para Novo Registo na Linha do Tempo (Adicione junto aos outros dialogs) -->
+        <!-- Formulário de pesagem da linha do tempo -->
         <dialog id="modalNovoRegistroTempo">
             <button command="close" commandfor="modalNovoRegistroTempo"><i class="fa-solid fa-circle-xmark"></i></button>
-            <h2><i class="fa-solid fa-weight-scale"></i> Novo Registo de Peso</h2>
+            <h2><i class="fa-solid fa-weight-scale"></i> Registrar pesagem</h2>
             <p>Insira a nova medição para atualizar o histórico</p>
             <form id="formNovoRegistroTempo">
                 <p>
                     <label for="dataRegistro">Data</label>
-                    <input type="date" name="dataRegistro" id="dataRegistro">
+                    <input type="date" name="dataRegistro" id="dataRegistro" required>
                 </p>
                 <p>
                     <label for="pesoRegistro">Peso (Kg)</label>
                     <input type="number" name="pesoRegistro" id="pesoRegistro" min="0.01" step="0.01" required placeholder="Ex: 850">
                 </p>
-                <p id="add">
+                <p class="acoes-formulario-animal">
                     <button type="submit" id="btnSalvarRegistroTempo">
-                        <i class="fa-solid fa-floppy-disk"></i> Salvar Registo
+                        <i class="fa-solid fa-floppy-disk"></i> Salvar pesagem
                     </button>
                 </p>
             </form>
@@ -316,7 +293,7 @@
             <h1>Alimentação e desempenho</h1>
             <h2>Acompanhe o trato do lote e a evolução de cada animal.</h2>
 
-            <form id="filtrosRelatorio" class="relatorio-filtros">
+            <form id="filtrosRelatorio" class="relatorio-filtros" novalidate>
                 <label>Finalidade
                     <select name="finalidade" required>
                         <option value="engorda">Engorda</option>
@@ -334,12 +311,13 @@
 
             <div class="relatorio-acoes">
                 <button type="button" id="abrirPerfilRelatorio" disabled><i class="fa-solid fa-sliders" aria-hidden="true"></i> Configurar animal</button>
-                <button type="button" id="abrirLoteRelatorio"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Configurar lote</button>
+                <button type="button" id="abrirLoteRelatorio" disabled><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Configurar lote</button>
                 <button type="button" id="abrirTratoRelatorio" disabled><i class="fa-solid fa-wheat-awn" aria-hidden="true"></i> Registrar trato</button>
                 <button type="button" id="abrirMedicaoRelatorio" disabled class="relatorio-primario"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Registrar desempenho</span></button>
             </div>
 
             <p id="mensagemRelatorio" class="relatorio-mensagem" role="status"></p>
+            <button type="button" id="recarregarRelatorio" hidden>Tentar novamente</button>
             <a id="entrarRelatorio" href="Login/login.html" hidden>Entrar novamente</a>
 
             <div id="conteudoRelatorio" hidden>
@@ -377,8 +355,15 @@
                             </div>
                         </dl>
                         <p id="coberturaTratoRelatorio" class="relatorio-nota"></p>
-                        <button type="button" id="abrirHistoricoTratoRelatorio" hidden>Ver lançamentos do lote</button>
+                        <button type="button" id="abrirHistoricoTratoRelatorio">Ver registros de trato</button>
                     </section>
+                </div>
+
+                <div class="img" id="imgRelatorio">
+                    <h1>Relatórios</h1>
+                    <p>
+                        Cada número conta uma história — Acompanhe o desempenho do seu rebanho com precisão.
+                    </p>
                 </div>
 
                 <section class="relatorio-painel" aria-labelledby="tituloAnimaisRelatorio">
@@ -387,7 +372,12 @@
                             <h3 id="tituloAnimaisRelatorio">Desempenho por animal</h3>
                             <p id="descricaoSituacaoRelatorio"></p>
                         </div>
-                        <span id="totalAnimaisRelatorio" class="relatorio-total"></span>
+                        <div class="relatorio-controles-tabela">
+                            <span id="totalAnimaisRelatorio" class="relatorio-total" role="status"></span>
+                            <button type="button" id="abrirFiltroTabelaRelatorio">
+                                <i class="fa-solid fa-filter" aria-hidden="true"></i> Filtrar
+                            </button>
+                        </div>
                     </div>
                     <p id="vazioAnimaisRelatorio" class="relatorio-nota" hidden></p>
                     <div id="areaTabelaRelatorio" class="relatorio-rolagem" hidden>
@@ -402,22 +392,15 @@
             <dialog id="perfilRelatorio" class="dialog-relatorio" aria-labelledby="tituloPerfilRelatorio">
                 <button type="button" command="close" commandfor="perfilRelatorio" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
                 <h2 id="tituloPerfilRelatorio">Configurar animal</h2>
-                <p>Defina a finalidade e vincule o animal a um lote. A dieta e a meta individuais são opcionais.</p>
+                <p>O tipo cadastrado determina a finalidade. A dieta e a meta individuais são opcionais.</p>
                 <form id="formPerfilRelatorio">
                     <label>Animal <select name="animal" required></select></label>
-                    <label>Finalidade
-                        <select name="finalidade" required>
-                            <option value="">Selecione</option>
-                            <option value="engorda">Engorda</option>
-                            <option value="leite">Leite</option>
-                            <option value="reprodutor">Reprodutor</option>
-                        </select>
-                    </label>
+                    <label>Finalidade <input name="finalidadeExibida" readonly></label>
                     <label>Lote <select name="lote"></select></label>
                     <label>Dieta individual <input name="dieta" maxlength="160"></label>
                     <label><span data-meta-relatorio>Meta individual</span><input name="meta" type="number" min="0" step="any"></label>
                     <p class="relatorio-mensagem" role="status"></p>
-                    <button class="relatorio-primario" type="submit">Salvar animal</button>
+                    <button type="submit">Salvar animal</button>
                 </form>
             </dialog>
 
@@ -438,7 +421,7 @@
                     <label>Dieta do lote <input name="dieta" maxlength="160"></label>
                     <label><span data-meta-relatorio>Meta do lote</span><input name="meta" type="number" min="0" step="any"></label>
                     <p class="relatorio-mensagem" role="status"></p>
-                    <button class="relatorio-primario" type="submit">Salvar lote</button>
+                    <button type="submit">Salvar lote</button>
                 </form>
             </dialog>
 
@@ -460,7 +443,7 @@
                     <label id="campoFornecidoRelatorio">Fornecido (kg) <input name="fornecido" type="number" min="0" step="any"></label>
                     <label id="campoObservacaoRelatorio">Observação <input name="observacao" maxlength="300"></label>
                     <p class="relatorio-mensagem" role="status"></p>
-                    <button class="relatorio-primario" type="submit">Salvar lançamento</button>
+                    <button type="submit">Salvar lançamento</button>
                 </form>
             </dialog>
 
@@ -638,7 +621,7 @@
             
         </div>
 
-        <dialog id="filterAnimais">
+        <dialog id="filterAnimais" class="dialog-filtro-tabela">
             <button command="close" commandfor="filterAnimais"><i class="fa-solid fa-circle-xmark"></i></button>
                 <h2><i class="fa-solid fa-filter"></i> Filtro</h2>
                 <p>Utilize os campos para filtrar a exibição</p>
@@ -674,30 +657,49 @@
                         </select>
                     </p>
                     <p>
-                        <label for="statusProducao">Produção</label>
-                        <select name="statusProducao" id="statusProducao">
-                            <option value="Todos" selected>Todos</option>
-                            <option value="Acima do Normal">Acima do Normal</option>
-                            <option value="Normal">Normal</option>
-                            <option value="Abaixo do Normal">Abaixo do Normal</option>
-                        </select>
-                    </p>
-                    <p>
-                        <label for="statusAlimentacao">Alimentação</label>
-                        <select name="statusAlimentacao" id="statusAlimentacao">
-                            <option value="Todos" selected>Todos</option>
-                            <option value="Acima do Normal">Acima do Normal</option>
-                            <option value="Normal">Normal</option>
-                            <option value="Abaixo do Normal">Abaixo do Normal</option>
-                        </select>
-                    </p>
-                    <p>
                         <button type="button" data-acao="aplicarFiltro" command="close" commandfor="filterAnimais">
                             <i class="fa-solid fa-filter"></i> Aplicar
                         </button>
                         <button type="button" data-acao="limparFiltro" command="close" commandfor="filterAnimais"><i class="fa-solid fa-filter-circle-xmark"></i> Limpar</button>
                     </p>
                 </form>
+        </dialog>
+        <dialog id="filtroTabelaRelatorio" class="dialog-filtro-tabela" aria-labelledby="tituloFiltroTabelaRelatorio">
+            <button type="button" command="close" commandfor="filtroTabelaRelatorio" aria-label="Fechar">
+                <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+            </button>
+            <h2 id="tituloFiltroTabelaRelatorio"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filtro</h2>
+            <p>Filtre a tabela de desempenho por animal.</p>
+            <form id="formFiltroTabelaRelatorio">
+                <p>
+                    <label for="nomeFiltroTabelaRelatorio">Nome</label>
+                    <input type="text" name="nome" id="nomeFiltroTabelaRelatorio" autocomplete="off" placeholder="Ex: Estrela">
+                </p>
+                <p>
+                    <label for="idFiltroTabelaRelatorio">ID</label>
+                    <input type="text" name="identificacao" id="idFiltroTabelaRelatorio" autocomplete="off" placeholder="Ex: 1234">
+                </p>
+                <p>
+                    <label for="racaFiltroTabelaRelatorio">Raça</label>
+                    <input type="text" name="raca" id="racaFiltroTabelaRelatorio" autocomplete="off" placeholder="Ex: Nelore">
+                </p>
+                <p>
+                    <label for="situacaoMetaRelatorio">Situação da meta</label>
+                    <select name="situacao" id="situacaoMetaRelatorio">
+                        <option value="">Todas</option>
+                        <option value="Meta atingida">Meta atingida</option>
+                        <option value="Abaixo da meta">Abaixo da meta</option>
+                        <option value="Sem meta">Sem meta</option>
+                        <option value="Dados insuficientes">Dados insuficientes</option>
+                    </select>
+                </p>
+                <p>
+                    <button type="submit"><i class="fa-solid fa-filter" aria-hidden="true"></i> Aplicar</button>
+                    <button type="button" id="limparFiltroTabelaRelatorio">
+                        <i class="fa-solid fa-filter-circle-xmark" aria-hidden="true"></i> Limpar
+                    </button>
+                </p>
+            </form>
         </dialog>
     </main>
 </body>

@@ -47,7 +47,7 @@
     font-weight: 400;
 }
 
-#Relatório button {
+#Relatório :where(.relatorio-filtros, .relatorio-acoes, .relatorio-painel) button {
     min-height: 40px;
     padding: 8px 12px;
     border: 1px solid var(--relatorio-borda);
@@ -59,7 +59,7 @@
     font-weight: 700;
 }
 
-#Relatório button:not(:disabled):hover {
+#Relatório :where(.relatorio-filtros, .relatorio-acoes, .relatorio-painel) button:not(:disabled):hover {
     cursor: pointer;
     background: #e7f2e9;
 }
@@ -94,6 +94,11 @@
     margin-bottom: 14px;
 }
 
+#imgRelatorio {
+    margin-bottom: 14px;
+    background-image: url(../imagens/RebanhoMarrom.jpg);
+}
+
 .relatorio-painel {
     min-width: 0;
     padding: 16px;
@@ -110,6 +115,13 @@
     align-items: start;
     gap: 8px;
     margin-bottom: 10px;
+}
+
+.relatorio-controles-tabela {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
 }
 
 .relatorio-cabecalho h3,
@@ -246,21 +258,10 @@
     color: var(--relatorio-tinta);
 }
 
-#Relatório .dialog-relatorio > button:first-child {
-    min-height: 30px;
-    padding: 0 4px;
-    border: 0;
-    background: transparent;
-}
-
 #Relatório .dialog-relatorio form {
     display: grid;
     grid-template-columns: 1fr;
     gap: 10px;
-}
-
-#Relatório .dialog-relatorio form > button {
-    justify-self: end;
 }
 
 #Relatório .dialog-relatorio .relatorio-mensagem {
@@ -288,5 +289,37 @@
 @media (max-width: 540px) {
     .relatorio-tabela .relatorio-coluna-secundaria {
         display: none;
+    }
+}
+
+
+@media (prefers-reduced-motion: no-preference) {
+    #Relatório > :is(h1, h2, .relatorio-filtros, .relatorio-acoes),
+    #conteudoRelatorio:not([hidden]) :is(.relatorio-painel, #imgRelatorio) {
+        animation: aparecer-relatorio 300ms ease-out backwards;
+    }
+
+    #conteudoRelatorio .relatorio-paineis > .relatorio-painel + .relatorio-painel {
+        animation-delay: 55ms;
+    }
+
+    #conteudoRelatorio > #imgRelatorio {
+        animation-delay: 110ms;
+    }
+
+    #conteudoRelatorio > .relatorio-painel {
+        animation-delay: 165ms;
+    }
+}
+
+@keyframes aparecer-relatorio {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
     }
 }

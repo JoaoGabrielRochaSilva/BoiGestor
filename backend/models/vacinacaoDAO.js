@@ -75,6 +75,7 @@ async function prepararPrimeirasDoses(lote, animaisIds, session) {
 
     const animais = await boiDAO.buscarPorIds(animaisIds, lote.usuario_id, session);
     if (animais.length !== animaisIds.length) return null;
+    await boiDAO.registrarVinculos(animaisIds, lote.usuario_id, session);
 
     return animais.map(boi => ({
         usuario_id: lote.usuario_id,
@@ -174,6 +175,9 @@ async function atualizarLote(id, usuarioId, campos, calcularProximaData) {
             novasDoses.push(criarProximaDose(dose, data));
         }
 
+        if (animaisAtivos.length) {
+            await boiDAO.registrarVinculos(animaisAtivos.map(animal => animal._id), usuarioId, session);
+        }
         await lotes.updateOne(filtro, { $set: campos, $inc: { revisao: 1 } }, { session });
         if (novasDoses.length) await aplicacoes.insertMany(novasDoses, { session });
         return { lote: { ...lote, ...campos } };

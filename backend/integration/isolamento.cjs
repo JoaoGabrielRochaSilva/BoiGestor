@@ -13,7 +13,7 @@ const cliente = new MongoClient(uri, { directConnection: true, serverSelectionTi
 const banco = cliente.db(`boigestor_teste_${randomUUID().replaceAll("-", "")}`);
 const senha = "senha-local-de-teste";
 const data = "2025-01-15";
-const ficha = { ID: "1", raca: "Nelore", tipo: "Corte", peso: 350 };
+const ficha = { ID: "1", raca: "Nelore", tipo: "Engorda", peso: 350 };
 let servidor;
 let api;
 let prepararBanco = false;
@@ -151,9 +151,12 @@ test("isola rebanhos, histórico e vacinação em requisições diretas à API",
         assert.equal(bois[0].usuario_id, conta.usuario.id);
 
         const historico = await requisitar("GET", "/historico/" + proprio.boi.id, { conta });
-        assert.equal(historico.length, 1);
+        assert.equal(historico.length, 2);
+        assert.equal(historico[0].tipo_registro, "cadastro");
         assert.equal(historico[0].boi_id, proprio.boi.id);
         assert.equal(historico[0].usuario_id, conta.usuario.id);
+        assert.equal(bois[0].peso, historico[0].peso_pesagem);
+        proprio.boi = bois[0];
         const vacinacao = await requisitar("GET", "/vacinacao" + consulta, { conta });
         assert.deepEqual(vacinacao.animais.map(boi => boi.id), [proprio.boi.id]);
         assert.deepEqual(vacinacao.vacinas.map(vacina => vacina._id), [proprio.vacina._id]);
@@ -269,19 +272,239 @@ test("isola os relatórios e mantém um único lançamento diário no MongoDB", 
     assert.equal(relatorio.tratoLoteRegistros[0].data, inicio);
     await requisitar("GET", consulta, { conta: segundaConta, status: 404 });
 
+    await requisitar("PUT", rota + "/lotes", {
+        conta, dados: { finalidade: "engorda", nome: "Outro lote de teste" }
+    });
+    const outrasOpcoes = await requisitar("GET", rota + "/opcoes", { conta });
+    const outroLote = outrasOpcoes.lotes.find(item => item.nome === "Outro lote de teste");
+    await requisitar("PUT", rota + "/registros", {
+        conta, dados: { ...trato, alvoId: outroLote.id, data: fim }
+    });
+    await requisitar("PUT", rota + "/registros", {
+        conta, dados: { ...trato, alvoId: outroLote.id, data: "2025-02-01" }
+    });
+
+    const periodo = rota + "?finalidade=engorda&inicio=" + inicio + "&fim=" + fim;
+    const consolidado = await requisitar("GET", periodo, { conta });
+    assert.deepEqual(consolidado.tratoLoteRegistros.map(({ loteId, data }) => [loteId, data]), [
+        [lote.id, inicio], [outroLote.id, fim]
+    ]);
+    assert.equal(consolidado.tratoLote.lancamentos, 2);
+
+    const individual = await requisitar("GET", periodo + "&lote=" + outroLote.id, { conta });
+    assert.deepEqual(individual.tratoLoteRegistros.map(item => item.loteId), [outroLote.id]);
+    const outraConta = await requisitar("GET", periodo, { conta: segundaConta });
+    assert.deepEqual(outraConta.tratoLoteRegistros, []);
+
     const registroReprodutivo = { tipo: "reprodutor", alvoId: reprodutor.id, data: fim, valor: 3 };
     await requisitar("PUT", rota + "/registros", { conta, dados: registroReprodutivo });
     const cobertura = await requisitar("GET", rota + "?finalidade=reprodutor&inicio=" + inicio + "&fim=" + fim, { conta });
     assert.equal(cobertura.linhas.find(item => item.id === reprodutor.id).indicador, 3);
 
-    await requisitar("PUT", rota + "/animais/" + boi.id, { conta, dados: { finalidade: "leite", meta: 18 } });
-    await requisitar("PUT", rota + "/registros", {
-        conta, dados: { tipo: "leite", alvoId: boi.id, data: fim, valor: 20.5 }
+    const { boi: leiteira } = await requisitar("POST", "/bois", {
+        conta, dados: { ...ficha, ID: "relatorio-3", nome: "Leiteira de teste", tipo: "Leiteira" }, status: 201
     });
-    const leite = await requisitar("GET", rota + "?finalidade=leite&inicio=" + inicio + "&fim=" + fim + "&animal=" + boi.id, { conta });
+    await requisitar("PUT", rota + "/animais/" + leiteira.id, { conta, dados: { finalidade: "reprodutor" }, status: 400 });
+    await requisitar("PUT", rota + "/animais/" + leiteira.id, { conta, dados: { loteId: lote.id }, status: 404 });
+    await banco.collection("bois").updateOne({ _id: new ObjectId(leiteira.id) }, {
+        $set: { relatorio: { finalidade: "reprodutor", lote_id: new ObjectId(lote.id), meta: 3 } }
+    });
+    const opcoesCorrigidas = await requisitar("GET", rota + "/opcoes", { conta });
+    const perfilLeiteira = opcoesCorrigidas.animais.find(item => item.id === leiteira.id);
+    assert.equal(perfilLeiteira.finalidade, "leite");
+    assert.equal(perfilLeiteira.meta, null);
+    assert.equal(perfilLeiteira.loteId, null);
+
+    await requisitar("PUT", rota + "/animais/" + leiteira.id, { conta, dados: { meta: 18 } });
+    await requisitar("PUT", rota + "/registros", {
+        conta, dados: { tipo: "leite", alvoId: leiteira.id, data: fim, valor: 20.5 }
+    });
+    const leite = await requisitar("GET", rota + "?finalidade=leite&inicio=" + inicio + "&fim=" + fim + "&animal=" + leiteira.id, { conta });
     assert.equal(leite.linhas[0].indicador, 20.5);
     assert.equal(leite.linhas[0].medidas[0].data, fim);
     assert.equal(leite.linhas[0].situacao, "Meta atingida");
+});
+
+test("salva o cadastro e o peso inicial juntos, inclusive quando o histórico falha", async t => {
+    const conta = primeiraConta;
+    const dados = { ...ficha, ID: "peso-inicial", nome: "Peso inicial", fuso: "America/Sao_Paulo" };
+    const historicoDAO = require("../models/historicoDAO");
+    const registrar = historicoDAO.registrar;
+    let falhar = true;
+    t.mock.method(console, "error", () => {});
+    t.mock.method(historicoDAO, "registrar", (...args) => {
+        if (falhar) throw new Error("Falha simulada ao escrever o histórico.");
+        return registrar(...args);
+    });
+
+    await requisitar("POST", "/bois", { conta, dados, status: 500 });
+    const filtro = { ID: dados.ID, usuario_id: conta.usuario.id };
+    assert.equal(await banco.collection("bois").countDocuments(filtro), 0);
+
+    falhar = false;
+    const { boi } = await requisitar("POST", "/bois", { conta, dados, status: 201 });
+    await requisitar("POST", "/bois", { conta, dados, status: 409 });
+    const [pesagem, ...outros] = await requisitar("GET", "/historico/" + boi.id, { conta });
+    assert.equal(outros.length, 0);
+    assert.equal(pesagem.tipo_registro, "cadastro");
+    assert.equal(pesagem.peso_pesagem, dados.peso);
+    assert.equal(pesagem.data_alteracao, pesagem.data_registro + "T00:00:00.000Z");
+});
+
+test("corrige a última pesagem na data original e preserva o histórico", async () => {
+    const conta = primeiraConta;
+    const campos = { ...ficha, ID: "peso-corrigido", nome: "Correção de peso" };
+    await requisitar("POST", "/bois", { conta, dados: { ...campos, tipo: "Matriz" }, status: 400 });
+    const { boi } = await requisitar("POST", "/bois", { conta, dados: campos, status: 201 });
+    assert.equal(boi.producao, undefined);
+    assert.equal(boi.alimentacao, undefined);
+    const rotaBoi = "/bois/" + boi.id;
+    const rotaHistorico = "/historico/" + boi.id;
+    const [inicial] = await requisitar("GET", rotaHistorico, { conta });
+    await requisitar("PUT", rotaBoi, { conta, dados: { ...campos, peso: 349, pesagemId: inicial.id, pesoAnterior: 350 } });
+    const [inicialCorrigida, ...pesagensExtras] = await requisitar("GET", rotaHistorico, { conta });
+    assert.equal(pesagensExtras.length, 0);
+    assert.equal(inicialCorrigida.id, inicial.id);
+    assert.equal(inicialCorrigida.peso_pesagem, 349);
+
+    const inicio = inicial.data_registro;
+    const fim = new Date(Date.parse(inicio) + 10 * 86_400_000).toISOString().slice(0, 10);
+    const { historico: ultima } = await requisitar("POST", "/historico", {
+        conta, dados: { boi_id: boi.id, peso: 375, data_alteracao: fim }, status: 201
+    });
+    await requisitar("POST", "/historico", {
+        conta, dados: { boi_id: boi.id, peso: 350, data_alteracao: inicio }, status: 201
+    });
+    const atual = (await requisitar("GET", "/bois", { conta })).find(item => item.id === boi.id);
+    assert.equal(atual.peso, 375);
+
+    const correcao = { ...campos, peso: 374, pesagemId: ultima.id, pesoAnterior: 375 };
+    await requisitar("PUT", rotaBoi, { conta: segundaConta, dados: correcao, status: 404 });
+    await requisitar("PUT", rotaBoi, { conta, dados: { ...correcao, pesagemId: null }, status: 409 });
+    await requisitar("PUT", rotaBoi, { conta, dados: correcao });
+    await requisitar("PUT", rotaBoi, { conta, dados: correcao });
+
+    const historico = await requisitar("GET", rotaHistorico, { conta });
+    assert.deepEqual(historico.map(registro => registro.peso_pesagem), [374, 350, 349]);
+    assert.equal(historico[0].id, ultima.id);
+    assert.equal(historico[0].data_registro, fim);
+    assert.ok(historico[0].peso_corrigido_em);
+
+    const semPeso = { nome: "Nome corrigido", ID: campos.ID, tipo: campos.tipo, raca: campos.raca };
+    await requisitar("PUT", rotaBoi, { conta, dados: semPeso });
+    const historicoEdicao = await requisitar("GET", rotaHistorico, { conta });
+    const edicao = historicoEdicao.find(registro => registro.tipo_registro === "edicao");
+    assert.ok(edicao);
+    assert.equal(edicao.peso_pesagem, null);
+
+    const filtros = new URLSearchParams({ finalidade: "engorda", inicio, fim, animal: boi.id });
+    const relatorio = await requisitar("GET", "/relatorios?" + filtros, { conta });
+    assert.equal(relatorio.linhas[0].indicador, 2.4);
+    assert.equal(relatorio.linhas[0].registros, 2);
+});
+
+test("resume as metas dos últimos 30 dias da própria conta e mantém a situação da tabela", async () => {
+    const rota = "/relatorios";
+    const resumo = await requisitar("GET", rota + "/metas?fuso=America%2FSao_Paulo", { conta: primeiraConta });
+    assert.equal((Date.parse(resumo.fim) - Date.parse(resumo.inicio)) / 86_400_000, 29);
+
+    for (const grupo of resumo.grupos) {
+        const filtros = new URLSearchParams({
+            finalidade: grupo.finalidade, inicio: resumo.inicio, fim: resumo.fim, fuso: "America/Sao_Paulo"
+        });
+        const { linhas } = await requisitar("GET", rota + "?" + filtros, { conta: primeiraConta });
+        assert.deepEqual(grupo, {
+            finalidade: grupo.finalidade,
+            metaAtingida: linhas.filter(linha => linha.situacao === "Meta atingida").length,
+            abaixoDaMeta: linhas.filter(linha => linha.situacao === "Abaixo da meta").length,
+            semMeta: linhas.filter(linha => linha.situacao === "Sem meta").length,
+            dadosInsuficientes: linhas.filter(linha => linha.indicador === null).length
+        });
+        assert.ok(linhas.every(linha => typeof linha.raca === "string"));
+    }
+
+    const outraConta = await requisitar("GET", rota + "/metas", { conta: segundaConta });
+    assert.deepEqual(outraConta.grupos, [
+        { finalidade: "engorda", metaAtingida: 0, abaixoDaMeta: 0, semMeta: 0, dadosInsuficientes: 1 },
+        { finalidade: "leite", metaAtingida: 0, abaixoDaMeta: 0, semMeta: 0, dadosInsuficientes: 0 },
+        { finalidade: "reprodutor", metaAtingida: 0, abaixoDaMeta: 0, semMeta: 0, dadosInsuficientes: 0 }
+    ]);
+});
+
+test("mantém uma única identificação por conta sob cadastros concorrentes", async () => {
+    const ID = "781230";
+    const fichaNova = { ...ficha, ID, nome: "Cadastro concorrente" };
+    const conta = primeiraConta;
+    const headers = { Authorization: `Bearer ${conta.token}`, "Content-Type": "application/json" };
+    const respostas = await Promise.all(Array.from({ length: 3 }, () => fetch(api + "/bois", {
+        method: "POST", headers, body: JSON.stringify(fichaNova)
+    })));
+    assert.deepEqual(respostas.map(resposta => resposta.status).sort(), [201, 409, 409]);
+
+    const [animal] = await banco.collection("bois").find({ usuario_id: conta.usuario.id, ID }).toArray();
+    assert.equal(await banco.collection("bois").countDocuments({ usuario_id: conta.usuario.id, ID }), 1);
+    assert.equal(await banco.collection("historicoBois").countDocuments({ boi_id: animal._id.toString() }), 1);
+    await requisitar("POST", "/bois", { conta: segundaConta, dados: fichaNova, status: 201 });
+
+    await banco.collection("bois").updateOne({ _id: animal._id }, { $set: { ID: Number(ID) } });
+    await requisitar("POST", "/bois", { conta, dados: fichaNova, status: 409 });
+});
+
+test("retira o animal excluído dos indicadores e conserva os registros do lote", async () => {
+    const conta = primeiraConta;
+    const outraConta = segundaConta;
+    const rota = "/relatorios";
+    const { boi } = await requisitar("POST", "/bois", {
+        conta, dados: { ...ficha, ID: "remocao-relatorio", nome: "Animal a remover", tipo: "Leiteira" }, status: 201
+    });
+    const lotePermitido = { finalidade: "leite", nome: "Lote da verificação de remoção", meta: 20 };
+    await requisitar("PUT", rota + "/lotes", { conta, dados: lotePermitido });
+    await requisitar("PUT", rota + "/lotes", { conta: outraConta, dados: lotePermitido });
+    async function idLote(sessao) {
+        const { lotes } = await requisitar("GET", rota + "/opcoes", { conta: sessao });
+        return lotes.find(item => item.nome === lotePermitido.nome).id;
+    }
+
+    const lote = await idLote(conta);
+    const loteDeOutraConta = await idLote(outraConta);
+    await requisitar("PUT", rota + "/animais/" + boi.id, {
+        conta, dados: { loteId: loteDeOutraConta }, status: 404
+    });
+    await requisitar("PUT", rota + "/animais/" + boi.id, { conta, dados: { loteId: lote } });
+
+    const resumo = await requisitar("GET", rota + "/metas", { conta });
+    const dia = resumo.fim;
+    const medicao = { tipo: "leite", alvoId: boi.id, data: dia, valor: 23 };
+    const trato = { tipo: "trato_lote", alvoId: lote, data: dia, planejado: 100, fornecido: 99 };
+    for (const dados of [medicao, trato, { tipo: "trato_animal", alvoId: boi.id, data: dia, planejado: 12 }]) {
+        await requisitar("PUT", rota + "/registros", { conta: outraConta, dados, status: 404 });
+        await requisitar("PUT", rota + "/registros", { conta, dados });
+    }
+
+    const filtros = new URLSearchParams({ finalidade: "leite", inicio: resumo.inicio, fim: dia, lote });
+    const consulta = rota + "?" + filtros;
+    const detalhe = consulta + "&animal=" + boi.id;
+    const antes = await requisitar("GET", detalhe, { conta });
+    assert.equal(antes.linhas[0].indicador, 23);
+    assert.equal(antes.linhas[0].situacao, "Meta atingida");
+    assert.equal(antes.linhas[0].tratoIndividual.length, 1);
+    const metasAntes = await requisitar("GET", rota + "/metas", { conta });
+    await requisitar("GET", detalhe, { conta: outraConta, status: 404 });
+    await requisitar("DELETE", "/bois/" + boi.id, { conta: outraConta, status: 404 });
+    await requisitar("DELETE", "/bois/" + boi.id, { conta });
+
+    await requisitar("GET", detalhe, { conta, status: 404 });
+    await requisitar("GET", "/historico/" + boi.id, { conta, status: 404 });
+    await requisitar("PUT", rota + "/registros", { conta, dados: medicao, status: 404 });
+    const depois = await requisitar("GET", consulta, { conta });
+    assert.deepEqual(depois.linhas, []);
+    assert.deepEqual(depois.serie, []);
+    assert.equal(depois.indicador, null);
+    assert.equal(depois.tratoLote.fornecido, 99);
+    assert.equal(depois.tratoLoteRegistros.length, 1);
+    const metasDepois = await requisitar("GET", rota + "/metas", { conta });
+    assert.equal(metasDepois.grupos.find(grupo => grupo.finalidade === "leite").metaAtingida,
+        metasAntes.grupos.find(grupo => grupo.finalidade === "leite").metaAtingida - 1);
 });
 
 test("confirma a senha atual para alterar a conta e invalida as sessões anteriores", async () => {

@@ -1,4 +1,4 @@
-const { responderErro } = require("../middlewares/erros");
+const { responderErro, registrarFalha } = require("../middlewares/erros");
 const { ObjectId } = require("mongodb");
 const { erroSenhaNova, verificarSenha, gerarHash } = require("../utils/senhas");
 
@@ -16,7 +16,7 @@ async function listar(req, res) {
         );
 
     } catch (erro) {
-        console.error("Erro ao listar usuários:", erro);
+        registrarFalha("Erro ao listar usuários:", erro);
 
         return responderErro(res, 500, "Não foi possível listar os usuários.");
     }
@@ -44,7 +44,7 @@ async function buscarPorId(req, res) {
         });
 
     } catch (erro) {
-        console.error("Erro ao buscar usuário:", erro);
+        registrarFalha("Erro ao buscar usuário:", erro);
 
         return responderErro(res, 500, "Não foi possível buscar o usuário.");
     }
@@ -106,7 +106,7 @@ async function cadastrar(req, res) {
             }
         }
 
-        console.error("Erro ao cadastrar usuário:", erro);
+        registrarFalha("Erro ao cadastrar usuário:", erro);
 
         return responderErro(res, 500, "Não foi possível cadastrar o usuário.");
     }
@@ -199,7 +199,7 @@ async function atualizar(req, res) {
             return responderErro(res, 409, "Este nome de usuário já está cadastrado.");
         }
 
-        console.error("Erro ao atualizar usuário:", erro);
+        registrarFalha("Erro ao atualizar usuário:", erro);
 
         return responderErro(res, 500, "Não foi possível atualizar o usuário.");
     }
@@ -238,7 +238,7 @@ async function remover(req, res) {
         });
 
     } catch (erro) {
-        console.error("Erro ao remover usuário:", erro);
+        registrarFalha("Erro ao remover usuário:", erro);
 
         return responderErro(res, 500, "Não foi possível remover o usuário.");
     }

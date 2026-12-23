@@ -1,7 +1,7 @@
 const { createHash, randomBytes } = require("node:crypto");
 const sessaoDAO = require("../models/sessaoDAO");
 const usuarioDAO = require("../models/usuarioDAO");
-const { responderErro } = require("./erros");
+const { responderErro, registrarFalha } = require("./erros");
 
 const duracaoSessao = 24 * 60 * 60 * 1000;
 
@@ -38,7 +38,7 @@ async function exigirSessao(req, res, next) {
                 return next();
             }
         } catch (erro) {
-            console.error("Erro ao verificar a sessão:", erro);
+            registrarFalha("Erro ao verificar a sessão:", erro);
             return responderErro(res, 500, "Não foi possível validar a sessão.");
         }
     }

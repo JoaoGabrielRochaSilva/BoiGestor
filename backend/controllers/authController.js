@@ -1,6 +1,6 @@
 const usuarioDAO = require("../models/usuarioDAO");
 const { criarSessao, revogarSessao } = require("../middlewares/sessao");
-const { responderErro } = require("../middlewares/erros");
+const { responderErro, registrarFalha } = require("../middlewares/erros");
 const { ehHash, verificarSenha, gerarHash } = require("../utils/senhas");
 
 async function login(req, res) {
@@ -36,7 +36,7 @@ async function login(req, res) {
         });
 
     } catch (erro) {
-        console.error("Erro ao realizar login:", erro);
+        registrarFalha("Erro ao realizar login:", erro);
 
         return responderErro(res, 500, "Não foi possível realizar o login.");
     }
@@ -47,7 +47,7 @@ async function logout(req, res) {
         await revogarSessao(req);
         return res.status(204).end();
     } catch (erro) {
-        console.error("Erro ao encerrar sessão:", erro);
+        registrarFalha("Erro ao encerrar sessão:", erro);
         return responderErro(res, 500, "Não foi possível encerrar a sessão.");
     }
 }
