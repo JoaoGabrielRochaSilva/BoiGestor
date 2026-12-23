@@ -704,6 +704,7 @@ async function montarGraficoMetasPainel() {
             },
             options: {
                 indexAxis: "y",
+                interaction: { mode: "index", axis: "y", intersect: false },
                 maintainAspectRatio: false,
                 animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches
                     ? false : { duration: 650, easing: "easeOutQuart" },
@@ -712,8 +713,7 @@ async function montarGraficoMetasPainel() {
                     y: { stacked: true, grid: { display: false } }
                 },
                 plugins: {
-                    legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
-                    tooltip: { mode: "index", intersect: false }
+                    legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } }
                 }
             }
         });
