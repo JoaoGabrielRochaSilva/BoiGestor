@@ -32,8 +32,6 @@ $(window).ready(function() {
 // Principal função de navegação do site
 function clicou(botao) {
     mostraDiv(botao);
-    let divtab;
-    let idTable;
 
     if (botao == "Painel") {
         montarResumoGeral();
@@ -48,13 +46,8 @@ function clicou(botao) {
         return;
 
     } else if (botao == "Relatório") {
-        montarGraficosRelatorio();
-
-        divtab = montarTabela(2, `<h1>Relatório de Desempenho</h1><p>Alimentação e produção do rebanho</p> <button type="button" command="show-modal" commandfor="filterAnimais"><i class="fa-solid fa-filter"></i> Filtrar </button>`, bois);
-
-        $("#Relatório").children(".divtable").remove(); // Remove a tabela para manter ela atualizada
-        $("#Relatório").append(divtab);
-        idTable = "#tableRelatorio";
+        relatorioInterface.abrir();
+        return;
 
     } else if (botao == "Vacinação") {
         vacinacaoInterface.abrir();
@@ -68,6 +61,5 @@ function clicou(botao) {
     }else if (botao === 'perfilAnimal'){
         //talvez mostrar os dados do animal por meio de uma tabela?
     }
-    aparecerTabela(divtab, idTable);
 }
 

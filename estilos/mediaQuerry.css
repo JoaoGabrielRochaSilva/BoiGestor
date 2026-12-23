@@ -86,7 +86,7 @@
         width: 80%;
     }
 
-    div#graficos > .card-grafico, div#graficosRelatorio > .card-grafico {
+    div#graficos > .card-grafico {
         width: 80%;
     }
 
@@ -140,7 +140,7 @@
         width: 95%;
     }
 
-    div#graficos > .card-grafico, div#graficosRelatorio > .card-grafico {
+    div#graficos > .card-grafico {
         width: 95%;
     }
 

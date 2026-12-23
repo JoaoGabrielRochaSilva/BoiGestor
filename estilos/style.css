@@ -571,7 +571,7 @@ div#visaoGeral > div > p > span {
     border-radius: 12px;
 }
 
-div#graficos, div#graficosRelatorio {
+div#graficos {
     margin-top: 30px;
     display: flex;
     justify-content: center;
@@ -580,7 +580,7 @@ div#graficos, div#graficosRelatorio {
     gap: 25px;
 }
 
-div#graficos > .card-grafico, div#graficosRelatorio > .card-grafico {
+div#graficos > .card-grafico {
     width: 45%;
     position: relative;
     height: 300px;
@@ -593,7 +593,7 @@ div#graficos > .card-grafico, div#graficosRelatorio > .card-grafico {
     transition: 0.4s ease-in-out;
 }
 
-div#graficos > .card-grafico:hover, div#graficosRelatorio > .card-grafico:hover {
+div#graficos > .card-grafico:hover {
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.356);
     transform: translateY(-8px);
 }
@@ -1057,11 +1057,6 @@ div.mensagem.mensagemDesativa {
 /*=========== Configurações da imagen principal do site ===========*/
 div#imgPainel {
     background-image: url(../imagens/imglogin.jpg);
-}
-
-div#imgRelatorio {
-    margin-top: 20px;
-    background-image: url(../imagens/RebanhoMarrom.jpg);
 }
 
 div#imgAnimais,

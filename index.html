@@ -8,6 +8,7 @@
     <link rel="shortcut icon" href="imagens/Logo de Boi Gestor__.png" type="image/x-icon">
     <link rel="stylesheet" href="estilos/style.css">
     <link rel="stylesheet" href="estilos/mediaQuerry.css">
+    <link rel="stylesheet" href="estilos/relatorios.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous">
 
     <script src="scripts/config.js"></script>
@@ -24,6 +25,8 @@
     <script src="scripts/interface.js"></script>
     <script src="scripts/vacinacaoDados.js"></script>
     <script src="scripts/vacinacaoInterface.js"></script>
+    <script src="scripts/relatorioDados.js"></script>
+    <script src="scripts/relatorioInterface.js"></script>
     <script src="scripts/navegacao.js"></script>
 </head>
 <body>
@@ -299,7 +302,7 @@
                 </p>
                 <p>
                     <label for="pesoRegistro">Peso (Kg)</label>
-                    <input type="number" name="pesoRegistro" id="pesoRegistro" placeholder="Ex: 850">
+                    <input type="number" name="pesoRegistro" id="pesoRegistro" min="0.01" step="0.01" required placeholder="Ex: 850">
                 </p>
                 <p id="add">
                     <button type="submit" id="btnSalvarRegistroTempo">
@@ -310,24 +313,164 @@
         </dialog>
 
         <div id="Relatório" class="divs">
-            <h1>Relatório</h1>
-            <h2>Desempenho e indicadores do rebanho</h2>
+            <h1>Alimentação e desempenho</h1>
+            <h2>Acompanhe o trato do lote e a evolução de cada animal.</h2>
 
-            <div id="graficosRelatorio">
-                <div class="card-grafico">
-                    <canvas id="producaoR"></canvas>
-                </div>
-                <div class="card-grafico">
-                    <canvas id="alimentacaoR"></canvas>
-                </div>
+            <form id="filtrosRelatorio" class="relatorio-filtros">
+                <label>Finalidade
+                    <select name="finalidade" required>
+                        <option value="engorda">Engorda</option>
+                        <option value="leite">Leite</option>
+                        <option value="reprodutor">Reprodutor</option>
+                    </select>
+                </label>
+                <label>Lote
+                    <select name="lote"></select>
+                </label>
+                <label>De <input type="date" name="inicio" required></label>
+                <label>Até <input type="date" name="fim" required></label>
+                <button type="submit"><i class="fa-solid fa-filter" aria-hidden="true"></i> Aplicar</button>
+            </form>
+
+            <div class="relatorio-acoes">
+                <button type="button" id="abrirPerfilRelatorio" disabled><i class="fa-solid fa-sliders" aria-hidden="true"></i> Configurar animal</button>
+                <button type="button" id="abrirLoteRelatorio"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Configurar lote</button>
+                <button type="button" id="abrirTratoRelatorio" disabled><i class="fa-solid fa-wheat-awn" aria-hidden="true"></i> Registrar trato</button>
+                <button type="button" id="abrirMedicaoRelatorio" disabled class="relatorio-primario"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Registrar desempenho</span></button>
             </div>
 
-            <div class="img" id="imgRelatorio">
-                <h1>Relatórios</h1>
-                <p>
-                    Cada número conta uma história — Acompanhe o desempenho do seu rebanho com precisão.
-                </p>
+            <p id="mensagemRelatorio" class="relatorio-mensagem" role="status"></p>
+            <a id="entrarRelatorio" href="Login/login.html" hidden>Entrar novamente</a>
+
+            <div id="conteudoRelatorio" hidden>
+                <div class="relatorio-paineis">
+                    <section class="relatorio-painel" aria-labelledby="tituloEvolucaoRelatorio">
+                        <div class="relatorio-cabecalho">
+                            <div>
+                                <h3 id="tituloEvolucaoRelatorio">Evolução do grupo</h3>
+                                <p id="descricaoEvolucaoRelatorio"></p>
+                            </div>
+                            <strong id="indicadorRelatorio" class="relatorio-destaque"></strong>
+                        </div>
+                        <div id="areaGraficoRelatorio" class="relatorio-grafico" hidden>
+                            <canvas id="graficoDesempenhoRelatorio" role="img" aria-label="Evolução diária do grupo"></canvas>
+                        </div>
+                        <p id="coberturaRelatorio" class="relatorio-nota"></p>
+                    </section>
+
+                    <section class="relatorio-painel" aria-labelledby="tituloTratoRelatorio">
+                        <div class="relatorio-cabecalho">
+                            <div>
+                                <h3 id="tituloTratoRelatorio">Trato dos lotes</h3>
+                                <p id="dietaLoteRelatorio"></p>
+                            </div>
+                            <i class="fa-solid fa-wheat-awn relatorio-icone" aria-hidden="true"></i>
+                        </div>
+                        <dl class="relatorio-trato">
+                            <div>
+                                <dt>Planejado</dt><dd id="tratoPlanejadoRelatorio">—</dd>
+                                <dd class="relatorio-faixa" aria-hidden="true" hidden><span></span></dd>
+                            </div>
+                            <div>
+                                <dt>Fornecido</dt><dd id="tratoFornecidoRelatorio">—</dd>
+                                <dd class="relatorio-faixa" aria-hidden="true" hidden><span></span></dd>
+                            </div>
+                        </dl>
+                        <p id="coberturaTratoRelatorio" class="relatorio-nota"></p>
+                        <button type="button" id="abrirHistoricoTratoRelatorio" hidden>Ver lançamentos do lote</button>
+                    </section>
+                </div>
+
+                <section class="relatorio-painel" aria-labelledby="tituloAnimaisRelatorio">
+                    <div class="relatorio-cabecalho">
+                        <div>
+                            <h3 id="tituloAnimaisRelatorio">Desempenho por animal</h3>
+                            <p id="descricaoSituacaoRelatorio"></p>
+                        </div>
+                        <span id="totalAnimaisRelatorio" class="relatorio-total"></span>
+                    </div>
+                    <p id="vazioAnimaisRelatorio" class="relatorio-nota" hidden></p>
+                    <div id="areaTabelaRelatorio" class="relatorio-rolagem" hidden>
+                        <table class="relatorio-tabela" aria-labelledby="tituloAnimaisRelatorio">
+                            <thead><tr id="colunasRelatorio"></tr></thead>
+                            <tbody id="linhasRelatorio"></tbody>
+                        </table>
+                    </div>
+                </section>
             </div>
+
+            <dialog id="perfilRelatorio" class="dialog-relatorio" aria-labelledby="tituloPerfilRelatorio">
+                <button type="button" command="close" commandfor="perfilRelatorio" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloPerfilRelatorio">Configurar animal</h2>
+                <p>Defina a finalidade e vincule o animal a um lote. A dieta e a meta individuais são opcionais.</p>
+                <form id="formPerfilRelatorio">
+                    <label>Animal <select name="animal" required></select></label>
+                    <label>Finalidade
+                        <select name="finalidade" required>
+                            <option value="">Selecione</option>
+                            <option value="engorda">Engorda</option>
+                            <option value="leite">Leite</option>
+                            <option value="reprodutor">Reprodutor</option>
+                        </select>
+                    </label>
+                    <label>Lote <select name="lote"></select></label>
+                    <label>Dieta individual <input name="dieta" maxlength="160"></label>
+                    <label><span data-meta-relatorio>Meta individual</span><input name="meta" type="number" min="0" step="any"></label>
+                    <p class="relatorio-mensagem" role="status"></p>
+                    <button class="relatorio-primario" type="submit">Salvar animal</button>
+                </form>
+            </dialog>
+
+            <dialog id="loteRelatorio" class="dialog-relatorio" aria-labelledby="tituloLoteRelatorio">
+                <button type="button" command="close" commandfor="loteRelatorio" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloLoteRelatorio">Configurar lote</h2>
+                <p>Cadastre a dieta e a meta que os animais do lote vão usar por padrão.</p>
+                <form id="formLoteRelatorio">
+                    <label>Finalidade
+                        <select name="finalidade" required>
+                            <option value="engorda">Engorda</option>
+                            <option value="leite">Leite</option>
+                            <option value="reprodutor">Reprodutor</option>
+                        </select>
+                    </label>
+                    <label>Lote <select name="existente"></select></label>
+                    <label>Nome <input name="nome" maxlength="80" required></label>
+                    <label>Dieta do lote <input name="dieta" maxlength="160"></label>
+                    <label><span data-meta-relatorio>Meta do lote</span><input name="meta" type="number" min="0" step="any"></label>
+                    <p class="relatorio-mensagem" role="status"></p>
+                    <button class="relatorio-primario" type="submit">Salvar lote</button>
+                </form>
+            </dialog>
+
+            <dialog id="lancamentoRelatorio" class="dialog-relatorio" aria-labelledby="tituloLancamentoRelatorio">
+                <button type="button" command="close" commandfor="lancamentoRelatorio" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloLancamentoRelatorio">Registrar desempenho</h2>
+                <p id="instrucoesLancamentoRelatorio"></p>
+                <form id="formLancamentoRelatorio">
+                    <label id="campoEscopoRelatorio">Registrar para
+                        <select name="escopo">
+                            <option value="lote">Lote</option>
+                            <option value="animal">Animal</option>
+                        </select>
+                    </label>
+                    <label><span id="rotuloAlvoRelatorio">Animal</span><select name="alvo" required></select></label>
+                    <label id="campoDataLancamentoRelatorio">Data <input name="data" type="date"></label>
+                    <label id="campoValorRelatorio"><span id="rotuloValorRelatorio"></span><input name="valor" type="number" min="0" step="any"></label>
+                    <label id="campoPlanejadoRelatorio">Planejado (kg) <input name="planejado" type="number" min="0" step="any"></label>
+                    <label id="campoFornecidoRelatorio">Fornecido (kg) <input name="fornecido" type="number" min="0" step="any"></label>
+                    <label id="campoObservacaoRelatorio">Observação <input name="observacao" maxlength="300"></label>
+                    <p class="relatorio-mensagem" role="status"></p>
+                    <button class="relatorio-primario" type="submit">Salvar lançamento</button>
+                </form>
+            </dialog>
+
+            <dialog id="detalheRelatorio" class="dialog-relatorio relatorio-detalhe" aria-labelledby="tituloDetalheRelatorio">
+                <button type="button" command="close" commandfor="detalheRelatorio" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloDetalheRelatorio"></h2>
+                <p id="descricaoDetalheRelatorio"></p>
+                <p class="relatorio-mensagem" id="mensagemDetalheRelatorio" role="status"></p>
+                <div id="conteudoDetalheRelatorio"></div>
+            </dialog>
         </div>
 
         <div id="Vacinação" class="divs">
