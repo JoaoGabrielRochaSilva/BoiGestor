@@ -78,7 +78,7 @@ const relatorioInterface = (() => {
                 opcoesCarregadas = true;
                 atualizarLotesDoFiltro();
             }
-            $id("abrirPerfilRelatorio").disabled = !opcoes.animais.length;
+            $id("abrirPerfilRelatorio").disabled = !opcoes.animais.some(animal => animal.finalidade);
             $id("abrirTratoRelatorio").disabled = false;
             $id("abrirMedicaoRelatorio").disabled = false;
             const filtros = lerFiltros();
@@ -340,27 +340,25 @@ const relatorioInterface = (() => {
         form.elements.meta.min = form.elements.meta.step;
     }
 
-    function atualizarPerfil({ trocarAnimal = false } = {}) {
+    function atualizarPerfil() {
         const form = $id("formPerfilRelatorio");
         const campos = form.elements;
         const animal = opcoes.animais.find(item => item.id === campos.animal.value);
-        if (trocarAnimal) {
-            campos.finalidade.value = animal?.finalidade ?? "";
-            campos.dieta.value = animal?.dieta ?? "";
-            campos.meta.value = animal?.meta ?? "";
-        } else {
-            campos.meta.value = "";
-        }
-        opcoesSelect(campos.lote, lotesDaFinalidade(campos.finalidade.value), "Sem lote",
-            trocarAnimal ? animal?.loteId : campos.lote.value);
-        configurarCampoMeta(form, campos.finalidade.value, "Meta individual");
+        const finalidade = animal?.finalidade;
+        campos.finalidadeExibida.value = finalidades[finalidade]?.nome ?? "";
+        campos.dieta.value = animal?.dieta ?? "";
+        campos.meta.value = animal?.meta ?? "";
+        opcoesSelect(campos.lote, lotesDaFinalidade(finalidade), "Sem lote", animal?.loteId);
+        configurarCampoMeta(form, finalidade, "Meta individual");
+        form.querySelector('button[type="submit"]').disabled = !finalidade;
     }
 
     function abrirPerfil() {
         const form = $id("formPerfilRelatorio");
         form.reset();
-        opcoesSelect(form.elements.animal, rotularAnimais(opcoes.animais), "Selecione");
-        atualizarPerfil({ trocarAnimal: true });
+        const configuraveis = opcoes.animais.filter(animal => animal.finalidade);
+        opcoesSelect(form.elements.animal, rotularAnimais(configuraveis), "Selecione");
+        atualizarPerfil();
         mostrarDialog("perfilRelatorio");
     }
 
@@ -511,12 +509,10 @@ const relatorioInterface = (() => {
         }
 
         const perfil = $id("formPerfilRelatorio");
-        perfil.elements.animal.addEventListener("change", () => atualizarPerfil({ trocarAnimal: true }));
-        perfil.elements.finalidade.addEventListener("change", () => atualizarPerfil());
+        perfil.elements.animal.addEventListener("change", atualizarPerfil);
         perfil.addEventListener("submit", evento => salvarFormulario(evento, campos => requisitar(
             "/animais/" + encodeURIComponent(campos.animal.value), { dados: {
-                finalidade: campos.finalidade.value, loteId: campos.lote.value || null,
-                meta: numeroOpcional(campos.meta), dieta: campos.dieta.value
+                loteId: campos.lote.value || null, meta: numeroOpcional(campos.meta), dieta: campos.dieta.value
             } }
         )));
 

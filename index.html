@@ -165,26 +165,13 @@
                     </p>
                     <p>
                         <label for="tipo">Tipo</label>
-                        <input type="text" name="tipo" id="tipo" autocomplete="off" placeholder="Ex: Reprodutor">
-                    </p>
-                    <p>
-                        <label for="producao">Produção</label>
-                        <select name="producao" id="producao">
-                            <option value="Normal" selected>Normal</option>
-                            <option value="Acima do Normal">Acima do Normal</option>
-                            <option value="Abaixo do Normal">Abaixo do Normal</option>
+                        <select name="tipo" id="tipo" required>
+                            <option value="" disabled selected>Selecione o tipo</option>
+                            <option value="Engorda">Engorda</option>
+                            <option value="Leiteira">Leiteira</option>
+                            <option value="Reprodutor">Reprodutor</option>
                         </select>
                     </p>
-
-                    <p>
-                        <label for="alimentacao">Alimentação</label>
-                        <select name="alimentacao" id="alimentacao">
-                            <option value="Normal" selected>Normal</option>
-                            <option value="Acima do Normal">Acima do Normal</option>
-                            <option value="Abaixo do Normal">Abaixo do Normal</option>
-                        </select>
-                    </p>
-                    
                     <p>
                         <label for="peso">Peso (Kg)</label>
                         <input type="number" name="peso" id="peso" placeholder="Ex: 850">
@@ -245,29 +232,16 @@
                     </p>
                     <p>
                         <label for="tipoEdite">Tipo</label>
-                        <input type="text" name="tipoEdite" id="tipoEdite" autocomplete="off" placeholder="Ex: Reprodutor">
-                    </p>
-                    <p>
-                        <label for="producaoEdite">Produção</label>
-                        <select name="producaoEdite" id="producaoEdite">
-                            <option value="Normal" selected>Normal</option>
-                            <option value="Acima do Normal">Acima do Normal</option>
-                            <option value="Abaixo do Normal">Abaixo do Normal</option>
+                        <select name="tipoEdite" id="tipoEdite" required>
+                            <option value="Engorda">Engorda</option>
+                            <option value="Leiteira">Leiteira</option>
+                            <option value="Reprodutor">Reprodutor</option>
                         </select>
                     </p>
-
                     <p>
-                        <label for="alimentacaoEdite">Alimentação</label>
-                        <select name="alimentacaoEdite" id="alimentacaoEdite">
-                            <option value="Normal" selected>Normal</option>
-                            <option value="Acima do Normal">Acima do Normal</option>
-                            <option value="Abaixo do Normal">Abaixo do Normal</option>
-                        </select>
-                    </p>
-                    
-                    <p>
-                        <label for="pesoEdite">Peso (Kg)</label>
-                        <input type="number" name="pesoEdite" id="pesoEdite" placeholder="Ex: 850">
+                        <label for="pesoEdite">Peso (kg)</label>
+                        <input type="number" name="pesoEdite" id="pesoEdite" min="0.01" step="any" aria-describedby="orientacaoPesoEdite">
+                        <small id="orientacaoPesoEdite">Alterar o peso corrige a última pesagem na data original.</small>
                     </p>
 
                     <p id="add">
@@ -381,6 +355,8 @@
                     </section>
                 </div>
 
+                <div class="img" id="imgRelatorio" role="img" aria-label="Rebanho bovino no pasto"></div>
+
                 <section class="relatorio-painel" aria-labelledby="tituloAnimaisRelatorio">
                     <div class="relatorio-cabecalho">
                         <div>
@@ -402,17 +378,10 @@
             <dialog id="perfilRelatorio" class="dialog-relatorio" aria-labelledby="tituloPerfilRelatorio">
                 <button type="button" command="close" commandfor="perfilRelatorio" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
                 <h2 id="tituloPerfilRelatorio">Configurar animal</h2>
-                <p>Defina a finalidade e vincule o animal a um lote. A dieta e a meta individuais são opcionais.</p>
+                <p>O tipo cadastrado determina a finalidade. A dieta e a meta individuais são opcionais.</p>
                 <form id="formPerfilRelatorio">
                     <label>Animal <select name="animal" required></select></label>
-                    <label>Finalidade
-                        <select name="finalidade" required>
-                            <option value="">Selecione</option>
-                            <option value="engorda">Engorda</option>
-                            <option value="leite">Leite</option>
-                            <option value="reprodutor">Reprodutor</option>
-                        </select>
-                    </label>
+                    <label>Finalidade <input name="finalidadeExibida" readonly></label>
                     <label>Lote <select name="lote"></select></label>
                     <label>Dieta individual <input name="dieta" maxlength="160"></label>
                     <label><span data-meta-relatorio>Meta individual</span><input name="meta" type="number" min="0" step="any"></label>

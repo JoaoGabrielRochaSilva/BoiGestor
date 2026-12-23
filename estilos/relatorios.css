@@ -94,6 +94,11 @@
     margin-bottom: 14px;
 }
 
+#imgRelatorio {
+    margin-bottom: 14px;
+    background-image: url(../imagens/RebanhoMarrom.jpg);
+}
+
 .relatorio-painel {
     min-width: 0;
     padding: 16px;

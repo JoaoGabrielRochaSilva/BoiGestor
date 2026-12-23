@@ -44,6 +44,13 @@ async function atualizar(id, usuarioId, dados, session) {
     );
 }
 
+function salvarPerfilRelatorio(id, usuarioId, tipo, relatorio) {
+    return getDB().collection("bois").updateOne(
+        { _id: id, tipo, ...filtroUsuario(usuarioId) },
+        { $set: { relatorio } }
+    );
+}
+
 async function remover(id, usuarioId, session) {
     return getDB().collection("bois").deleteOne(
         { _id: new ObjectId(id), ...filtroUsuario(usuarioId) },
@@ -58,5 +65,6 @@ module.exports = {
     buscarPorIDAnimal,
     cadastrar,
     atualizar,
+    salvarPerfilRelatorio,
     remover
 };

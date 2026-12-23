@@ -13,7 +13,7 @@ const cliente = new MongoClient(uri, { directConnection: true, serverSelectionTi
 const banco = cliente.db(`boigestor_teste_${randomUUID().replaceAll("-", "")}`);
 const senha = "senha-local-de-teste";
 const data = "2025-01-15";
-const ficha = { ID: "1", raca: "Nelore", tipo: "Corte", peso: 350 };
+const ficha = { ID: "1", raca: "Nelore", tipo: "Engorda", peso: 350 };
 let servidor;
 let api;
 let prepararBanco = false;
@@ -154,6 +154,8 @@ test("isola rebanhos, histórico e vacinação em requisições diretas à API",
         assert.equal(historico.length, 1);
         assert.equal(historico[0].boi_id, proprio.boi.id);
         assert.equal(historico[0].usuario_id, conta.usuario.id);
+        assert.equal(bois[0].peso, historico[0].peso_pesagem);
+        proprio.boi = bois[0];
         const vacinacao = await requisitar("GET", "/vacinacao" + consulta, { conta });
         assert.deepEqual(vacinacao.animais.map(boi => boi.id), [proprio.boi.id]);
         assert.deepEqual(vacinacao.vacinas.map(vacina => vacina._id), [proprio.vacina._id]);
@@ -274,14 +276,75 @@ test("isola os relatórios e mantém um único lançamento diário no MongoDB", 
     const cobertura = await requisitar("GET", rota + "?finalidade=reprodutor&inicio=" + inicio + "&fim=" + fim, { conta });
     assert.equal(cobertura.linhas.find(item => item.id === reprodutor.id).indicador, 3);
 
-    await requisitar("PUT", rota + "/animais/" + boi.id, { conta, dados: { finalidade: "leite", meta: 18 } });
-    await requisitar("PUT", rota + "/registros", {
-        conta, dados: { tipo: "leite", alvoId: boi.id, data: fim, valor: 20.5 }
+    const { boi: leiteira } = await requisitar("POST", "/bois", {
+        conta, dados: { ...ficha, ID: "relatorio-3", nome: "Leiteira de teste", tipo: "Leiteira" }, status: 201
     });
-    const leite = await requisitar("GET", rota + "?finalidade=leite&inicio=" + inicio + "&fim=" + fim + "&animal=" + boi.id, { conta });
+    await requisitar("PUT", rota + "/animais/" + leiteira.id, { conta, dados: { finalidade: "reprodutor" }, status: 400 });
+    await requisitar("PUT", rota + "/animais/" + leiteira.id, { conta, dados: { loteId: lote.id }, status: 404 });
+    await banco.collection("bois").updateOne({ _id: new ObjectId(leiteira.id) }, {
+        $set: { relatorio: { finalidade: "reprodutor", lote_id: new ObjectId(lote.id), meta: 3 } }
+    });
+    const opcoesCorrigidas = await requisitar("GET", rota + "/opcoes", { conta });
+    const perfilLeiteira = opcoesCorrigidas.animais.find(item => item.id === leiteira.id);
+    assert.equal(perfilLeiteira.finalidade, "leite");
+    assert.equal(perfilLeiteira.meta, null);
+    assert.equal(perfilLeiteira.loteId, null);
+
+    await requisitar("PUT", rota + "/animais/" + leiteira.id, { conta, dados: { meta: 18 } });
+    await requisitar("PUT", rota + "/registros", {
+        conta, dados: { tipo: "leite", alvoId: leiteira.id, data: fim, valor: 20.5 }
+    });
+    const leite = await requisitar("GET", rota + "?finalidade=leite&inicio=" + inicio + "&fim=" + fim + "&animal=" + leiteira.id, { conta });
     assert.equal(leite.linhas[0].indicador, 20.5);
     assert.equal(leite.linhas[0].medidas[0].data, fim);
     assert.equal(leite.linhas[0].situacao, "Meta atingida");
+});
+
+test("corrige a última pesagem na data original e preserva o histórico", async () => {
+    const conta = primeiraConta;
+    const campos = { ...ficha, ID: "peso-corrigido", nome: "Correção de peso" };
+    await requisitar("POST", "/bois", { conta, dados: { ...campos, tipo: "Matriz" }, status: 400 });
+    const { boi } = await requisitar("POST", "/bois", { conta, dados: campos, status: 201 });
+    assert.equal(boi.producao, undefined);
+    assert.equal(boi.alimentacao, undefined);
+    const rotaBoi = "/bois/" + boi.id;
+    const rotaHistorico = "/historico/" + boi.id;
+    await requisitar("PUT", rotaBoi, { conta, dados: { ...campos, peso: 349, pesagemId: null, pesoAnterior: 350 } });
+    assert.deepEqual(await requisitar("GET", rotaHistorico, { conta }), []);
+
+    const fim = "2025-02-11";
+    const inicio = "2025-02-01";
+    const { historico: ultima } = await requisitar("POST", "/historico", {
+        conta, dados: { boi_id: boi.id, peso: 375, data_alteracao: fim }, status: 201
+    });
+    await requisitar("POST", "/historico", {
+        conta, dados: { boi_id: boi.id, peso: 350, data_alteracao: inicio }, status: 201
+    });
+    const atual = (await requisitar("GET", "/bois", { conta })).find(item => item.id === boi.id);
+    assert.equal(atual.peso, 375);
+
+    const correcao = { ...campos, peso: 374, pesagemId: ultima.id, pesoAnterior: 375 };
+    await requisitar("PUT", rotaBoi, { conta: segundaConta, dados: correcao, status: 404 });
+    await requisitar("PUT", rotaBoi, { conta, dados: { ...correcao, pesagemId: null }, status: 409 });
+    await requisitar("PUT", rotaBoi, { conta, dados: correcao });
+    await requisitar("PUT", rotaBoi, { conta, dados: correcao });
+
+    const historico = await requisitar("GET", rotaHistorico, { conta });
+    assert.deepEqual(historico.map(registro => registro.peso_pesagem), [374, 350]);
+    assert.equal(historico[0].id, ultima.id);
+    assert.equal(historico[0].data_registro, fim);
+    assert.ok(historico[0].peso_corrigido_em);
+
+    const semPeso = { nome: "Nome corrigido", ID: campos.ID, tipo: campos.tipo, raca: campos.raca };
+    await requisitar("PUT", rotaBoi, { conta, dados: semPeso });
+    const historicoEdicao = await requisitar("GET", rotaHistorico, { conta });
+    assert.equal(historicoEdicao[0].tipo_registro, "edicao");
+    assert.equal(historicoEdicao[0].peso_pesagem, null);
+
+    const filtros = new URLSearchParams({ finalidade: "engorda", inicio, fim, animal: boi.id });
+    const relatorio = await requisitar("GET", "/relatorios?" + filtros, { conta });
+    assert.equal(relatorio.linhas[0].indicador, 2.4);
+    assert.equal(relatorio.linhas[0].registros, 2);
 });
 
 test("confirma a senha atual para alterar a conta e invalida as sessões anteriores", async () => {

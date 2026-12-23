@@ -3,8 +3,9 @@ const { responderErro } = require("../middlewares/erros");
 const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
 const relatorioDAO = require("../models/relatorioDAO");
+const { finalidadeAnimal } = require("../utils/tipoAnimal");
 const {
-    FINALIDADES, DIA_MS, dataCivil, numero, metaValida, finalidadeAnimal, pesagensPorAnimal, montarRelatorio
+    FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio
 } = require("../services/relatorioService");
 
 function texto(valor, limite) {
@@ -14,15 +15,17 @@ function texto(valor, limite) {
 }
 
 function formatarAnimal(animal) {
+    const finalidade = finalidadeAnimal(animal);
+    const perfil = animal.relatorio?.finalidade === finalidade ? animal.relatorio : null;
     return {
         id: animal._id.toString(),
         identificacao: animal.ID,
         nome: animal.nome,
         tipo: animal.tipo,
-        finalidade: finalidadeAnimal(animal),
-        loteId: animal.relatorio?.lote_id?.toString() ?? null,
-        meta: animal.relatorio?.meta ?? null,
-        dieta: animal.relatorio?.dieta ?? ""
+        finalidade,
+        loteId: perfil?.lote_id?.toString() ?? null,
+        meta: perfil?.meta ?? null,
+        dieta: perfil?.dieta ?? ""
     };
 }
 
@@ -93,20 +96,26 @@ async function listar(req, res) {
 
 async function salvarPerfil(req, res) {
     const { id } = req.params;
-    const { finalidade, loteId = null, meta = null, dieta = "" } = req.body ?? {};
+    const { finalidade: finalidadeEnviada, loteId = null, meta = null, dieta = "" } = req.body ?? {};
     const dietaValidada = texto(dieta, 160);
-    if (!ObjectId.isValid(id) || !FINALIDADES.includes(finalidade) || dietaValidada === null ||
-        !metaValida(meta, finalidade) || (loteId !== null && !ObjectId.isValid(loteId))) {
-        return responderErro(res, 400, "Confira a finalidade, o lote, a dieta e a meta do animal.");
+    if (!ObjectId.isValid(id) || dietaValidada === null || (loteId !== null && !ObjectId.isValid(loteId))) {
+        return responderErro(res, 400, "Confira o animal, o lote e a dieta.");
     }
+
+    const animal = await boiDAO.buscarPorId(id, req.usuarioId);
+    if (!animal) return responderErro(res, 404, "Animal não encontrado.");
+    const finalidade = finalidadeAnimal(animal);
+    if (!finalidade || (finalidadeEnviada !== undefined && finalidadeEnviada !== finalidade)) {
+        return responderErro(res, 400, "A finalidade deve corresponder ao tipo cadastrado do animal.");
+    }
+    if (!metaValida(meta, finalidade)) return responderErro(res, 400, "Confira a meta do animal.");
     const lote = loteId && await relatorioDAO.buscarLote(new ObjectId(loteId), req.usuarioId);
     if (loteId && (!lote || lote.finalidade !== finalidade)) {
         return responderErro(res, 404, "Lote não encontrado para esta finalidade.");
     }
-    const resultado = await boiDAO.atualizar(id, req.usuarioId, {
-        relatorio: { finalidade, lote_id: lote ? lote._id : null, meta, dieta: dietaValidada }
-    });
-    if (!resultado.matchedCount) return responderErro(res, 404, "Animal não encontrado.");
+    const perfil = { finalidade, lote_id: lote ? lote._id : null, meta, dieta: dietaValidada };
+    const resultado = await boiDAO.salvarPerfilRelatorio(animal._id, req.usuarioId, animal.tipo, perfil);
+    if (!resultado.matchedCount) return responderErro(res, 409, "O cadastro do animal mudou. Recarregue o relatório.");
     return res.json({ success: true });
 }
 

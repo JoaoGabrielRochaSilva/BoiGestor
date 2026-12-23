@@ -116,11 +116,8 @@ async function adicionar() {
         nome: document.getElementById("nome").value.trim(),
         ID: document.getElementById("id").value.trim(),
         raca: formatarTexto(document.getElementById("raça").value),
-        tipo: formatarTexto(document.getElementById("tipo").value),
-        peso: document.getElementById("peso").value.trim(),
-
-        alimentacao: document.getElementById("alimentacao").value,
-        producao: document.getElementById("producao").value
+        tipo: document.getElementById("tipo").value,
+        peso: document.getElementById("peso").value.trim()
     };
 
     const peso = Number(boiadd.peso);
@@ -208,19 +205,14 @@ let salvando = false; // Guarda se uma alteração está sendo salva
 async function Salvar() {
     const dialog = document.getElementById("editarModal");
 
-    if (salvando) {
-        return;
-    }
+    if (salvando || !pesoEmEdicao || pesoEmEdicao.animalId !== animalSelecionado?.id) return;
 
     const nome = document.getElementById("nomeEdite").value.trim();
     const id = document.getElementById("idEdite").value.trim();
     const raca = formatarTexto(document.getElementById("raçaEdite").value);
-    const tipo = formatarTexto(document.getElementById("tipoEdite").value);
+    const tipo = document.getElementById("tipoEdite").value;
     const pesoTexto = document.getElementById("pesoEdite").value.trim();
     const peso = Number(pesoTexto);
-    const alimentacao = document.getElementById("alimentacaoEdite").value;
-    const producao = document.getElementById("producaoEdite").value;
-
     const idDuplicado = validarID(id) && String(id) !== String(animalSelecionado.ID);
 
     if (
@@ -247,11 +239,13 @@ async function Salvar() {
                 nome: nome,
                 ID: id,
                 raca: raca,
-                tipo: tipo,
-                peso: peso,
-                alimentacao: alimentacao,
-                producao: producao
+                tipo: tipo
             };
+            if (peso !== pesoEmEdicao.peso) {
+                boiAtualizado.peso = peso;
+                boiAtualizado.pesoAnterior = pesoEmEdicao.peso;
+                boiAtualizado.pesagemId = pesoEmEdicao.pesagemId;
+            }
 
             salvando = true; // Bloqueia novas execuções
 
@@ -377,10 +371,7 @@ function configurarFormularioHistorico() {
         const dadosEnvio = {
             boi_id: animalSelecionado.id,
             peso: pesoForm,
-            producao: animalSelecionado.producao,
-            alimentacao: animalSelecionado.alimentacao,
-            data_alteracao: dataForm,
-            tipo_registro: "manual"
+            data_alteracao: dataForm
         };
 
         const btnSalvar = document.getElementById("btnSalvarRegistroTempo");
@@ -408,7 +399,12 @@ function configurarFormularioHistorico() {
             notificarTexto("Pesagem registrada!", resultado.message, 1, document.getElementById("linhaDoTempo"));
             formRegistroTempo.reset();
 
-            await linhaDoTempo();
+            const animalId = dadosEnvio.boi_id;
+            await atualizarTabela();
+            if (animalSelecionado?.id === animalId) {
+                animalSelecionado = bois.find(animal => animal.id === animalId) ?? animalSelecionado;
+                await linhaDoTempo();
+            }
 
         } catch (erro) {
             console.error("Erro ao cadastrar registro de peso:", erro);

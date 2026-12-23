@@ -1,3 +1,5 @@
+const { pesoDaPesagem } = require("../utils/pesagens");
+
 const FINALIDADES = ["engorda", "leite", "reprodutor"];
 const DIA_MS = 86_400_000;
 
@@ -18,15 +20,6 @@ function metaValida(valor, finalidade) {
     return numero(valor, limites[finalidade]) !== null && valor === arredondarIndicador(valor, finalidade);
 }
 
-function finalidadeAnimal(animal) {
-    if (animal.relatorio) return animal.relatorio.finalidade;
-    const tipo = String(animal.tipo ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
-    if (["engorda", "recria", "terminacao", "corte", "boi de corte"].includes(tipo)) return "engorda";
-    if (["leite", "leiteira", "leiteiro", "vaca leiteira", "vaca de leite", "lactacao"].includes(tipo)) return "leite";
-    if (["reprodutor", "touro reprodutor"].includes(tipo)) return "reprodutor";
-    return null;
-}
-
 // Edições de raça, nome ou outros campos não acrescentam uma pesagem ao relatório.
 function pesagensPorAnimal(historico, inicio, fim, fuso) {
     const porAnimal = new Map();
@@ -38,9 +31,8 @@ function pesagensPorAnimal(historico, inicio, fim, fuso) {
         if (!registro.data_alteracao || !Number.isFinite(+instante)) continue;
 
         const avulsa = !registro.dados_novos;
-        const peso = Number(avulsa ? registro.peso : registro.dados_novos.peso);
-        if (!Number.isFinite(peso) || peso <= 0 ||
-            (!avulsa && Number(registro.dados_antigos?.peso) === peso)) continue;
+        const peso = pesoDaPesagem(registro);
+        if (peso === null) continue;
 
         const iso = instante.toISOString();
         const meiaNoiteLegada = avulsa && iso.endsWith("T00:00:00.000Z");
@@ -163,4 +155,4 @@ function montarRelatorio({ animais, lotes, finalidade, pesagens, registros, deta
     };
 }
 
-module.exports = { FINALIDADES, DIA_MS, dataCivil, numero, metaValida, finalidadeAnimal, pesagensPorAnimal, montarRelatorio };
+module.exports = { FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio };

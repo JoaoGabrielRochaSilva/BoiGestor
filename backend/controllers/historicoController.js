@@ -2,6 +2,8 @@ const { responderErro } = require("../middlewares/erros");
 const { ObjectId } = require("mongodb");
 const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
+const { executarTransacao } = require("../config/database");
+const { pesoDaPesagem } = require("../utils/pesagens");
 
 async function listarPorBoi(req, res) {
     try {
@@ -34,18 +36,14 @@ async function cadastrar(req, res) {
             peso,
             producao,
             alimentacao,
-            data_alteracao,
-            tipo_registro
+            data_alteracao
         } = req.body || {};
 
         if (
             typeof boi_id !== "string" ||
             !ObjectId.isValid(boi_id.trim()) ||
-            peso === undefined ||
-            peso === null ||
-            String(peso).trim() === "" ||
-            typeof producao !== "string" || !producao.trim() ||
-            typeof alimentacao !== "string" || !alimentacao.trim()
+            !["number", "string"].includes(typeof peso) ||
+            [producao, alimentacao].some(valor => valor !== undefined && typeof valor !== "string")
         ) {
             return responderErro(res, 400, "Preencha todos os campos obrigatórios do histórico.");
         }
@@ -69,21 +67,32 @@ async function cadastrar(req, res) {
             }
         }
 
-        const boi = await boiDAO.buscarPorId(boi_id.trim(), req.usuarioId);
-        if (!boi) return responderErro(res, 404, "Animal não encontrado.");
+        const historicoSalvo = await executarTransacao(async session => {
+            const boi = await boiDAO.buscarPorId(boi_id.trim(), req.usuarioId, session);
+            if (!boi) return null;
 
-        const novoHistorico = {
-            boi_id: boi._id.toString(),
-            usuario_id: req.usuarioId,
-            peso: pesoNumerico,
-            producao: producao.trim(),
-            alimentacao: alimentacao.trim(),
-            data_alteracao: dataRegistro,
-            ...(dataCivil ? { data_registro: dataCivil } : {}),
-            tipo_registro: (typeof tipo_registro === "string" ? tipo_registro.trim() : "") || "manual"
-        };
+            const boiId = boi._id.toString();
+            const ultima = await historicoDAO.buscarUltimaPesagem(boiId, req.usuarioId, session);
+            const registro = await historicoDAO.registrar({
+                boi_id: boiId,
+                usuario_id: req.usuarioId,
+                peso: pesoNumerico,
+                ...(producao !== undefined ? { producao: producao.trim() } : {}),
+                ...(alimentacao !== undefined ? { alimentacao: alimentacao.trim() } : {}),
+                data_alteracao: dataRegistro,
+                ...(dataCivil ? { data_registro: dataCivil } : {}),
+                tipo_registro: "manual"
+            }, session);
 
-        const historicoSalvo = await historicoDAO.registrar(novoHistorico);
+            if (!ultima || dataRegistro >= new Date(ultima.data_alteracao)) {
+                await boiDAO.atualizar(boi._id, req.usuarioId, {
+                    peso: pesoNumerico,
+                    ultima_pesagem_id: registro._id
+                }, session);
+            }
+            return registro;
+        });
+        if (!historicoSalvo) return responderErro(res, 404, "Animal não encontrado.");
 
         return res.status(201).json({
             success: true,
@@ -104,8 +113,9 @@ function formatarDocumento(doc) {
     const { _id, ...resto } = doc;
 
     return {
+        ...resto,
         id: _id.toString(),
-        ...resto
+        peso_pesagem: pesoDaPesagem(doc)
     };
 }
 

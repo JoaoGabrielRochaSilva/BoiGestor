@@ -7,7 +7,8 @@ const historicoDAO = require("../models/historicoDAO");
 const relatorioDAO = require("../models/relatorioDAO");
 const sessaoDAO = require("../models/sessaoDAO");
 const usuarioDAO = require("../models/usuarioDAO");
-const { finalidadeAnimal, montarRelatorio, pesagensPorAnimal } = require("../services/relatorioService");
+const { montarRelatorio, pesagensPorAnimal } = require("../services/relatorioService");
+const { finalidadeAnimal, tipoDeCadastro } = require("../utils/tipoAnimal");
 
 const usuarioId = new ObjectId().toString();
 const loteId = new ObjectId().toString();
@@ -28,12 +29,15 @@ function registro(tipo, data, campos) {
     return { tipo, data, alvo_id: animalId, ...campos };
 }
 
-test("classifica tipos conhecidos e permite corrigir a finalidade sem alterar o tipo original", () => {
+test("deriva a finalidade do tipo, com compatibilidade para cadastros legados", () => {
     assert.equal(finalidadeAnimal({ tipo: " Terminação " }), "engorda");
     assert.equal(finalidadeAnimal({ tipo: "Vaca leiteira" }), "leite");
     assert.equal(finalidadeAnimal({ tipo: "Reprodutor" }), "reprodutor");
     assert.equal(finalidadeAnimal({ tipo: "Matriz" }), null);
-    assert.equal(finalidadeAnimal({ tipo: "Corte", relatorio: { finalidade: "leite" } }), "leite");
+    assert.equal(finalidadeAnimal({ tipo: "Corte", relatorio: { finalidade: "leite" } }), "engorda");
+    assert.equal(finalidadeAnimal({ tipo: "Leiteira", relatorio: { finalidade: "reprodutor" } }), "leite");
+    assert.equal(tipoDeCadastro("leiteira"), "Leiteira");
+    assert.equal(tipoDeCadastro("Matriz"), null);
 });
 
 test("engorda usa pesagens em dias distintos e desconsidera edições que não mudaram o peso", () => {
@@ -45,6 +49,8 @@ test("engorda usa pesagens em dias distintos e desconsidera edições que não m
         { boi_id: animalId, data_alteracao: new Date("2026-11-03T13:00:00Z"),
             dados_antigos: { peso: 360 }, dados_novos: { peso: 360 } },
         { boi_id: animalId, peso: 384, data_alteracao: new Date(fim), data_registro: fim },
+        { boi_id: animalId, tipo_registro: "edicao", data_alteracao: new Date(fim),
+            dados_antigos: { peso: 384 }, dados_novos: { peso: 400 } },
         { boi_id: terceiroId, peso: 346, data_alteracao: new Date(fim) }
     ];
     const pesagens = pesagensPorAnimal(historico, inicio, fim, "America/Sao_Paulo");
@@ -148,9 +154,12 @@ test("API delimita consultas e lançamentos a animais e lotes da sessão", async
         assert.equal(usuario, usuarioId);
         return id === animalId ? boi : null;
     });
-    t.mock.method(boiDAO, "atualizar", async (id, usuario) => {
+    const salvarPerfil = t.mock.method(boiDAO, "salvarPerfilRelatorio", async (id, usuario, tipo, perfil) => {
+        assert.equal(id.toString(), animalId);
         assert.equal(usuario, usuarioId);
-        return { matchedCount: Number(id === animalId) };
+        assert.equal(tipo, "Recria");
+        assert.equal(perfil.finalidade, "engorda");
+        return { matchedCount: 1 };
     });
     t.mock.method(relatorioDAO, "listarLotes", async usuario => {
         assert.equal(usuario, usuarioId);
@@ -184,7 +193,9 @@ test("API delimita consultas e lançamentos a animais e lotes da sessão", async
     assert.equal((await fetch(url + consulta({ animal: terceiroId }), { headers })).status, 404);
     assert.equal((await fetch(url + consulta({ lote: terceiroId }), { headers })).status, 404);
     assert.equal((await put("/animais/" + terceiroId, { finalidade: "engorda" })).status, 404);
-    assert.equal((await put("/animais/" + animalId, { finalidade: "leite", loteId })).status, 404);
+    assert.equal((await put("/animais/" + animalId, { finalidade: "leite", loteId })).status, 400);
+    assert.equal((await put("/animais/" + animalId, { loteId })).status, 200);
+    assert.equal(salvarPerfil.mock.callCount(), 1);
     for (const alvoId of [terceiroId, animalId]) {
         const status = alvoId === terceiroId ? 404 : 400;
         assert.equal((await put("/registros", { tipo: "leite", alvoId, data: inicio, valor: 15 })).status, status);

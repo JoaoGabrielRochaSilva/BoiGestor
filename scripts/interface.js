@@ -454,15 +454,49 @@ function EditaRemove(id, event) {
     document.addEventListener("click", () => menu.classList.add("oculto"), { once: true });
 }
 
-//Preenche o formulário de edição com os dados do boi selecionado
-function editarTela() {
-    document.getElementById("nomeEdite").value = animalSelecionado.nome;
-    document.getElementById("idEdite").value = animalSelecionado.ID;
-    document.getElementById("raçaEdite").value = animalSelecionado.raca;
-    document.getElementById("tipoEdite").value = animalSelecionado.tipo;
-    document.getElementById("pesoEdite").value = animalSelecionado.peso;
-    document.getElementById("alimentacaoEdite").value = animalSelecionado.alimentacao;
-    document.getElementById("producaoEdite").value = animalSelecionado.producao;
+let pesoEmEdicao;
+let consultaEdicao;
+
+async function editarTela() {
+    const animal = animalSelecionado;
+    if (!animal) return;
+
+    const consulta = Symbol();
+    consultaEdicao = consulta;
+    pesoEmEdicao = null;
+    const dialog = document.getElementById("editarModal");
+    const botao = document.getElementById("btnSalvarEdicao");
+    const campoPeso = document.getElementById("pesoEdite");
+    const campoTipo = document.getElementById("tipoEdite");
+
+    document.getElementById("nomeEdite").value = animal.nome;
+    document.getElementById("idEdite").value = animal.ID;
+    document.getElementById("raçaEdite").value = animal.raca;
+    campoTipo.querySelector("[data-tipo-legado]")?.remove();
+    if (![...campoTipo.options].some(opcao => opcao.value === animal.tipo)) {
+        const opcao = new Option(animal.tipo, animal.tipo);
+        opcao.dataset.tipoLegado = "";
+        campoTipo.add(opcao);
+    }
+    campoTipo.value = animal.tipo;
+    campoPeso.value = "";
+    campoPeso.disabled = true;
+    botao.disabled = true;
+
+    try {
+        const historico = await buscarHistoricoAnimal(animal.id);
+        if (consultaEdicao !== consulta) return;
+        const ultima = historico.find(registro => Number.isFinite(registro.peso_pesagem));
+        const peso = ultima?.peso_pesagem ?? Number(animal.peso);
+        pesoEmEdicao = { animalId: animal.id, pesagemId: ultima?.id ?? null, peso };
+        campoPeso.value = peso;
+        campoPeso.disabled = false;
+        botao.disabled = false;
+    } catch {
+        if (consultaEdicao === consulta && dialog.open) {
+            notificarTexto("Erro ao carregar a última pesagem", "Feche e abra a edição novamente.", 2, dialog);
+        }
+    }
 }
 
 //Graficos armazenados
@@ -528,9 +562,12 @@ async function linhaDoTempo() {
 
             const descricao = document.createElement("span");
             descricao.className = "historico-descricao";
-            descricao.textContent = registro.tipo_registro === "manual"
-                ? "Pesagem registrada."
-                : "Dados do animal foram editados.";
+            if (Number.isFinite(registro.peso_pesagem)) {
+                const peso = registro.peso_pesagem.toLocaleString("pt-BR") + " kg";
+                descricao.textContent = registro.peso_corrigido_em ? "Pesagem corrigida · " + peso : "Pesagem · " + peso;
+            } else {
+                descricao.textContent = "Dados do animal foram editados.";
+            }
 
             item.append(data, descricao);
             lista.append(item);
@@ -539,7 +576,8 @@ async function linhaDoTempo() {
         divHistorico.replaceChildren(lista);
 
         // Renderiza o gráfico
-        renderizarGraficoLinhaTempo([...historico].reverse());
+        const pesagens = historico.filter(registro => Number.isFinite(registro.peso_pesagem)).reverse();
+        if (pesagens.length) renderizarGraficoLinhaTempo(pesagens);
 
     } catch (error) {
         console.error("Erro ao carregar histórico:", error);
@@ -580,9 +618,7 @@ function renderizarGraficoLinhaTempo(historico) {
 
     const labels = historico.map(registro => formatarDataHistorico(registro));
     
-    const dados = historico.map(reg => {
-        return reg.peso ? reg.peso : (reg.dados_novos && reg.dados_novos.peso ? reg.dados_novos.peso : 0);
-    });
+    const dados = historico.map(registro => registro.peso_pesagem);
 
     // Salva a nova instância na variável global
     window.graficoLinhaTempoInstancia = new Chart(canvasGrafico, {
