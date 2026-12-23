@@ -1,26 +1,26 @@
-const { responderErro } = require("../middlewares/erros");
+const { responderErro, registrarFalha } = require("../middlewares/erros");
 const { ObjectId } = require("mongodb");
 
-const { executarTransacao } = require("../config/database");
 const boiDAO = require("../models/boiDAO");
-const historicoDAO = require("../models/historicoDAO");
-const vacinacaoDAO = require("../models/vacinacaoDAO");
+const rebanhoService = require("../services/rebanhoService");
+const { tipoDeCadastro } = require("../utils/tipoAnimal");
+const { dataCivilNoFuso } = require("../utils/pesagens");
 
 // Valida os dados comuns ao cadastro e à edição, sem confiar na conta enviada pelo formulário.
-function validarAnimal(corpo) {
+function validarAnimal(corpo, { exigirPeso = true } = {}) {
     const { nome, ID, raca, tipo, peso, alimentacao, producao, vacina } = corpo || {};
     if ([nome, raca, tipo].some(campo => typeof campo !== "string" || !campo.trim()) ||
-        !["number", "string"].includes(typeof ID) || !String(ID).trim() ||
-        !["number", "string"].includes(typeof peso) || !String(peso).trim()) {
+        !["number", "string"].includes(typeof ID) || !String(ID).trim()) {
         return { erro: "Preencha todos os campos obrigatórios." };
     }
 
-    const pesoNumerico = Number(peso);
-    if (!Number.isFinite(pesoNumerico) || pesoNumerico <= 0) {
+    const informarPeso = exigirPeso || peso !== undefined;
+    const pesoNumerico = ["number", "string"].includes(typeof peso) ? Number(peso) : NaN;
+    if (informarPeso && (!Number.isFinite(pesoNumerico) || pesoNumerico <= 0)) {
         return { erro: "O peso deve ser um número maior que zero." };
     }
 
-    if ([alimentacao, producao, vacina].some(valor => valor !== undefined && valor !== null && typeof valor !== "string")) {
+    if ([alimentacao, producao, vacina].some(valor => valor != null && typeof valor !== "string")) {
         return { erro: "Informe valores de texto para alimentação, produção e vacina." };
     }
 
@@ -30,10 +30,10 @@ function validarAnimal(corpo) {
             ID: String(ID).trim(),
             raca: raca.trim(),
             tipo: tipo.trim(),
-            peso: pesoNumerico,
-            alimentacao: alimentacao || "Normal",
-            producao: producao || "Normal",
-            ...(vacina === undefined ? {} : { vacina })
+            ...(informarPeso ? { peso: pesoNumerico } : {}),
+            ...(alimentacao != null ? { alimentacao } : {}),
+            ...(producao != null ? { producao } : {}),
+            ...(vacina !== undefined ? { vacina } : {})
         }
     };
 }
@@ -43,19 +43,28 @@ async function cadastrar(req, res) {
         const { erro, campos } = validarAnimal(req.body);
         if (erro) return responderErro(res, 400, erro);
 
-        const existente = await boiDAO.buscarPorIDAnimal(campos.ID, req.usuarioId);
-        if (existente) {
-            return responderErro(res, 409, `Já existe um animal cadastrado com o ID ${campos.ID}.`);
-        }
+        campos.tipo = tipoDeCadastro(campos.tipo);
+        if (!campos.tipo) return responderErro(res, 400, "Selecione Engorda, Leiteira ou Reprodutor.");
 
-        const boi = await boiDAO.cadastrar({ ...campos, usuario_id: req.usuarioId });
+        const { fuso = "UTC" } = req.body;
+        let dataRegistro;
+        try {
+            if (typeof fuso === "string" && fuso.length <= 80) dataRegistro = dataCivilNoFuso(new Date(), fuso);
+        } catch (erro) {
+            if (!(erro instanceof RangeError)) throw erro;
+        }
+        if (!dataRegistro) return responderErro(res, 400, "Informe um fuso horário válido.");
+
+        const resultado = await rebanhoService.cadastrar(campos, dataRegistro, req.usuarioId);
+        if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem);
+
         return res.status(201).json({
             success: true,
             message: "Animal cadastrado com sucesso!",
-            boi: formatarDocumento(boi)
+            boi: formatarDocumento(resultado.boi)
         });
     } catch (erro) {
-        console.error("Erro ao cadastrar animal:", erro);
+        registrarFalha("Erro ao cadastrar animal:", erro);
         return responderErro(res, 500, "Não foi possível cadastrar o animal.");
     }
 }
@@ -65,44 +74,28 @@ async function listar(req, res) {
         const bois = await boiDAO.listar(req.usuarioId);
         return res.status(200).json(bois.map(formatarDocumento));
     } catch (erro) {
-        console.error("Erro ao listar animais:", erro);
+        registrarFalha("Erro ao listar animais:", erro);
         return responderErro(res, 500, "Não foi possível listar os animais.");
     }
 }
 
-// Salva o cadastro e seu registro histórico como uma única operação.
+// Uma correção de peso mantém a data e a identificação da última pesagem.
 async function atualizar(req, res) {
     try {
         const { id } = req.params;
         if (!ObjectId.isValid(id)) return responderErro(res, 400, "ID do animal inválido.");
 
-        const { erro, campos } = validarAnimal(req.body);
+        const { erro, campos } = validarAnimal(req.body, { exigirPeso: false });
         if (erro) return responderErro(res, 400, erro);
 
-        const resultado = await executarTransacao(async session => {
-            const boiAntigo = await boiDAO.buscarPorId(id, req.usuarioId, session);
-            if (!boiAntigo) return { status: 404, mensagem: "Animal não encontrado." };
+        const { pesagemId, pesoAnterior } = req.body;
+        if (pesagemId !== undefined && ((pesagemId !== null &&
+            (typeof pesagemId !== "string" || !ObjectId.isValid(pesagemId))) ||
+            typeof pesoAnterior !== "number" || !Number.isFinite(pesoAnterior) || campos.peso === undefined)) {
+            return responderErro(res, 400, "Confira a pesagem que deseja corrigir.");
+        }
 
-            const existente = await boiDAO.buscarPorIDAnimal(campos.ID, req.usuarioId, session);
-            if (existente && !existente._id.equals(boiAntigo._id)) {
-                return { status: 409, mensagem: `Já existe um animal cadastrado com o ID ${campos.ID}.` };
-            }
-
-            const alteracao = await boiDAO.atualizar(boiAntigo._id, req.usuarioId, campos, session);
-            if (!alteracao.matchedCount) return { status: 404, mensagem: "Animal não encontrado." };
-
-            const boi = { ...boiAntigo, ...campos };
-            await historicoDAO.registrar({
-                boi_id: boiAntigo._id.toString(),
-                usuario_id: req.usuarioId,
-                data_alteracao: new Date(),
-                dados_antigos: boiAntigo,
-                dados_novos: boi
-            }, session);
-
-            return { boi };
-        });
-
+        const resultado = await rebanhoService.atualizar(id, campos, { pesagemId, pesoAnterior }, req.usuarioId);
         if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem);
         return res.status(200).json({
             success: true,
@@ -110,7 +103,7 @@ async function atualizar(req, res) {
             boi: formatarDocumento(resultado.boi)
         });
     } catch (erro) {
-        console.error("Erro ao atualizar animal:", erro);
+        registrarFalha("Erro ao atualizar animal:", erro);
         return responderErro(res, 500, "Não foi possível atualizar o animal.");
     }
 }
@@ -121,27 +114,19 @@ async function remover(req, res) {
         const { id } = req.params;
         if (!ObjectId.isValid(id)) return responderErro(res, 400, "ID do animal inválido.");
 
-        const boiId = new ObjectId(id);
-        const removido = await executarTransacao(async session => {
-            const resultado = await boiDAO.remover(boiId, req.usuarioId, session);
-            if (!resultado.deletedCount) return false;
-
-            await vacinacaoDAO.cancelarPendenciasAnimal(boiId, req.usuarioId, session);
-            return true;
-        });
-
+        const removido = await rebanhoService.remover(new ObjectId(id), req.usuarioId);
         if (!removido) return responderErro(res, 404, "Animal não encontrado.");
         return res.status(200).json({ success: true, message: "Animal removido com sucesso!" });
     } catch (erro) {
-        console.error("Erro ao remover animal:", erro);
+        registrarFalha("Erro ao remover animal:", erro);
         return responderErro(res, 500, "Não foi possível remover o animal.");
     }
 }
 
 // Converte o identificador do MongoDB para o formato da interface.
 function formatarDocumento(doc) {
-    const { _id, ...resto } = doc;
-    return { ...resto, id: _id.toString() };
+    const { _id, ultima_pesagem_id, revisao_vinculos, ...dados } = doc;
+    return { ...dados, id: _id.toString() };
 }
 
 module.exports = { listar, cadastrar, atualizar, remover };

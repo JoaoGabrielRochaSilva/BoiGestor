@@ -20,29 +20,21 @@ async function login() {
     const mensagemPadrao = "Não foi possível realizar o login.";
 
     try {
-        const resposta = await fetch(`${API_BASE_URL}/auth/login`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ usuario: usuario.value.trim(), senha: senha.value })
+        const resultado = await requisitarJson("/auth/login", {
+            metodo: "POST", dados: { usuario: usuario.value.trim(), senha: senha.value },
+            autenticada: false, mensagem: mensagemPadrao
         });
-        const resultado = await resposta.json();
-
-        if (resposta.ok && resultado.success && resultado.token && resultado.usuario?.id) {
-            localStorage.setItem("usuario_id", resultado.usuario.id);
-            localStorage.setItem("sessao_vacinacao", resultado.token);
-            localStorage.setItem("logado", "true");
-            window.location.href = "../index.html";
-            return;
+        if (!resultado.success || typeof resultado.token !== "string" || !resultado.usuario?.id) {
+            throw new Error(mensagemPadrao);
         }
 
-        mensagem.textContent = resultado.message || mensagemPadrao;
-    } catch {
-        mensagem.textContent = mensagemPadrao;
+        localStorage.setItem("sessao_vacinacao", resultado.token);
+        window.location.href = "../index.html";
+    } catch (erro) {
+        mostrarErroAutenticacao(erro.message);
     } finally {
         botao.disabled = false;
     }
-
-    aparecerAnimado(mensagem);
 }
 
 function limparSessaoLocal() {
@@ -57,18 +49,11 @@ async function loginOut() {
         const mensagemPadrao = "Não foi possível encerrar a sessão. Tente novamente.";
 
         try {
-            const resposta = await requisitarComSessao("/auth/logout", {
-                method: "POST",
-                signal: AbortSignal.timeout(5000)
+            await requisitarJson("/auth/logout", {
+                metodo: "POST", signal: AbortSignal.timeout(5000), mensagem: mensagemPadrao
             });
-
-            if (!resposta.ok) {
-                const resultado = await resposta.json();
-                notificarTexto("Erro ao sair", resultado.message || mensagemPadrao, 2);
-                return;
-            }
-        } catch {
-            notificarTexto("Erro ao sair", mensagemPadrao, 2);
+        } catch (erro) {
+            notificarTexto("Erro ao sair", erro.message, 2);
             return;
         }
     }

@@ -384,6 +384,16 @@ div.linha-tempo-container > button {
 }
 
 
+#graficosLinhaTempo {
+    position: relative;
+    height: 300px;
+    margin-top: 20px;
+}
+
+.linha-tempo-container {
+    margin-bottom: 15px;
+}
+
 .lista-historico {
     list-style: none;
     padding: 10px 10px 10px 0;
@@ -571,7 +581,7 @@ div#visaoGeral > div > p > span {
     border-radius: 12px;
 }
 
-div#graficos, div#graficosRelatorio {
+div#graficos {
     margin-top: 30px;
     display: flex;
     justify-content: center;
@@ -580,7 +590,7 @@ div#graficos, div#graficosRelatorio {
     gap: 25px;
 }
 
-div#graficos > .card-grafico, div#graficosRelatorio > .card-grafico {
+div#graficos > .card-grafico {
     width: 45%;
     position: relative;
     height: 300px;
@@ -593,7 +603,7 @@ div#graficos > .card-grafico, div#graficosRelatorio > .card-grafico {
     transition: 0.4s ease-in-out;
 }
 
-div#graficos > .card-grafico:hover, div#graficosRelatorio > .card-grafico:hover {
+div#graficos > .card-grafico:hover {
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.356);
     transform: translateY(-8px);
 }
@@ -603,6 +613,37 @@ div#graficos > .card-grafico:hover, div#graficosRelatorio > .card-grafico:hover 
     height: 100% !important;
     display: block;
 }
+#cardMetasPainel {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+}
+
+#cardMetasPainel h3 {
+    color: #666;
+    font-size: 1.25rem;
+}
+
+.periodo-metas-painel,
+#mensagemMetasPainel {
+    color: #50665a;
+    font-size: 0.875rem;
+}
+
+.periodo-metas-painel {
+    margin: 4px 0 8px;
+}
+
+#mensagemMetasPainel {
+    margin: auto 0;
+}
+
+#areaGraficoMetasPainel {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
+
 /*=============================================*/
 
 /*=========== Configurações da div que vai aparecer o resumo geral na vacinação ===========*/
@@ -929,7 +970,7 @@ select:focus {
     resize: vertical;
 }
 
-dialog > form >  p#add {
+dialog > form > .acoes-formulario-animal {
     width: 100%;
 }
 
@@ -941,7 +982,24 @@ dialog > form > p > label {
     font-weight: 550;
 }
 
-dialog > form > p > button {
+#pesoEdite {
+    margin-bottom: 0;
+}
+
+dialog .ajuda-campo {
+    display: block;
+    margin: 4px 2px 0;
+    color: #50665a;
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+dialog .ajuda-campo:empty {
+    display: none;
+}
+
+dialog > form > p > button,
+dialog.dialog-relatorio > form > button[type="submit"] {
     width: 100%;
     padding: 14px;
     border: none;
@@ -954,16 +1012,17 @@ dialog > form > p > button {
     transition: 0.4s;
 }
 
-dialog > form > p > button:hover {
+dialog > form > p > button:hover,
+dialog.dialog-relatorio > form > button[type="submit"]:not(:disabled):hover {
     cursor: pointer;
     background-color: #2d5a46;
 }
 
-dialog#filterAnimais > form > p:last-child {
+dialog.dialog-filtro-tabela > form > p:last-child {
     width: 100%;
 }
 
-dialog#filterAnimais > form > p > button {
+dialog.dialog-filtro-tabela > form > p > button {
     width: 150px;
     padding: 14px;
     margin-top: 20px;
@@ -978,15 +1037,15 @@ dialog#filterAnimais > form > p > button {
     transition: 0.4s;
 }
 
-dialog#filterAnimais > form > p > button:hover {
+dialog.dialog-filtro-tabela > form > p > button:hover {
     background-color: #215a3f;
 }
 
-dialog#filterAnimais > form > p > button:last-child {
+dialog.dialog-filtro-tabela > form > p > button:last-child {
     background-color: #E69200;  
 }
 
-dialog#filterAnimais > form > p > button:last-child:hover {
+dialog.dialog-filtro-tabela > form > p > button:last-child:hover {
     background-color: #c77e01; 
 }
 /*=============================================*/
@@ -1057,11 +1116,6 @@ div.mensagem.mensagemDesativa {
 /*=========== Configurações da imagen principal do site ===========*/
 div#imgPainel {
     background-image: url(../imagens/imglogin.jpg);
-}
-
-div#imgRelatorio {
-    margin-top: 20px;
-    background-image: url(../imagens/RebanhoMarrom.jpg);
 }
 
 div#imgAnimais,
@@ -1135,10 +1189,14 @@ div.divtable > p {
 }
 
 div.divtable > button {
-    width: 100px;
-    display: block;
     margin-left: auto;
     margin-right: 15px;
+}
+
+div.divtable > button,
+#Relatório .relatorio-controles-tabela > button {
+    width: 100px;
+    display: block;
     padding: 12px;
     border: none;
     border-radius: 12px;
@@ -1151,7 +1209,8 @@ div.divtable > button {
     transition: 0.4s;
 }
 
-div.divtable > button:hover {
+div.divtable > button:hover,
+#Relatório .relatorio-controles-tabela > button:not(:disabled):hover {
     cursor: pointer;
     background-color: #3C775C;
     box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.356);

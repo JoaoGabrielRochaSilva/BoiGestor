@@ -10,16 +10,14 @@ $(window).ready(function() {
 
     const acoes = new Map(Object.entries({
         loginOut, encolherMenu, adicionar, editarTela, linhaDoTempo,
-        Salvar, removerAnimal, aplicarFiltro, limparFiltro
+        salvarEdicaoAnimal, removerAnimal, aplicarFiltro, limparFiltro
     }));
     for (const botao of document.querySelectorAll("button[data-acao]")) {
         const acao = acoes.get(botao.dataset.acao);
         if (acao) botao.addEventListener("click", () => acao(botao));
     }
 
-    let logado = localStorage.getItem("logado");
-
-    if (logado !== "true") {
+    if (!obterTokenSessao()) {
         window.location.href = "Login/login.html";
     } else {
         // Abre direto na parte painel e inicia o sistema
@@ -32,8 +30,6 @@ $(window).ready(function() {
 // Principal função de navegação do site
 function clicou(botao) {
     mostraDiv(botao);
-    let divtab;
-    let idTable;
 
     if (botao == "Painel") {
         montarResumoGeral();
@@ -48,13 +44,8 @@ function clicou(botao) {
         return;
 
     } else if (botao == "Relatório") {
-        montarGraficosRelatorio();
-
-        divtab = montarTabela(2, `<h1>Relatório de Desempenho</h1><p>Alimentação e produção do rebanho</p> <button type="button" command="show-modal" commandfor="filterAnimais"><i class="fa-solid fa-filter"></i> Filtrar </button>`, bois);
-
-        $("#Relatório").children(".divtable").remove(); // Remove a tabela para manter ela atualizada
-        $("#Relatório").append(divtab);
-        idTable = "#tableRelatorio";
+        relatorioInterface.abrir();
+        return;
 
     } else if (botao == "Vacinação") {
         vacinacaoInterface.abrir();
@@ -68,6 +59,5 @@ function clicou(botao) {
     }else if (botao === 'perfilAnimal'){
         //talvez mostrar os dados do animal por meio de uma tabela?
     }
-    aparecerTabela(divtab, idTable);
 }
 

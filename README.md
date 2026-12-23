@@ -79,6 +79,8 @@ Acesse [http://localhost:3000](http://localhost:3000) para confirmar que a API e
 
 No VS Code, abra `Login/login.html` com o Live Server e clique em **Cadastre-se**. Preencha nome, e-mail, usuário e senha. Após o cadastro, a aplicação volta à tela de login para você entrar com a conta que acabou de criar.
 
+A configuração do projeto serve as páginas pelo Live Server sem injetar o script de recarga automática. Atualize a página manualmente após editar o front-end.
+
 O front-end usa a API local na porta 3000. Se você mudou a porta no `backend/.env`, ajuste a URL local em `scripts/config.js`.
 
 O cadastro exige um nome de usuário e um e-mail únicos. A comparação de e-mails ignora maiúsculas e minúsculas e remove espaços nas pontas do endereço informado. Antes de publicar em um banco que já tenha e-mails duplicados, resolva esses registros para que a API consiga criar o índice único na inicialização.

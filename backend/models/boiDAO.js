@@ -24,15 +24,19 @@ async function buscarPorIds(ids, usuarioId, session) {
     ).toArray();
 }
 
-async function buscarPorIDAnimal(idAnimal, usuarioId, session) {
+function buscarPorIDAnimal(idAnimal, usuarioId, session) {
+    const numeroLegado = Number(idAnimal);
+    const identificacoes = [idAnimal];
+    if (Number.isFinite(numeroLegado) && String(numeroLegado) === idAnimal) identificacoes.push(numeroLegado);
+
     return getDB().collection("bois").findOne(
-        { ID: idAnimal, ...filtroUsuario(usuarioId) },
+        { ID: { $in: identificacoes }, ...filtroUsuario(usuarioId) },
         { session }
     );
 }
 
-async function cadastrar(dados) {
-    const resultado = await getDB().collection("bois").insertOne(dados);
+async function cadastrar(dados, session) {
+    const resultado = await getDB().collection("bois").insertOne(dados, { session });
     return { _id: resultado.insertedId, ...dados };
 }
 
@@ -41,6 +45,24 @@ async function atualizar(id, usuarioId, dados, session) {
         { _id: new ObjectId(id), ...filtroUsuario(usuarioId) },
         { $set: dados },
         { session }
+    );
+}
+
+// Uma escrita no cadastro sincroniza lançamentos vinculados com sua remoção ou edição.
+function registrarVinculos(ids, usuarioId, session, campos) {
+    const atualizacao = { $inc: { revisao_vinculos: 1 } };
+    if (campos) atualizacao.$set = campos;
+    return getDB().collection("bois").updateMany(
+        { _id: { $in: ids }, ...filtroUsuario(usuarioId) },
+        atualizacao,
+        { session }
+    );
+}
+
+function salvarPerfilRelatorio(id, usuarioId, tipo, relatorio) {
+    return getDB().collection("bois").updateOne(
+        { _id: id, tipo, ...filtroUsuario(usuarioId) },
+        { $set: { relatorio } }
     );
 }
 
@@ -58,5 +80,7 @@ module.exports = {
     buscarPorIDAnimal,
     cadastrar,
     atualizar,
+    registrarVinculos,
+    salvarPerfilRelatorio,
     remover
 };
