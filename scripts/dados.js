@@ -21,16 +21,6 @@ function contarPorCampo(campo) {
     return contagem;
 }
 
-//Conta algum status de alimentação no rebanho
-function contAlimentacao(status) {
-    let total = 0;
-    for (const boi of bois) {
-        if (boi.alimentacao == status)
-            total++;
-    }
-    return total;
-}
-
 //Conta algum status de producao no rebanho
 function contProducao(status) {
     let total = 0;

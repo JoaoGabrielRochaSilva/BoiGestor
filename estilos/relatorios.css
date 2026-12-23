@@ -1,0 +1,292 @@
+#Relatório [hidden] {
+    display: none !important;
+}
+
+#Relatório {
+    --relatorio-verde: #27684a;
+    --relatorio-tinta: #24372c;
+    --relatorio-secundario: #50665a;
+    --relatorio-borda: #d8e3da;
+}
+
+.relatorio-filtros,
+.relatorio-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 10px;
+    margin: 16px 0;
+}
+
+.relatorio-filtros label {
+    flex: 1 1 132px;
+}
+
+#Relatório label {
+    display: grid;
+    gap: 5px;
+    color: var(--relatorio-tinta);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+#Relatório input,
+#Relatório select {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    max-width: none;
+    height: auto;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--relatorio-borda);
+    border-radius: 8px;
+    background: white;
+    color: var(--relatorio-tinta);
+    font: inherit;
+    font-weight: 400;
+}
+
+#Relatório button {
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--relatorio-borda);
+    border-radius: 8px;
+    background: white;
+    color: var(--relatorio-verde);
+    font: inherit;
+    font-size: .875rem;
+    font-weight: 700;
+}
+
+#Relatório button:not(:disabled):hover {
+    cursor: pointer;
+    background: #e7f2e9;
+}
+
+#Relatório button:disabled {
+    opacity: .55;
+}
+
+#Relatório button.relatorio-primario {
+    border-color: var(--relatorio-verde);
+    background: var(--relatorio-verde);
+    color: white;
+}
+
+#Relatório button.relatorio-primario:not(:disabled):hover {
+    background: #1b5138;
+}
+
+.relatorio-mensagem {
+    margin: 10px 0;
+    color: var(--relatorio-secundario);
+}
+
+.relatorio-mensagem:empty {
+    display: none;
+}
+
+.relatorio-paineis {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.relatorio-painel {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--relatorio-borda);
+    border-radius: 12px;
+    background: white;
+    color: var(--relatorio-tinta);
+}
+
+.relatorio-cabecalho {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: start;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.relatorio-cabecalho h3,
+.relatorio-detalhe h3 {
+    font-size: 1rem;
+}
+
+.relatorio-cabecalho p,
+.relatorio-nota {
+    margin-top: 4px;
+    color: var(--relatorio-secundario);
+    font-size: .84rem;
+    line-height: 1.45;
+}
+
+.relatorio-grafico {
+    position: relative;
+    height: 150px;
+    margin: 12px 0 6px;
+}
+
+.relatorio-destaque,
+.relatorio-total,
+.relatorio-situacao {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 7px;
+    background: #eef3ed;
+    color: var(--relatorio-secundario);
+    font-size: .8rem;
+}
+
+.relatorio-destaque,
+.relatorio-situacao-meta {
+    background: #e3f0e6;
+    color: #215d40;
+}
+
+.relatorio-situacao-atencao {
+    background: #fff1d6;
+    color: #795013;
+}
+
+.relatorio-icone {
+    color: var(--relatorio-verde);
+}
+
+.relatorio-trato {
+    display: grid;
+    gap: 11px;
+    margin: 16px 0;
+}
+
+.relatorio-trato > div {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px 10px;
+}
+
+.relatorio-faixa {
+    grid-column: 1 / -1;
+    height: 7px;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #eef3ed;
+}
+
+.relatorio-faixa span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--relatorio-verde);
+}
+
+.relatorio-trato > div:first-child .relatorio-faixa span {
+    background: #8cad97;
+}
+
+.relatorio-trato dd,
+.relatorio-tabela {
+    font-variant-numeric: tabular-nums;
+}
+
+.relatorio-rolagem {
+    overflow-x: auto;
+}
+
+#Relatório .relatorio-tabela {
+    width: 100%;
+    min-width: 0;
+    border-collapse: collapse;
+    font-size: .875rem;
+}
+
+.relatorio-tabela th,
+.relatorio-tabela td {
+    border-bottom: 1px solid var(--relatorio-borda);
+    padding: 9px 7px;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.relatorio-tabela th {
+    color: var(--relatorio-secundario);
+    font-size: .8rem;
+}
+
+#Relatório .relatorio-tabela tbody td {
+    padding: 9px 7px !important;
+}
+
+.relatorio-tabela tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+#Relatório .relatorio-link {
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.relatorio-tabela small {
+    display: block;
+    color: var(--relatorio-secundario);
+    line-height: 1.4;
+}
+
+#Relatório .dialog-relatorio {
+    width: min(520px, calc(100% - 24px));
+    max-height: calc(100% - 24px);
+    color: var(--relatorio-tinta);
+}
+
+#Relatório .dialog-relatorio > button:first-child {
+    min-height: 30px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+}
+
+#Relatório .dialog-relatorio form {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+
+#Relatório .dialog-relatorio form > button {
+    justify-self: end;
+}
+
+#Relatório .dialog-relatorio .relatorio-mensagem {
+    width: auto;
+}
+
+#Relatório .relatorio-detalhe {
+    width: min(650px, calc(100% - 24px));
+}
+
+.relatorio-detalhe section {
+    margin-top: 16px;
+}
+
+#abrirHistoricoTratoRelatorio {
+    margin-top: 10px;
+}
+
+@media (max-width: 700px) {
+    .relatorio-paineis {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 540px) {
+    .relatorio-tabela .relatorio-coluna-secundaria {
+        display: none;
+    }
+}
