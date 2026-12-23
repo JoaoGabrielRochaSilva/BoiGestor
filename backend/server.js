@@ -10,7 +10,7 @@ require("dotenv").config();
 
 const express = require("express");
 const { configurarSeguranca } = require("./middlewares/seguranca");
-const { rotaNaoEncontrada, tratarErroHttp } = require("./middlewares/erros");
+const { registrarFalha, rotaNaoEncontrada, tratarErroHttp } = require("./middlewares/erros");
 
 const { conectarBanco } = require("./config/database");
 
@@ -20,6 +20,8 @@ const usuarioRoutes = require("./routes/usuarioRoutes");
 const authRoutes = require("./routes/authRoutes");
 const historicoRoutes = require("./routes/historicoRoutes");
 const vacinacaoRoutes = require("./routes/vacinacaoRoutes");
+const relatorioRoutes = require("./routes/relatorioRoutes");
+const relatorioDAO = require("./models/relatorioDAO");
 const usuarioDAO = require("./models/usuarioDAO");
 const vacinacaoDAO = require("./models/vacinacaoDAO");
 const sessaoDAO = require("./models/sessaoDAO");
@@ -58,6 +60,7 @@ app.use("/api/auth", authRoutes);
 // Rotas do histórico.
 app.use("/api/historico", historicoRoutes);
 app.use("/api/vacinacao", vacinacaoRoutes);
+app.use("/api/relatorios", relatorioRoutes);
 
 app.use(rotaNaoEncontrada);
 app.use(tratarErroHttp);
@@ -69,6 +72,7 @@ async function iniciarServidor() {
         await Promise.all([
             usuarioDAO.prepararColecao(),
             vacinacaoDAO.prepararColecoes(),
+            relatorioDAO.prepararColecoes(),
             sessaoDAO.prepararColecao()
         ]);
 
@@ -77,7 +81,7 @@ async function iniciarServidor() {
         });
 
     } catch (erro) {
-        console.error("Erro ao iniciar o servidor:", erro);
+        registrarFalha("Erro ao iniciar o servidor", erro);
         process.exit(1);
     }
 }

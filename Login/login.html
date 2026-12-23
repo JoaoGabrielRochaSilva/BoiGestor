@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
-  <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data:; connect-src 'self' https://boigestor-backend.onrender.com http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-src https://app.powerbi.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data:; connect-src 'self' https://boigestor-backend.onrender.com http://localhost:* http://127.0.0.1:*; frame-src https://app.powerbi.com; object-src 'none'; base-uri 'none'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login-Boi Gestor</title>
 
@@ -11,12 +11,9 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous">
     <script src="../lib/jquerry.js"></script>
 
-    <!-- 🔥 CONFIGURAÇÃO DA API (MongoDB via backend) -->
     <script src="../scripts/config.js"></script>
 
-    <!-- seus scripts -->
-    <script src="../scripts/interface.js"></script>
-    <script src="../scripts/usuarios.js"></script>
+    <script src="../scripts/notificacoes.js"></script>
     <script src="../scripts/login.js" defer></script>
 </head>
 <body>
@@ -32,9 +29,7 @@
             <img src="../imagens/Logo de Boi Gestor__.png" alt="Boi Gestor">
             <h1>Bem-Vindo ao <span>Boi Gestor</span></h1>
             <h2>Entre na sua conta para gerenciar seu rebanho</h2>
-            <div id="mensagem" role="alert">
-                Usuário ou senha incorretos
-            </div>
+            <div id="mensagem" role="alert"></div>
             <p>
                 <label for="user">Usuário</label>
                 <input type="text" name="user" id="user" autocomplete="username" placeholder="Digite seu usuário">

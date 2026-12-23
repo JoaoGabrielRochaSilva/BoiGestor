@@ -85,7 +85,6 @@ function mostrarTabelaRebanho(aba, filtro = null) {
     filtroRebanho = filtro;
     const animais = filtro ? Filtrar(bois, filtro) : bois;
     const divtab = montarTabela(
-        1,
         `<h1>Animais Cadastrados</h1>
         <p>${animais.length} animais no rebanho</p>
         <button type="button" command="show-modal" commandfor="filterAnimais">
@@ -102,7 +101,7 @@ function mostrarTabelaRebanho(aba, filtro = null) {
 // Atualiza a aba após o cadastro, a edição ou a remoção de um animal.
 async function atualizarTabela() {
     const [sessaoValida] = await Promise.all([carregarBois(), carregarResumoVacinacao()]);
-    if (sessaoValida === false) return;
+    if (sessaoValida !== true) return;
 
     const aba = QualAba();
     if (aba === "Painel") {
@@ -162,56 +161,22 @@ function montarTabelaAnimais(animais) {
     return tabela;
 }
 
-// Insere os dados do Relatório como texto e mantém os indicadores de desempenho.
-function montarTabelaRelatorio(animais) {
-    const tabela = document.createElement("table");
-    tabela.id = "tableRelatorio";
-    tabela.innerHTML = `<thead><tr>
-        <th>NOME</th><th>ID</th><th>RAÇA</th><th>ALIMENTAÇÃO</th><th>PRODUÇÃO</th>
-    </tr></thead>`;
-    const corpo = tabela.createTBody();
-    const cores = new Map([
-        ["Acima do Normal", "span-verde"],
-        ["Abaixo do Normal", "span-vermelho"]
-    ]);
+// Monta a tabela compartilhada pelo Painel e pela aba Animais.
+function montarTabela(htmlheader, bois) {
+    const conteudo = document.createElement("div");
+    const secao = document.createElement("div");
+    secao.innerHTML = htmlheader;
 
-    for (const animal of animais) {
-        const linha = corpo.insertRow();
-        linha.insertCell().textContent = animal.nome;
-        linha.insertCell().textContent = `#${animal.ID}`;
-        linha.insertCell().textContent = animal.raca;
-        for (const valor of [animal.alimentacao, animal.producao]) {
-            const etiqueta = document.createElement("span");
-            etiqueta.className = cores.get(valor) || "span-cinza";
-            etiqueta.textContent = valor || "—";
-            linha.insertCell().append(etiqueta);
-        }
-    }
+    conteudo.append(montarTabelaAnimais(bois));
+    // A biblioteca recria as linhas ao ordenar ou paginar a tabela.
+    conteudo.addEventListener("click", evento => {
+        const linha = evento.target.closest("tr[data-boi-id]");
+        if (linha) EditaRemove(linha.dataset.boiId, evento);
+    });
 
-    return tabela;
-}
-
-// Monta diferentes tipos de tabela
-function montarTabela(tipo, htmlheader, bois) {
-    let divTable = document.createElement("div"); // Cria a div que vai receber a tabela
-    let header = document.createElement("div"); // Cria a div que vai receber o header e a tabela
-    header.innerHTML = htmlheader;
-
-    // Tabela Painel e Animais
-    if (tipo == 1) {
-        divTable.append(montarTabelaAnimais(bois));
-        // A biblioteca recria as linhas ao ordenar ou paginar a tabela.
-        divTable.addEventListener("click", evento => {
-            const linha = evento.target.closest("tr[data-boi-id]");
-            if (linha) EditaRemove(linha.dataset.boiId, evento);
-        });
-    } else if (tipo == 2) {
-        divTable.append(montarTabelaRelatorio(bois));
-    }
-
-    header.appendChild(divTable);
-    header.setAttribute("class", "divtable");
-    return header;
+    secao.append(conteudo);
+    secao.className = "divtable";
+    return secao;
 }
 
 //Retorna a aba amostra
@@ -233,26 +198,12 @@ function aplicarFiltro() {
 
     if (Aba === "Painel" || Aba === "Animais") {
         mostrarTabelaRebanho(Aba, lerFiltroAnimais());
-    } else if (Aba === "Relatório") {
-        const divtab = montarTabela(2, `<h1>Relatório de Desempenho</h1><p>Alimentação e produção do rebanho</p> <button type="button" command="show-modal" commandfor="filterAnimais"><i class="fa-solid fa-filter"></i> Filtrar </button>`, Filtrar());
-        $("#Relatório").children(".divtable").remove();
-        $("#Relatório").append(divtab);
-        aparecerTabela(divtab, "#tableRelatorio");
     }
 }
 
 //Limpa os filtros na tabela
 function limparFiltro() {
-    //Limpa os inputs do filtro
-    document.querySelector("#nomeFiltroAnimais").value = "";
-    document.querySelector("#idFiltroAnimais").value = "";
-    document.querySelector("#racaFiltroAnimais").value = "";
-    document.querySelector("#tipoFiltroAnimais").value = "";
-    document.querySelector("#pesoFiltroAnimais").value = "";
-    document.querySelector("#statusVacina").value = "Todos";
-    document.querySelector("#statusProducao").value = "Todos";
-    document.querySelector("#statusAlimentacao").value = "Todos";
-
+    document.querySelector("#filterAnimais form").reset();
     aplicarFiltro();
 }
 
@@ -420,61 +371,6 @@ function mostraDiv(botao) {
     }
 }
 
-// Publica conteúdo de usuários e da API sem interpretá-lo como marcação.
-function notificarTexto(titulo, texto, tipo, dialog) {
-    const conteudo = document.createDocumentFragment();
-    const cabecalho = document.createElement("h1");
-    cabecalho.textContent = titulo;
-    conteudo.append(cabecalho);
-
-    if (texto) {
-        const descricao = document.createElement("p");
-        descricao.textContent = texto;
-        conteudo.append(descricao);
-    }
-
-    mostraMensagem(conteudo, tipo, dialog);
-}
-
-// Mostra uma mensagem de sucesso ou erro do formulário
-let temporizadorMensagem;
-function mostraMensagem(conteudo, tipo, dialog) {
-    let mensagem = $(".mensagem");
-    const elementoMensagem = mensagem[0];
-    const destino = dialog?.open ? dialog : elementoMensagem.closest("main");
-
-    clearTimeout(temporizadorMensagem);
-
-    // Coloca a notificação acima do dialog ativo e permite anunciar seu conteúdo dentro dele.
-    if (elementoMensagem.matches(":popover-open")) elementoMensagem.hidePopover();
-    if (elementoMensagem.parentElement !== destino) destino.append(elementoMensagem);
-    elementoMensagem.replaceChildren(conteudo);
-
-    mensagem.removeClass(
-        "mensagem-branca mensagem-vermelha mensagemAtiva mensagemDesativa"
-    );
-
-    if (tipo == 1) {
-        mensagem.addClass("mensagem-branca");
-    } else if (tipo == 2) {
-        mensagem.addClass("mensagem-vermelha");
-    }
-
-    elementoMensagem.showPopover();
-    mensagem.addClass("mensagemAtiva");
-
-    temporizadorMensagem = setTimeout(() => {
-        mensagem.removeClass("mensagemAtiva");
-        mensagem.addClass("mensagemDesativa");
-
-        temporizadorMensagem = setTimeout(() => {
-            mensagem.removeClass("mensagemDesativa");
-            elementoMensagem.hidePopover();
-        }, 400);
-
-    }, 5000);
-}
-
 //Edita ou Remove? Faz aparecer o menu de opções
 let animalSelecionado = null; //Animal selecionado para manipulação
 function EditaRemove(id, event) {
@@ -494,15 +390,53 @@ function EditaRemove(id, event) {
     document.addEventListener("click", () => menu.classList.add("oculto"), { once: true });
 }
 
-//Preenche o formulário de edição com os dados do boi selecionado
-function editarTela() {
-    document.getElementById("nomeEdite").value = animalSelecionado.nome;
-    document.getElementById("idEdite").value = animalSelecionado.ID;
-    document.getElementById("raçaEdite").value = animalSelecionado.raca;
-    document.getElementById("tipoEdite").value = animalSelecionado.tipo;
-    document.getElementById("pesoEdite").value = animalSelecionado.peso;
-    document.getElementById("alimentacaoEdite").value = animalSelecionado.alimentacao;
-    document.getElementById("producaoEdite").value = animalSelecionado.producao;
+let pesoEmEdicao;
+let consultaEdicao;
+
+async function editarTela() {
+    const animal = animalSelecionado;
+    if (!animal) return;
+
+    const consulta = Symbol();
+    consultaEdicao = consulta;
+    pesoEmEdicao = null;
+    const dialog = document.getElementById("editarModal");
+    const botao = document.getElementById("btnSalvarEdicao");
+    const campoPeso = document.getElementById("pesoEdite");
+    const orientacaoPeso = document.getElementById("orientacaoPesoEdite");
+    const campoTipo = document.getElementById("tipoEdite");
+
+    document.getElementById("nomeEdite").value = animal.nome;
+    document.getElementById("idEdite").value = animal.ID;
+    document.getElementById("raçaEdite").value = animal.raca;
+    campoTipo.querySelector("[data-tipo-legado]")?.remove();
+    if (![...campoTipo.options].some(opcao => opcao.value === animal.tipo)) {
+        const opcao = new Option(animal.tipo, animal.tipo);
+        opcao.dataset.tipoLegado = "";
+        campoTipo.add(opcao);
+    }
+    campoTipo.value = animal.tipo;
+    campoPeso.value = "";
+    orientacaoPeso.textContent = "";
+    campoPeso.disabled = true;
+    botao.disabled = true;
+
+    try {
+        const historico = await buscarHistoricoAnimal(animal.id);
+        if (consultaEdicao !== consulta) return;
+        const ultima = historico.find(registro => Number.isFinite(registro.peso_pesagem));
+        const peso = ultima?.peso_pesagem ?? Number(animal.peso);
+        pesoEmEdicao = { animalId: animal.id, pesagemId: ultima?.id ?? null, peso };
+        campoPeso.value = peso;
+        orientacaoPeso.textContent = ultima ? "Corrige a última pesagem e mantém a data."
+            : "Atualiza o peso na ficha do animal.";
+        campoPeso.disabled = false;
+        botao.disabled = false;
+    } catch (erro) {
+        if (consultaEdicao === consulta && dialog.open) {
+            notificarTexto("Erro ao carregar a última pesagem", erro.message, 2, dialog);
+        }
+    }
 }
 
 //Graficos armazenados
@@ -510,10 +444,8 @@ function editarTela() {
         vacina: null,
         raca: null,
         tipo: null,
-        producao: null,
+        metas: null,
         peso: null,
-        producaoR: null,
-        alimentacaoR: null,
         linhaTempo: null
     };
     
@@ -523,39 +455,33 @@ function DestruirGrafico(grafico) {
         grafico.destroy();
 }
 
-// Funcionalidade Linha do Tempo
+let consultaLinhaDoTempo;
+
 async function linhaDoTempo() {
-    if (!animalSelecionado) return;
+    const animalId = animalSelecionado?.id;
+    if (!animalId) return;
 
+    consultaLinhaDoTempo?.abort();
+    const controle = new AbortController();
+    consultaLinhaDoTempo = controle;
+    const dialog = document.getElementById("linhaDoTempo");
     const divHistorico = document.getElementById("conteudoLinhaDoTempo");
+    const grafico = document.getElementById("graficosLinhaTempo");
 
-    if (!divHistorico) {
-        console.error("Elemento conteudoLinhaDoTempo não encontrado.");
-        return;
-    }
+    dialog.addEventListener("close", () => controle.abort(), { once: true, signal: controle.signal });
+    const mensagem = document.createElement("p");
+    mensagem.textContent = "Carregando linha do tempo…";
+    divHistorico.replaceChildren(mensagem);
 
-    divHistorico.innerHTML = "<p>Carregando linha do tempo...</p>";
-
-    // Limpa o gráfico anterior
-    const canvasGrafico = document.getElementById("graficoLinhaTempo");
-    const chartExistente = Chart.getChart(canvasGrafico);
-
-    if (chartExistente) {
-        chartExistente.destroy();
-    }
-
-    if (window.graficoLinhaTempoInstancia) {
-        window.graficoLinhaTempoInstancia.destroy();
-        window.graficoLinhaTempoInstancia = null;
-    }
+    window.graficoLinhaTempoInstancia?.destroy();
+    window.graficoLinhaTempoInstancia = null;
+    grafico.hidden = true;
 
     try {
-        // Busca os dados no arquivo de dados
-        const historico = await buscarHistoricoAnimal(animalSelecionado.id);
-
+        const historico = await buscarHistoricoAnimal(animalId, controle.signal);
+        if (controle.signal.aborted || animalSelecionado?.id !== animalId) return;
         if (historico.length === 0) {
-            divHistorico.innerHTML =
-                "<p>Nenhuma alteração registrada para este animal.</p>";
+            mensagem.textContent = "Nenhuma alteração registrada para este animal.";
             return;
         }
 
@@ -570,9 +496,15 @@ async function linhaDoTempo() {
 
             const descricao = document.createElement("span");
             descricao.className = "historico-descricao";
-            descricao.textContent = registro.tipo_registro === "manual"
-                ? "Pesagem registrada."
-                : "Dados do animal foram editados.";
+            if (Number.isFinite(registro.peso_pesagem)) {
+                const peso = registro.peso_pesagem.toLocaleString("pt-BR") + " kg";
+                const rotulo = registro.tipo_registro === "cadastro"
+                    ? (registro.peso_corrigido_em ? "Peso inicial corrigido" : "Peso inicial do cadastro")
+                    : (registro.peso_corrigido_em ? "Pesagem corrigida" : "Pesagem");
+                descricao.textContent = rotulo + " · " + peso;
+            } else {
+                descricao.textContent = "Dados do animal foram editados.";
+            }
 
             item.append(data, descricao);
             lista.append(item);
@@ -581,13 +513,15 @@ async function linhaDoTempo() {
         divHistorico.replaceChildren(lista);
 
         // Renderiza o gráfico
-        renderizarGraficoLinhaTempo([...historico].reverse());
-
-    } catch (error) {
-        console.error("Erro ao carregar histórico:", error);
-
-        divHistorico.innerHTML =
-            "<p>Ocorreu um erro ao carregar a linha do tempo.</p>";
+        const pesagens = historico.filter(registro => Number.isFinite(registro.peso_pesagem)).reverse();
+        if (pesagens.length && typeof Chart === "function") {
+            grafico.hidden = false;
+            renderizarGraficoLinhaTempo(pesagens);
+        }
+    } catch (erro) {
+        if (controle.signal.aborted || animalSelecionado?.id !== animalId) return;
+        divHistorico.replaceChildren();
+        notificarTexto("Erro ao carregar a linha do tempo", erro.message, 2, dialog);
     }
 }
 
@@ -609,22 +543,9 @@ function formatarDataHistorico(registro, incluirHora = false) {
 function renderizarGraficoLinhaTempo(historico) {
     const canvasGrafico = document.getElementById("graficoLinhaTempo");
     
-    // Método infalível do Chart.js para pegar e destruir o gráfico existente no canvas
-    let chartExistente = Chart.getChart(canvasGrafico);
-    if (chartExistente) {
-        chartExistente.destroy();
-    }
-
-    // Alternativa de segurança para limpar a instância global
-    if (window.graficoLinhaTempoInstancia) {
-        window.graficoLinhaTempoInstancia.destroy();
-    }
-
     const labels = historico.map(registro => formatarDataHistorico(registro));
     
-    const dados = historico.map(reg => {
-        return reg.peso ? reg.peso : (reg.dados_novos && reg.dados_novos.peso ? reg.dados_novos.peso : 0);
-    });
+    const dados = historico.map(registro => registro.peso_pesagem);
 
     // Salva a nova instância na variável global
     window.graficoLinhaTempoInstancia = new Chart(canvasGrafico, {
@@ -663,11 +584,85 @@ function renderizarGraficoLinhaTempo(historico) {
     });
 }
 
+let consultaMetasPainel;
+
+async function montarGraficoMetasPainel() {
+    consultaMetasPainel?.abort();
+    const controle = new AbortController();
+    consultaMetasPainel = controle;
+    const area = document.getElementById("areaGraficoMetasPainel");
+    const mensagem = document.getElementById("mensagemMetasPainel");
+    DestruirGrafico(graficos.metas);
+    graficos.metas = null;
+    area.hidden = true;
+    mensagem.hidden = false;
+    mensagem.textContent = "Carregando metas…";
+
+    try {
+        const { grupos } = await relatorioDados.metas(controle.signal);
+        if (controle.signal.aborted || QualAba() !== "Painel") return;
+
+        const categorias = [
+            { campo: "metaAtingida", rotulo: "Meta atingida", cor: "#27684a" },
+            { campo: "abaixoDaMeta", rotulo: "Abaixo da meta", cor: "#b87323" },
+            { campo: "semMeta", rotulo: "Sem meta", cor: "#64736b" },
+            { campo: "dadosInsuficientes", rotulo: "Dados insuficientes", cor: "#527695" }
+        ];
+        if (!grupos.some(grupo => categorias.some(({ campo }) => grupo[campo] > 0))) {
+            mensagem.textContent = "Nenhum animal com finalidade cadastrada.";
+            return;
+        }
+
+        const nomes = grupos.map(grupo => relatorioDados.finalidades[grupo.finalidade].nome);
+        const canvas = document.getElementById("graficoMetasPainel");
+        const descricao = grupos.map((grupo, indice) => nomes[indice] + ". " +
+            categorias.map(({ campo, rotulo }) => rotulo + " " + grupo[campo]).join(", "));
+        canvas.setAttribute("aria-label", descricao.join(". "));
+        mensagem.hidden = true;
+        area.hidden = false;
+        graficos.metas = new Chart(canvas, {
+            type: "bar",
+            data: {
+                labels: nomes,
+                datasets: categorias.map(({ campo, rotulo, cor }) => ({
+                    label: rotulo,
+                    data: grupos.map(grupo => grupo[campo]),
+                    backgroundColor: cor,
+                    maxBarThickness: 30
+                }))
+            },
+            options: {
+                indexAxis: "y",
+                interaction: { mode: "index", axis: "y", intersect: false },
+                maintainAspectRatio: false,
+                animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                    ? false : { duration: 650, easing: "easeOutQuart" },
+                scales: {
+                    x: { stacked: true, beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 6 } },
+                    y: { stacked: true, grid: { display: false } }
+                },
+                plugins: {
+                    legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } }
+                }
+            }
+        });
+    } catch (erro) {
+        if (controle.signal.aborted) return;
+        area.hidden = true;
+        mensagem.hidden = false;
+        mensagem.textContent = "Metas indisponíveis.";
+        notificarTexto("Erro ao carregar as metas do rebanho", erro.message, 2);
+    }
+}
+
 //Monta os graficos dinamicamente no dashboard
 function montarGraficos() {
+    if (typeof Chart !== "function") {
+        notificarTexto("Gráficos indisponíveis", "Não foi possível carregar a biblioteca de gráficos.", 2);
+        return;
+    }
 
     const vacina = document.getElementById("graficoVacina");
-    const producao = document.getElementById("graficoProducao");
     const raca = document.getElementById("graficoRaca");
     const tipo = document.getElementById("graficoTipo");
 
@@ -749,100 +744,7 @@ function montarGraficos() {
           
     });
 
-    DestruirGrafico(graficos.producao);
-
-    graficos.producao = new Chart(producao, {
-        type: "doughnut",
-
-        data: {
-            labels: [
-                "Acima do Normal",
-                "Normal",
-                "Abaixo do Normal"
-            ],
-
-            datasets: [{
-                data: [contProducao("Acima do Normal"), contProducao("Normal"), contProducao("Abaixo do Normal")],
-
-                backgroundColor: [
-                    "#167ba38a",
-                    "#f50bbb86",
-                    "#dc26269a"
-                ],
-
-                borderColor: [
-                    "#00b7ff",
-                    "#ff00bf",
-                    "#ff0000"
-                ],
-
-                borderWidth: 1
-            }], 
-        },
-
-        options: {
-            cutout: "60%",
-            responsive: true,
-            maintainAspectRatio: false,
-            resizeDelay: 200,
-            plugins: {
-                title: {
-                    display: true,
-                    text: "Produção do Rebanho",
-                    font: {
-                        size: 20,
-                        weight: "bold"
-                    }
-                },
-
-                legend: {
-                    position: "bottom",
-
-                    labels: {
-                        padding: 20,
-                        font: {
-                            size: 12
-                        },
-
-                        usePointStyle: true,
-                        pointStyle: "circle"
-                    }
-                },
-
-                tooltip: {
-
-                    backgroundColor: "#1F2937",
-
-                    titleFont: {
-                        size: 15
-                    },
-
-                    bodyFont: {
-                        size: 14
-                    },
-
-                    callbacks: {
-                        label: function(context) {
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const value = context.raw;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${context.label}: ${value} (${percentage}%)`;
-                        }
-                    }
-
-                }
-            },
-            animation: {
-                animateRotate: true,
-                animateScale: true,
-                duration: 1200,
-                delay: 300,
-                easing: "easeOutQuart"
-            }
-            
-        }
-  
-    });
+    montarGraficoMetasPainel();
 
     const contraca = contarPorCampo("raca");
 
@@ -1029,202 +931,6 @@ function montarGraficos() {
         }
     });
 
-}
-
-//Monta os graficos dinamicamente na aba relatório
-function montarGraficosRelatorio() {
-    const producao = document.getElementById("producaoR");
-    const alimentacao = document.getElementById("alimentacaoR");
-
-    DestruirGrafico(graficos.producaoR);
-
-    graficos.producaoR = new Chart(producao, {
-        type: "doughnut",
-
-        data: {
-            labels: [
-                "Acima do Normal",
-                "Normal",
-                "Abaixo do Normal"
-            ],
-
-            datasets: [{
-                data: [contProducao("Acima do Normal"), contProducao("Normal"), contProducao("Abaixo do Normal")],
-
-                backgroundColor: [
-                    "#16a34aa8",
-                    "#f59f0ba1",
-                    "#dc2626a6"
-                ],
-
-                borderColor: [
-                    "#00ff5e",
-                    "#ff6f00",
-                    "#ff0000"
-                ],
-
-                borderWidth: 1
-            }], 
-        },
-
-        options: {
-            cutout: "60%",
-            responsive: true,
-            maintainAspectRatio: false,
-            resizeDelay: 200,
-            plugins: {
-                title: {
-                    display: true,
-                    text: "Produção do Rebanho",
-                    font: {
-                        size: 20,
-                        weight: "bold"
-                    }
-                },
-
-                legend: {
-                    position: "bottom",
-
-                    labels: {
-                        padding: 20,
-                        font: {
-                            size: 12
-                        },
-
-                        usePointStyle: true,
-                        pointStyle: "circle"
-                    }
-                },
-
-                tooltip: {
-
-                    backgroundColor: "#1F2937",
-
-                    titleFont: {
-                        size: 15
-                    },
-
-                    bodyFont: {
-                        size: 14
-                    },
-
-                    callbacks: {
-                        label: function(context) {
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const value = context.raw;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${context.label}: ${value} (${percentage}%)`;
-                        }
-                    }
-
-                }
-            },
-            animation: {
-                animateRotate: true,
-                animateScale: true,
-                duration: 1200,
-                delay: 300,
-                easing: "easeOutQuart"
-            }
-            
-        }
-  
-    });
-
-    DestruirGrafico(graficos.alimentacaoR);
-
-    graficos.alimentacaoR = new Chart(alimentacao, {
-        type: "doughnut",
-
-        data: {
-            labels: [
-                "Acima do Normal",
-                "Normal",
-                "Abaixo do Normal"
-            ],
-
-            datasets: [{
-                data: [contAlimentacao("Acima do Normal"), contAlimentacao("Normal"), contAlimentacao("Abaixo do Normal")],
-
-                backgroundColor: [
-                    "#37a316b2",
-                    "#f5690ba9",
-                    "#d626dc9c"
-                ],
-
-                borderColor: [
-                    "#3cff00",
-                    "#ff6600",
-                    "#f700ff"
-                ],
-
-                borderWidth: 1
-            }], 
-        },
-
-        options: {
-            cutout: "60%",
-            responsive: true,
-            maintainAspectRatio: false,
-            resizeDelay: 200,
-            plugins: {
-                title: {
-                    display: true,
-                    text: "Alimentação do Rebanho",
-                    font: {
-                        size: 20,
-                        weight: "bold"
-                    }
-                },
-
-                legend: {
-                    position: "bottom",
-
-                    labels: {
-                        padding: 20,
-                        font: {
-                            size: 12
-                        },
-
-                        usePointStyle: true,
-                        pointStyle: "circle"
-                    }
-                },
-
-                tooltip: {
-
-                    backgroundColor: "#1F2937",
-
-                    titleFont: {
-                        size: 15
-                    },
-
-                    bodyFont: {
-                        size: 14
-                    },
-
-                    callbacks: {
-                        label: function(context) {
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const value = context.raw;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${context.label}: ${value} (${percentage}%)`;
-                        }
-                    }
-
-                }
-            },
-            animation: {
-                animateRotate: true,
-                animateScale: true,
-                duration: 1200,
-                delay: 300,
-                easing: "easeOutQuart"
-            }
-            
-        }
-  
-    });
 }
 
 // Atualiza as tabelas e os totais se o sistema ficar aberto durante a virada do dia.

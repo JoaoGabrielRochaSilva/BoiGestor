@@ -472,6 +472,10 @@ const vacinacaoInterface = (() => {
                 if (confirmacao) notificar(confirmacao.titulo, confirmacao.descricao, 1);
             } catch (erro) {
                 orientacao.textContent = "";
+                if (erro.status === 401) {
+                    for (const id of paineis) elemento(id).hidden = true;
+                    dados = null;
+                }
                 mostrarRecuperacao(erro);
                 const titulo = confirmacao ? "Alteração salva. Falha ao atualizar a lista." : "Erro ao carregar a vacinação";
                 notificar(titulo, erro.message, 2);

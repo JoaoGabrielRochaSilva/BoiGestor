@@ -75,46 +75,10 @@ const vacinacaoDados = (() => {
         return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
     }
 
-    // Distingue uma operação indisponível de uma falha de sessão ou de servidor.
-    function erroDaResposta(resposta, resultado) {
-        const { status } = resposta;
-        let mensagem = resultado?.message;
-
-        if (!mensagem && status === 401) {
-            mensagem = "Entre novamente na sua conta para acessar a vacinação.";
-        } else if (!mensagem && (status === 404 || status === 405)) {
-            const local = new URL(API_BASE_URL).hostname === "localhost";
-            mensagem = local
-                ? "O backend local não reconheceu esta operação. Reinicie o backend e recarregue a página."
-                : "Esta operação ainda não está disponível na versão publicada do servidor de vacinação.";
-        }
-
-        return Object.assign(
-            new Error(mensagem || `O servidor retornou uma resposta inesperada para a vacinação (HTTP ${status}).`),
-            { status }
-        );
-    }
-
-    // Envia a sessão do produtor e devolve as mensagens da API aos dialogs.
-    async function requisitar(caminho = "", metodo = "GET", dados) {
-        if (!obterTokenSessao()) {
-            throw Object.assign(new Error("Entre novamente na sua conta para acessar a vacinação."), { status: 401 });
-        }
-
-        let resposta;
-        try {
-            resposta = await requisitarComSessao(`/vacinacao${caminho}`, {
-                method: metodo,
-                headers: dados === undefined ? undefined : { "Content-Type": "application/json" },
-                body: dados === undefined ? undefined : JSON.stringify(dados)
-            });
-        } catch {
-            throw new Error("Não foi possível conectar ao servidor de vacinação.");
-        }
-
-        const resultado = await resposta.json().catch(() => null);
-        if (!resposta.ok || !resultado) throw erroDaResposta(resposta, resultado);
-        return resultado;
+    function requisitar(caminho = "", metodo = "GET", dados) {
+        return requisitarJson("/vacinacao" + caminho, {
+            metodo, dados, mensagem: "Não foi possível concluir a operação de vacinação."
+        });
     }
 
     // Valida a resposta antes de preencher as tabelas com o catálogo e o histórico.
@@ -137,17 +101,17 @@ const vacinacaoDados = (() => {
 
     // Envia a edição do cadastro ou do planejamento à API.
     function editar(tipo, id, dados) {
-        return requisitar(`/${tipo}/${id}`, "PATCH", dados);
+        return requisitar(`/${tipo}/${encodeURIComponent(id)}`, "PATCH", dados);
     }
 
     // Arquiva o registro removido da tabela sem apagar o histórico.
     function excluir(tipo, id) {
-        return requisitar(`/${tipo}/${id}`, "DELETE");
+        return requisitar(`/${tipo}/${encodeURIComponent(id)}`, "DELETE");
     }
 
     // Encaminha apenas a data que o produtor está confirmando ou reagendando.
     function atualizarAplicacao(id, campo, data) {
-        return requisitar(`/aplicacoes/${id}`, "PATCH", { [campo]: data, fuso });
+        return requisitar(`/aplicacoes/${encodeURIComponent(id)}`, "PATCH", { [campo]: data, fuso });
     }
 
     return { status, hoje, formatarData, statusDaAplicacao, estaEmAberto, contarStatus, obterResumo, gerarIdCadastro, carregar, cadastrar, editar, excluir, atualizarAplicacao };
