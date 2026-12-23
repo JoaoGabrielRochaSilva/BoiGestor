@@ -977,11 +977,11 @@ dialog.dialog-relatorio > form > button[type="submit"]:not(:disabled):hover {
     background-color: #2d5a46;
 }
 
-dialog#filterAnimais > form > p:last-child {
+dialog.dialog-filtro-tabela > form > p:last-child {
     width: 100%;
 }
 
-dialog#filterAnimais > form > p > button {
+dialog.dialog-filtro-tabela > form > p > button {
     width: 150px;
     padding: 14px;
     margin-top: 20px;
@@ -996,15 +996,15 @@ dialog#filterAnimais > form > p > button {
     transition: 0.4s;
 }
 
-dialog#filterAnimais > form > p > button:hover {
+dialog.dialog-filtro-tabela > form > p > button:hover {
     background-color: #215a3f;
 }
 
-dialog#filterAnimais > form > p > button:last-child {
+dialog.dialog-filtro-tabela > form > p > button:last-child {
     background-color: #E69200;  
 }
 
-dialog#filterAnimais > form > p > button:last-child:hover {
+dialog.dialog-filtro-tabela > form > p > button:last-child:hover {
     background-color: #c77e01; 
 }
 /*=============================================*/

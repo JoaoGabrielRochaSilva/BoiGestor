@@ -203,16 +203,7 @@ function aplicarFiltro() {
 
 //Limpa os filtros na tabela
 function limparFiltro() {
-    //Limpa os inputs do filtro
-    document.querySelector("#nomeFiltroAnimais").value = "";
-    document.querySelector("#idFiltroAnimais").value = "";
-    document.querySelector("#racaFiltroAnimais").value = "";
-    document.querySelector("#tipoFiltroAnimais").value = "";
-    document.querySelector("#pesoFiltroAnimais").value = "";
-    document.querySelector("#statusVacina").value = "Todos";
-    document.querySelector("#statusProducao").value = "Todos";
-    document.querySelector("#statusAlimentacao").value = "Todos";
-
+    document.querySelector("#filterAnimais form").reset();
     aplicarFiltro();
 }
 

@@ -9,6 +9,7 @@ const relatorioInterface = (() => {
     let consultaDetalhe;
     let filtrosAtivos;
     let relatorioAtual;
+    let filtroTabela = { nome: "", identificacao: "", situacao: "" };
     let grafico;
     let iniciado = false;
     let opcoesCarregadas = false;
@@ -197,13 +198,58 @@ const relatorioInterface = (() => {
             ? "A situação compara o total de coberturas no período à meta individual ou do lote."
             : "A situação compara o indicador do período à meta individual ou do lote.";
         $id("descricaoSituacaoRelatorio").textContent = descricao + (loteAtual ? " O filtro usa o lote atual de cada animal." : "");
-        $id("totalAnimaisRelatorio").textContent = dados.linhas.length + (dados.linhas.length === 1 ? " animal" : " animais");
-        const vazio = $id("vazioAnimaisRelatorio");
-        vazio.hidden = Boolean(dados.linhas.length);
-        vazio.textContent = "Nenhum animal para esta seleção. Use Configurar animal para definir a finalidade ou o lote.";
-        $id("areaTabelaRelatorio").hidden = !dados.linhas.length;
-        renderizarTabela(dados.linhas, tipo, finalidade);
+        atualizarTabelaDesempenho();
         renderizarGrafico(dados.serie, filtros);
+    }
+
+    function filtrarLinhas(linhas) {
+        const nome = filtroTabela.nome.toLowerCase();
+        const identificacao = filtroTabela.identificacao.toLowerCase();
+        const situacao = filtroTabela.situacao;
+        return linhas.filter(animal => {
+            if (!animal.nome.toLowerCase().includes(nome)) return false;
+            if (!String(animal.identificacao ?? "").toLowerCase().includes(identificacao)) return false;
+            if (situacao === "Dados insuficientes") {
+                return animal.indicador === null;
+            }
+            return !situacao || animal.situacao === situacao;
+        });
+    }
+
+    function atualizarTabelaDesempenho() {
+        const { linhas } = relatorioAtual;
+        const { finalidade } = filtrosAtivos;
+        const selecionados = filtrarLinhas(linhas);
+        const ativo = Object.values(filtroTabela).some(Boolean);
+        const total = linhas.length + (linhas.length === 1 ? " animal" : " animais");
+        $id("totalAnimaisRelatorio").textContent = ativo ? selecionados.length + " de " + total : total;
+        const vazio = $id("vazioAnimaisRelatorio");
+        vazio.hidden = Boolean(selecionados.length);
+        vazio.textContent = linhas.length
+            ? "Nenhum animal corresponde aos filtros da tabela."
+            : "Nenhum animal para esta seleção. Use Configurar animal para definir a finalidade ou o lote.";
+        $id("areaTabelaRelatorio").hidden = !selecionados.length;
+        renderizarTabela(selecionados, finalidades[finalidade], finalidade);
+    }
+
+    function iniciarFiltroTabela() {
+        const dialog = $id("filtroTabelaRelatorio");
+        const form = $id("formFiltroTabelaRelatorio");
+        $id("abrirFiltroTabelaRelatorio").addEventListener("click", () => {
+            for (const [campo, valor] of Object.entries(filtroTabela)) form.elements[campo].value = valor;
+            dialog.showModal();
+        });
+        form.addEventListener("submit", evento => {
+            evento.preventDefault();
+            const { nome, identificacao, situacao } = form.elements;
+            filtroTabela = { nome: nome.value.trim(), identificacao: identificacao.value.trim(), situacao: situacao.value };
+            atualizarTabelaDesempenho();
+            dialog.close();
+        });
+        $id("limparFiltroTabelaRelatorio").addEventListener("click", () => {
+            form.reset();
+            form.requestSubmit();
+        });
     }
 
     function renderizarTabela(linhas, tipo, finalidade) {
@@ -530,6 +576,7 @@ const relatorioInterface = (() => {
             dieta: campos.dieta.value, meta: numeroOpcional(campos.meta)
         } })));
 
+        iniciarFiltroTabela();
         const lancamento = $id("formLancamentoRelatorio");
         lancamento.elements.escopo.addEventListener("change", atualizarAlvo);
         lancamento.addEventListener("submit", salvarLancamento);

@@ -432,9 +432,7 @@ function lerFiltroAnimais() {
         raca: valor("racaFiltroAnimais").trim().toLowerCase(),
         tipo: valor("tipoFiltroAnimais").trim().toLowerCase(),
         peso: Number(valor("pesoFiltroAnimais").trim()),
-        statusVacina: valor("statusVacina"),
-        statusProducao: valor("statusProducao"),
-        statusAlimentacao: valor("statusAlimentacao")
+        statusVacina: valor("statusVacina")
     };
 }
 
@@ -447,8 +445,6 @@ function Filtrar(animais = bois, filtro = lerFiltroAnimais()) {
         if (filtro.raca && !boi.raca?.toLowerCase().includes(filtro.raca)) return false;
         if (filtro.tipo && !boi.tipo?.toLowerCase().includes(filtro.tipo)) return false;
         if (filtro.peso > 0 && !(boi.peso >= filtro.peso)) return false;
-        if (filtro.statusVacina !== "Todos" && !contagens?.get(boi.id)?.[filtro.statusVacina]) return false;
-        if (filtro.statusProducao !== "Todos" && boi.producao !== filtro.statusProducao) return false;
-        return filtro.statusAlimentacao === "Todos" || boi.alimentacao === filtro.statusAlimentacao;
+        return filtro.statusVacina === "Todos" || Boolean(contagens?.get(boi.id)?.[filtro.statusVacina]);
     });
 }

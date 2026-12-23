@@ -368,7 +368,12 @@
                             <h3 id="tituloAnimaisRelatorio">Desempenho por animal</h3>
                             <p id="descricaoSituacaoRelatorio"></p>
                         </div>
-                        <span id="totalAnimaisRelatorio" class="relatorio-total"></span>
+                        <div class="relatorio-controles-tabela">
+                            <span id="totalAnimaisRelatorio" class="relatorio-total" role="status"></span>
+                            <button type="button" id="abrirFiltroTabelaRelatorio">
+                                <i class="fa-solid fa-filter" aria-hidden="true"></i> Filtrar
+                            </button>
+                        </div>
                     </div>
                     <p id="vazioAnimaisRelatorio" class="relatorio-nota" hidden></p>
                     <div id="areaTabelaRelatorio" class="relatorio-rolagem" hidden>
@@ -612,7 +617,7 @@
             
         </div>
 
-        <dialog id="filterAnimais">
+        <dialog id="filterAnimais" class="dialog-filtro-tabela">
             <button command="close" commandfor="filterAnimais"><i class="fa-solid fa-circle-xmark"></i></button>
                 <h2><i class="fa-solid fa-filter"></i> Filtro</h2>
                 <p>Utilize os campos para filtrar a exibição</p>
@@ -648,30 +653,45 @@
                         </select>
                     </p>
                     <p>
-                        <label for="statusProducao">Produção</label>
-                        <select name="statusProducao" id="statusProducao">
-                            <option value="Todos" selected>Todos</option>
-                            <option value="Acima do Normal">Acima do Normal</option>
-                            <option value="Normal">Normal</option>
-                            <option value="Abaixo do Normal">Abaixo do Normal</option>
-                        </select>
-                    </p>
-                    <p>
-                        <label for="statusAlimentacao">Alimentação</label>
-                        <select name="statusAlimentacao" id="statusAlimentacao">
-                            <option value="Todos" selected>Todos</option>
-                            <option value="Acima do Normal">Acima do Normal</option>
-                            <option value="Normal">Normal</option>
-                            <option value="Abaixo do Normal">Abaixo do Normal</option>
-                        </select>
-                    </p>
-                    <p>
                         <button type="button" data-acao="aplicarFiltro" command="close" commandfor="filterAnimais">
                             <i class="fa-solid fa-filter"></i> Aplicar
                         </button>
                         <button type="button" data-acao="limparFiltro" command="close" commandfor="filterAnimais"><i class="fa-solid fa-filter-circle-xmark"></i> Limpar</button>
                     </p>
                 </form>
+        </dialog>
+        <dialog id="filtroTabelaRelatorio" class="dialog-filtro-tabela" aria-labelledby="tituloFiltroTabelaRelatorio">
+            <button type="button" command="close" commandfor="filtroTabelaRelatorio" aria-label="Fechar">
+                <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+            </button>
+            <h2 id="tituloFiltroTabelaRelatorio"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filtro</h2>
+            <p>Filtre a tabela de desempenho por animal.</p>
+            <form id="formFiltroTabelaRelatorio">
+                <p>
+                    <label for="nomeFiltroTabelaRelatorio">Nome</label>
+                    <input type="text" name="nome" id="nomeFiltroTabelaRelatorio" autocomplete="off" placeholder="Ex: Estrela">
+                </p>
+                <p>
+                    <label for="idFiltroTabelaRelatorio">ID</label>
+                    <input type="text" name="identificacao" id="idFiltroTabelaRelatorio" autocomplete="off" placeholder="Ex: 1234">
+                </p>
+                <p>
+                    <label for="situacaoMetaRelatorio">Situação da meta</label>
+                    <select name="situacao" id="situacaoMetaRelatorio">
+                        <option value="">Todas</option>
+                        <option value="Meta atingida">Meta atingida</option>
+                        <option value="Abaixo da meta">Abaixo da meta</option>
+                        <option value="Sem meta">Sem meta</option>
+                        <option value="Dados insuficientes">Dados insuficientes</option>
+                    </select>
+                </p>
+                <p>
+                    <button type="submit"><i class="fa-solid fa-filter" aria-hidden="true"></i> Aplicar</button>
+                    <button type="button" id="limparFiltroTabelaRelatorio">
+                        <i class="fa-solid fa-filter-circle-xmark" aria-hidden="true"></i> Limpar
+                    </button>
+                </p>
+            </form>
         </dialog>
     </main>
 </body>
