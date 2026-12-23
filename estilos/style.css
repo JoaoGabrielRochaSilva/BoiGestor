@@ -941,7 +941,8 @@ dialog > form > p > label {
     font-weight: 550;
 }
 
-dialog > form > p > button {
+dialog > form > p > button,
+dialog.dialog-relatorio > form > button[type="submit"] {
     width: 100%;
     padding: 14px;
     border: none;
@@ -954,7 +955,8 @@ dialog > form > p > button {
     transition: 0.4s;
 }
 
-dialog > form > p > button:hover {
+dialog > form > p > button:hover,
+dialog.dialog-relatorio > form > button[type="submit"]:not(:disabled):hover {
     cursor: pointer;
     background-color: #2d5a46;
 }
