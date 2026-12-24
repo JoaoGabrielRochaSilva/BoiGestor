@@ -27,6 +27,8 @@
     <script src="scripts/vacinacaoDados.js"></script>
     <script src="scripts/vacinacaoInterface.js"></script>
     <script src="scripts/relatorioDados.js"></script>
+    <script src="scripts/matrizesDados.js"></script>
+    <script src="scripts/matrizesInterface.js"></script>
     <script src="scripts/relatorioInterface.js"></script>
     <script src="scripts/navegacao.js"></script>
 </head>
@@ -156,18 +158,18 @@
                 <button command="close" commandfor="adicionarModal"><i class="fa-solid fa-circle-xmark"></i></button>
                 <h2><i class="fa-regular fa-square-plus"></i> Adicionar Animal</h2>
                 <p>Preencha os dados do novo animal</p>
-                <form action="">
+                <form novalidate>
                     <p>
                         <label for="nome">Nome</label>
-                        <input type="text" name="nome" id="nome" autocomplete="off" placeholder="Ex: Estrela">
+                        <input type="text" name="nome" id="nome" required autocomplete="off" placeholder="Ex: Estrela">
                     </p>
                     <p>
                         <label for="id">ID</label>
-                        <input type="number" name="id" id="id" autocomplete="off" placeholder="Ex: 1234">
+                        <input type="number" name="id" id="id" step="any" required autocomplete="off" placeholder="Ex: 1234">
                     </p>
                     <p>
                         <label for="raça">Raça</label>
-                        <input type="text" name="raça" id="raça" autocomplete="off" placeholder="Ex: Nelore">
+                        <input type="text" name="raça" id="raça" required autocomplete="off" placeholder="Ex: Nelore">
                     </p>
                     <p>
                         <label for="tipo">Tipo</label>
@@ -176,15 +178,19 @@
                             <option value="Engorda">Engorda</option>
                             <option value="Leiteira">Leiteira</option>
                             <option value="Reprodutor">Reprodutor</option>
+                            <option value="Matriz">Matriz</option>
                         </select>
+                    </p>
+                    <p id="campoAcompanharReproducao" hidden>
+                        <label><input type="checkbox" id="acompanharReproducao"> Acompanhar reprodução no relatório de matrizes</label>
                     </p>
                     <p>
                         <label for="peso">Peso (Kg)</label>
-                        <input type="number" name="peso" id="peso" placeholder="Ex: 850">
+                        <input type="number" name="peso" id="peso" required min="0" step="any" placeholder="Ex: 850">
                     </p>
 
                     <p class="acoes-formulario-animal">
-                        <button type="button" data-acao="adicionar" id="btnCadastrar">
+                        <button type="submit" id="btnCadastrar">
                             <i class="fa-regular fa-square-plus"></i> Cadastrar Animal
                         </button>
                     </p>
@@ -220,18 +226,18 @@
             <button command="close" commandfor="editarModal"><i class="fa-solid fa-circle-xmark"></i></button>
             <h2><i class="fa-regular fa-pen-to-square"></i> Editar Animal</h2>
             <p>Altere os campos que desejar</p>
-            <form action="">
+            <form novalidate>
                     <p>
                         <label for="nomeEdite">Nome</label>
-                        <input type="text" name="nomeEdite" id="nomeEdite" autocomplete="off" placeholder="Ex: Estrela">
+                        <input type="text" name="nomeEdite" id="nomeEdite" required autocomplete="off" placeholder="Ex: Estrela">
                     </p>
                     <p>
                         <label for="idEdite">ID</label>
-                        <input type="number" name="idEdite" id="idEdite" autocomplete="off" placeholder="Ex: 1234">
+                        <input type="number" name="idEdite" id="idEdite" step="any" required autocomplete="off" placeholder="Ex: 1234">
                     </p>
                     <p>
                         <label for="raçaEdite">Raça</label>
-                        <input type="text" name="raçaEdite" id="raçaEdite" autocomplete="off" placeholder="Ex: Nelore">
+                        <input type="text" name="raçaEdite" id="raçaEdite" required autocomplete="off" placeholder="Ex: Nelore">
                     </p>
                     <p>
                         <label for="tipoEdite">Tipo</label>
@@ -239,16 +245,20 @@
                             <option value="Engorda">Engorda</option>
                             <option value="Leiteira">Leiteira</option>
                             <option value="Reprodutor">Reprodutor</option>
+                            <option value="Matriz">Matriz</option>
                         </select>
+                    </p>
+                    <p id="campoAcompanharReproducaoEdite" hidden>
+                        <label><input type="checkbox" id="acompanharReproducaoEdite"> Acompanhar reprodução no relatório de matrizes</label>
                     </p>
                     <p>
                         <label for="pesoEdite">Peso (kg)</label>
-                        <input type="number" name="pesoEdite" id="pesoEdite" min="0.01" step="any" aria-describedby="orientacaoPesoEdite">
+                        <input type="number" name="pesoEdite" id="pesoEdite" required min="0" step="any" aria-describedby="orientacaoPesoEdite">
                         <small id="orientacaoPesoEdite" class="ajuda-campo"></small>
                     </p>
 
                     <p class="acoes-formulario-animal">
-                        <button type="button" data-acao="salvarEdicaoAnimal" id="btnSalvarEdicao">
+                        <button type="submit" id="btnSalvarEdicao">
                             <i class="fa-regular fa-pen-to-square"></i> Salvar Alterações
                         </button>
                     </p>
@@ -272,7 +282,7 @@
             <button command="close" commandfor="modalNovoRegistroTempo"><i class="fa-solid fa-circle-xmark"></i></button>
             <h2><i class="fa-solid fa-weight-scale"></i> Registrar pesagem</h2>
             <p>Insira a nova medição para atualizar o histórico</p>
-            <form id="formNovoRegistroTempo">
+            <form id="formNovoRegistroTempo" novalidate>
                 <p>
                     <label for="dataRegistro">Data</label>
                     <input type="date" name="dataRegistro" id="dataRegistro" required>
@@ -290,8 +300,8 @@
         </dialog>
 
         <div id="Relatório" class="divs">
-            <h1>Alimentação e desempenho</h1>
-            <h2>Acompanhe o trato do lote e a evolução de cada animal.</h2>
+            <h1 id="tituloAbaRelatorio">Alimentação e desempenho</h1>
+            <h2 id="subtituloAbaRelatorio">Acompanhe o trato do lote e a evolução de cada animal.</h2>
 
             <form id="filtrosRelatorio" class="relatorio-filtros" novalidate>
                 <label>Finalidade
@@ -299,6 +309,7 @@
                         <option value="engorda">Engorda</option>
                         <option value="leite">Leite</option>
                         <option value="reprodutor">Reprodutor</option>
+                        <option value="matriz">Matrizes</option>
                     </select>
                 </label>
                 <label>Lote
@@ -309,7 +320,7 @@
                 <button type="submit"><i class="fa-solid fa-filter" aria-hidden="true"></i> Aplicar</button>
             </form>
 
-            <div class="relatorio-acoes">
+            <div id="acoesRelatorioDesempenho" class="relatorio-acoes">
                 <button type="button" id="abrirPerfilRelatorio" disabled><i class="fa-solid fa-sliders" aria-hidden="true"></i> Configurar animal</button>
                 <button type="button" id="abrirLoteRelatorio" disabled><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Configurar lote</button>
                 <button type="button" id="abrirTratoRelatorio" disabled><i class="fa-solid fa-wheat-awn" aria-hidden="true"></i> Registrar trato</button>
@@ -381,19 +392,128 @@
                     </div>
                     <p id="vazioAnimaisRelatorio" class="relatorio-nota" hidden></p>
                     <div id="areaTabelaRelatorio" class="relatorio-rolagem" hidden>
-                        <table class="relatorio-tabela" aria-labelledby="tituloAnimaisRelatorio">
-                            <thead><tr id="colunasRelatorio"></tr></thead>
-                            <tbody id="linhasRelatorio"></tbody>
+                        <table id="tabelaDesempenhoRelatorio" class="relatorio-tabela" aria-labelledby="tituloAnimaisRelatorio">
+                            <thead><tr></tr></thead>
+                            <tbody></tbody>
                         </table>
                     </div>
                 </section>
             </div>
 
+            <div id="conteudoMatrizesRelatorio" hidden>
+                <div class="relatorio-acoes">
+                    <button type="button" id="abrirLoteMatrizes"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Cadastrar lote</button>
+                    <button type="button" id="abrirVinculoMatrizes"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Vincular ao lote</button>
+                    <button type="button" id="abrirEventoMatrizes" class="relatorio-primario"><i class="fa-solid fa-plus" aria-hidden="true"></i> Registrar evento</button>
+                </div>
+                <div class="relatorio-matrizes">
+                    <section class="relatorio-painel relatorio-agenda-matrizes" aria-labelledby="tituloAgendaMatrizes">
+                        <div class="relatorio-cabecalho">
+                            <div>
+                                <h3 id="tituloAgendaMatrizes">Partos previstos</h3>
+                                <p id="periodoAgendaMatrizes"></p>
+                            </div>
+                            <i class="fa-solid fa-calendar-days relatorio-icone" aria-hidden="true"></i>
+                        </div>
+                        <p id="vazioAgendaMatrizes" class="relatorio-nota" hidden>Nenhum parto previsto para essas datas.</p>
+                        <ul id="agendaMatrizes" class="relatorio-lista-matrizes"></ul>
+                    </section>
+                    <section class="relatorio-painel relatorio-situacao-matrizes" aria-labelledby="tituloSituacaoMatrizes">
+                        <div class="relatorio-cabecalho">
+                            <div>
+                                <h3 id="tituloSituacaoMatrizes">Situação por matriz</h3>
+                                <p id="dataSituacaoMatrizes"></p>
+                            </div>
+                        </div>
+                        <p id="resumoMatrizes" class="relatorio-nota"></p>
+                        <p id="vazioTabelaMatrizes" class="relatorio-nota" hidden></p>
+                        <div id="tabelaMatrizes" class="relatorio-rolagem" hidden>
+                            <table id="tabelaSituacaoMatrizes" class="relatorio-tabela" aria-labelledby="tituloSituacaoMatrizes">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Matriz</th>
+                                        <th scope="col">Situação</th>
+                                        <th scope="col" class="relatorio-coluna-secundaria">Último evento</th>
+                                        <th scope="col">Parto previsto</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <dialog id="detalheMatrizes" class="dialog-relatorio relatorio-detalhe" aria-labelledby="tituloDetalheMatrizes">
+                <button type="button" command="close" commandfor="detalheMatrizes" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloDetalheMatrizes">Linha do tempo reprodutiva</h2>
+                <p id="descricaoDetalheMatrizes" role="status"></p>
+                <ul id="historicoMatrizes" class="relatorio-lista-matrizes"></ul>
+                <div class="relatorio-acoes">
+                    <button type="button" id="registrarEventoNoDetalheMatrizes" class="relatorio-primario" hidden>Registrar evento</button>
+                </div>
+            </dialog>
+
+            <dialog id="eventoMatrizes" class="dialog-relatorio" aria-labelledby="tituloEventoMatrizes">
+                <button type="button" command="close" commandfor="eventoMatrizes" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloEventoMatrizes">Registrar evento</h2>
+                <form id="formEventoMatrizes" novalidate>
+                    <label>Matriz <select name="matriz" required></select></label>
+                    <label>Evento
+                        <select name="tipo" required>
+                            <option value="cobertura">Cobertura ou inseminação</option>
+                            <option value="diagnostico">Diagnóstico de prenhez</option>
+                            <option value="parto">Parto</option>
+                        </select>
+                    </label>
+                    <label>Data do evento <input name="data" type="date" required></label>
+                    <label id="campoMetodoMatrizes">Método
+                        <select name="metodo">
+                            <option value="cobertura">Cobertura</option>
+                            <option value="inseminacao">Inseminação</option>
+                        </select>
+                    </label>
+                    <label id="campoReprodutorMatrizes">Reprodutor (opcional) <select name="reprodutor"></select></label>
+                    <label id="campoResultadoMatrizes" hidden>Resultado
+                        <select name="resultado">
+                            <option value="confirmada">Prenhez confirmada</option>
+                            <option value="negativa">Não prenha</option>
+                        </select>
+                    </label>
+                    <label id="campoPrevisaoMatrizes" hidden>Parto previsto (opcional) <input name="partoPrevisto" type="date"></label>
+                    <label id="campoCriasMatrizes" hidden>Quantidade de crias (opcional) <input name="crias" type="number" min="0" step="1"></label>
+                    <label>Observação (opcional) <input name="observacao" maxlength="300"></label>
+                    <p class="relatorio-mensagem" role="status"></p>
+                    <button type="submit">Salvar evento</button>
+                </form>
+            </dialog>
+
+            <dialog id="loteMatrizes" class="dialog-relatorio" aria-labelledby="tituloLoteMatrizes">
+                <button type="button" command="close" commandfor="loteMatrizes" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloLoteMatrizes">Cadastrar lote de matrizes</h2>
+                <form id="formLoteMatrizes" novalidate>
+                    <label>Nome <input name="nome" maxlength="80" required></label>
+                    <p class="relatorio-mensagem" role="status"></p>
+                    <button type="submit">Salvar lote</button>
+                </form>
+            </dialog>
+
+            <dialog id="vinculoMatrizes" class="dialog-relatorio" aria-labelledby="tituloVinculoMatrizes">
+                <button type="button" command="close" commandfor="vinculoMatrizes" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloVinculoMatrizes">Vincular matriz ao lote</h2>
+                <form id="formVinculoMatrizes" novalidate>
+                    <label>Matriz <select name="matriz" required></select></label>
+                    <label>Lote reprodutivo <select name="lote"></select></label>
+                    <p class="relatorio-mensagem" role="status"></p>
+                    <button type="submit">Salvar vínculo</button>
+                </form>
+            </dialog>
+
             <dialog id="perfilRelatorio" class="dialog-relatorio" aria-labelledby="tituloPerfilRelatorio">
                 <button type="button" command="close" commandfor="perfilRelatorio" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
                 <h2 id="tituloPerfilRelatorio">Configurar animal</h2>
                 <p>O tipo cadastrado determina a finalidade. A dieta e a meta individuais são opcionais.</p>
-                <form id="formPerfilRelatorio">
+                <form id="formPerfilRelatorio" novalidate>
                     <label>Animal <select name="animal" required></select></label>
                     <label>Finalidade <input name="finalidadeExibida" readonly></label>
                     <label>Lote <select name="lote"></select></label>
@@ -408,7 +528,7 @@
                 <button type="button" command="close" commandfor="loteRelatorio" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
                 <h2 id="tituloLoteRelatorio">Configurar lote</h2>
                 <p>Cadastre a dieta e a meta que os animais do lote vão usar por padrão.</p>
-                <form id="formLoteRelatorio">
+                <form id="formLoteRelatorio" novalidate>
                     <label>Finalidade
                         <select name="finalidade" required>
                             <option value="engorda">Engorda</option>
@@ -429,7 +549,7 @@
                 <button type="button" command="close" commandfor="lancamentoRelatorio" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
                 <h2 id="tituloLancamentoRelatorio">Registrar desempenho</h2>
                 <p id="instrucoesLancamentoRelatorio"></p>
-                <form id="formLancamentoRelatorio">
+                <form id="formLancamentoRelatorio" novalidate>
                     <label id="campoEscopoRelatorio">Registrar para
                         <select name="escopo">
                             <option value="lote">Lote</option>
@@ -523,7 +643,7 @@
             <dialog id="cadastroVacina" class="dialog-vacinacao" aria-labelledby="tituloCadastroVacina">
                 <button type="button" data-fechar-vacinacao aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
                 <h2 id="tituloCadastroVacina"><i class="fa-regular fa-square-plus" aria-hidden="true"></i> <span>Cadastrar Vacina</span></h2>
-                <form id="formCadastroVacina">
+                <form id="formCadastroVacina" novalidate>
                     <p>
                         <label for="nomeVacina">Nome da vacina</label>
                         <input id="nomeVacina" name="nome" maxlength="100" required>
@@ -548,7 +668,7 @@
                 <button type="button" data-fechar-vacinacao aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
                 <h2 id="tituloCadastroLote"><i class="fa-regular fa-square-plus" aria-hidden="true"></i> <span>Cadastrar Lote</span></h2>
                 <p id="ajudaEdicaoLote" hidden>O lote mantém os animais já vinculados e as datas das doses já geradas. A data da primeira dose vale para os animais acrescentados.</p>
-                <form id="formCadastroLote">
+                <form id="formCadastroLote" novalidate>
                     <p>
                         <label for="nomeLoteVacinacao">Nome do lote</label>
                         <input id="nomeLoteVacinacao" name="nome" maxlength="100" required>
@@ -572,7 +692,7 @@
                     <fieldset class="animais-lote-vacinacao">
                         <legend>Animais do lote</legend>
                         <label for="buscarAnimalLote">Buscar por nome ou identificação</label>
-                        <input type="search" id="buscarAnimalLote" autocomplete="off">
+                        <input type="search" name="buscarAnimal" id="buscarAnimalLote" autocomplete="off">
                         <div id="opcoesAnimaisLote"></div>
                         <p id="selecaoAnimaisLote" role="status"></p>
                     </fieldset>
@@ -584,7 +704,7 @@
                 <button type="button" data-fechar-vacinacao aria-label="Cancelar exclusão"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
                 <h2 id="tituloExclusaoVacinacao"></h2>
                 <p id="descricaoExclusaoVacinacao"></p>
-                <form id="formExclusaoVacinacao">
+                <form id="formExclusaoVacinacao" novalidate>
                     <p class="campo-vacinacao-inteiro"><button type="submit" data-texto-envio="Excluindo…">Confirmar exclusão</button></p>
                 </form>
             </dialog>
@@ -607,7 +727,7 @@
                 <button type="button" data-fechar-vacinacao aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
                 <h2 id="tituloEditarAplicacao"></h2>
                 <p id="resumoEditarAplicacao"></p>
-                <form id="formEditarAplicacao">
+                <form id="formEditarAplicacao" novalidate>
                     <p class="campo-vacinacao-inteiro">
                         <label for="dataEditarAplicacao" id="labelDataEditarAplicacao">Data</label>
                         <input id="dataEditarAplicacao" name="data" type="date" required>
@@ -617,22 +737,20 @@
             </dialog>
         </div>
 
-        <div class="mensagem" popover="manual" role="status">
-            
-        </div>
+        <div class="mensagem" popover="manual" role="status"></div>
 
         <dialog id="filterAnimais" class="dialog-filtro-tabela">
             <button command="close" commandfor="filterAnimais"><i class="fa-solid fa-circle-xmark"></i></button>
                 <h2><i class="fa-solid fa-filter"></i> Filtro</h2>
                 <p>Utilize os campos para filtrar a exibição</p>
-                <form action="">
+                <form id="formFiltroAnimais" novalidate>
                     <p>
                         <label for="nomeFiltroAnimais">Nome</label>
                         <input type="text" name="nomeFiltroAnimais" id="nomeFiltroAnimais" autocomplete="off" placeholder="Ex: Estrela">
                     </p>
                     <p>
                         <label for="idFiltroAnimais">ID</label>
-                        <input type="number" name="idFiltroAnimais" id="idFiltroAnimais" autocomplete="off" placeholder="Ex: 1234">
+                        <input type="number" name="idFiltroAnimais" id="idFiltroAnimais" step="any" autocomplete="off" placeholder="Ex: 1234">
                     </p>
                     <p>
                         <label for="racaFiltroAnimais">Raça</label>
@@ -644,7 +762,7 @@
                     </p>
                     <p>
                         <label for="pesoFiltroAnimais">Peso (Kg)</label>
-                        <input type="number" name="pesoFiltroAnimais" id="pesoFiltroAnimais" placeholder="Ex: 850">
+                        <input type="number" name="pesoFiltroAnimais" id="pesoFiltroAnimais" step="any" placeholder="Ex: 850">
                     </p>
                     <p>
                         <label for="statusVacina">Vacinação</label>
@@ -657,10 +775,10 @@
                         </select>
                     </p>
                     <p>
-                        <button type="button" data-acao="aplicarFiltro" command="close" commandfor="filterAnimais">
+                        <button type="submit">
                             <i class="fa-solid fa-filter"></i> Aplicar
                         </button>
-                        <button type="button" data-acao="limparFiltro" command="close" commandfor="filterAnimais"><i class="fa-solid fa-filter-circle-xmark"></i> Limpar</button>
+                        <button type="button" data-acao="limparFiltro"><i class="fa-solid fa-filter-circle-xmark"></i> Limpar</button>
                     </p>
                 </form>
         </dialog>

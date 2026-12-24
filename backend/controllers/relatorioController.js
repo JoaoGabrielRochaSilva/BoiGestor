@@ -4,10 +4,11 @@ const { executarTransacao } = require("../config/database");
 const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
 const relatorioDAO = require("../models/relatorioDAO");
+const matrizDAO = require("../models/matrizDAO");
 const { finalidadeAnimal } = require("../utils/tipoAnimal");
 const { dataCivilNoFuso } = require("../utils/pesagens");
 const {
-    FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas
+    FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas, incluirCoberturas
 } = require("../services/relatorioService");
 
 function idValido(valor) {
@@ -43,7 +44,7 @@ function formatarLote(lote) {
 
 async function carregarOpcoes(usuarioId) {
     const [animais, lotes] = await Promise.all([boiDAO.listar(usuarioId), relatorioDAO.listarLotes(usuarioId)]);
-    return { animais: animais.map(formatarAnimal), lotes: lotes.map(formatarLote) };
+    return { animais: animais.map(formatarAnimal), lotes: lotes.filter(lote => FINALIDADES.includes(lote.finalidade)).map(formatarLote) };
 }
 
 async function opcoes(req, res) {
@@ -56,6 +57,10 @@ function buscarPesagensDoPeriodo(usuarioId, ids, primeiroDia, ultimoDia) {
     return historicoDAO.buscarPesagensDeAnimais(
         ids, usuarioId, new Date(+primeiroDia - DIA_MS), new Date(+ultimoDia + 2 * DIA_MS)
     );
+}
+
+function buscarCoberturas(usuarioId, ids, inicio, fim) {
+    return ids.length ? matrizDAO.listarCoberturas(usuarioId, ids.map(id => new ObjectId(id)), inicio, fim) : [];
 }
 
 async function metas(req, res) {
@@ -76,11 +81,14 @@ async function metas(req, res) {
     const { animais, lotes } = await carregarOpcoes(req.usuarioId);
     const idsEngorda = animais.filter(animal => animal.finalidade === "engorda").map(animal => animal.id);
     const idsMedicoes = animais.filter(animal => ["leite", "reprodutor"].includes(animal.finalidade)).map(animal => animal.id);
-    const [historico, registros] = await Promise.all([
+    const idsReprodutores = animais.filter(animal => animal.finalidade === "reprodutor").map(animal => animal.id);
+    const [historico, medicoes, coberturas] = await Promise.all([
         buscarPesagensDoPeriodo(req.usuarioId, idsEngorda, primeiroDia, ultimoDia),
-        idsMedicoes.length ? relatorioDAO.listarMedicoes(req.usuarioId, idsMedicoes, inicio, fim) : []
+        idsMedicoes.length ? relatorioDAO.listarMedicoes(req.usuarioId, idsMedicoes, inicio, fim) : [],
+        buscarCoberturas(req.usuarioId, idsReprodutores, inicio, fim)
     ]);
     const pesagens = pesagensPorAnimal(historico, inicio, fim, fuso);
+    const registros = incluirCoberturas(medicoes, coberturas);
     return res.json({ inicio, fim, grupos: resumirMetas({ animais, lotes, pesagens, registros }) });
 }
 
@@ -118,10 +126,12 @@ async function listar(req, res) {
         ? lotes.filter(item => item.id === animais[0].loteId).map(item => item.id)
         : lotes.map(item => item.id);
 
-    const [registros, historico] = await Promise.all([
+    const [lancamentos, historico, coberturas] = await Promise.all([
         relatorioDAO.listarRegistros(req.usuarioId, idsAnimais, idsLotes, inicio, fim, finalidade),
-        finalidade === "engorda" ? buscarPesagensDoPeriodo(req.usuarioId, idsAnimais, primeiroDia, ultimoDia) : []
+        finalidade === "engorda" ? buscarPesagensDoPeriodo(req.usuarioId, idsAnimais, primeiroDia, ultimoDia) : [],
+        finalidade === "reprodutor" ? buscarCoberturas(req.usuarioId, idsAnimais, inicio, fim) : []
     ]);
+    const registros = finalidade === "reprodutor" ? incluirCoberturas(lancamentos, coberturas) : lancamentos;
     const pesagens = pesagensPorAnimal(historico, inicio, fim, fuso);
     const relatorio = montarRelatorio({ animais, lotes, finalidade, pesagens, registros, detalhes: Boolean(animal) });
     if (!animal) {
@@ -148,7 +158,7 @@ async function salvarPerfil(req, res) {
     if (!finalidade || (finalidadeEnviada !== undefined && finalidadeEnviada !== finalidade)) {
         return responderErro(res, 400, "A finalidade deve corresponder ao tipo cadastrado do animal.");
     }
-    if (!metaValida(meta, finalidade)) return responderErro(res, 400, "Confira a meta do animal.");
+    if (!metaValida(meta, finalidade)) return responderErro(res, 400, "Confira a meta do animal.", "meta");
     const lote = loteId && await relatorioDAO.buscarLote(new ObjectId(loteId), req.usuarioId);
     if (loteId && (!lote || lote.finalidade !== finalidade)) {
         return responderErro(res, 404, "Lote não encontrado para esta finalidade.");
@@ -172,7 +182,7 @@ async function salvarLote(req, res) {
         dieta: dietaValidada, meta
     });
     if (status === "inexistente") return responderErro(res, 404, "Lote não encontrado para esta finalidade.");
-    if (status === "duplicado") return responderErro(res, 409, "Já existe um lote com esse nome para esta finalidade.");
+    if (status === "duplicado") return responderErro(res, 409, "Já existe um lote com esse nome para esta finalidade.", "nome");
     return res.json({ success: true });
 }
 
@@ -186,13 +196,14 @@ async function salvarRegistro(req, res) {
 
     const trato = tipo === "trato_animal" || tipo === "trato_lote";
     if (trato) {
-        const metasValidas = [planejado, fornecido].every(item => item === null || numero(item, 1_000_000, true) !== null);
-        if (!metasValidas || (planejado === null && fornecido === null)) {
-            return responderErro(res, 400, "Informe a quantidade planejada ou fornecida em kg.");
+        const invalido = Object.entries({ planejado, fornecido })
+            .find(([, valor]) => valor !== null && numero(valor, 1_000_000, true) === null);
+        if (invalido || (planejado === null && fornecido === null)) {
+            return responderErro(res, 400, "Informe a quantidade planejada ou fornecida em kg.", invalido?.[0] ?? "planejado");
         }
     } else if (numero(valor, tipo === "leite" ? 10_000 : 1000, true) === null ||
         (tipo === "reprodutor" && !Number.isInteger(valor))) {
-        return responderErro(res, 400, "Informe um total diário válido.");
+        return responderErro(res, 400, "Informe um total diário válido.", "valor");
     }
 
     const dados = {

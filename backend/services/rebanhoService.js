@@ -7,7 +7,7 @@ const { tipoDeCadastro, finalidadeAnimal } = require("../utils/tipoAnimal");
 const { pesoDaPesagem } = require("../utils/pesagens");
 
 function identificacaoDuplicada(id) {
-    return { status: 409, mensagem: `Já existe um animal cadastrado com o ID ${id}.` };
+    return { status: 409, mensagem: `Já existe um animal cadastrado com o ID ${id}.`, campo: "ID" };
 }
 
 const contaIndisponivel = { status: 401, mensagem: "Entre novamente na sua conta para continuar." };
@@ -56,9 +56,12 @@ function atualizar(id, campos, referenciaPeso, usuarioId) {
 
         // Um cadastro legado pode manter o tipo até o usuário escolher outro.
         const tipo = campos.tipo === original.tipo ? original.tipo : tipoDeCadastro(campos.tipo);
-        if (!tipo) return { status: 400, mensagem: "Selecione Engorda, Leiteira ou Reprodutor." };
+        if (!tipo) return { status: 400, mensagem: "Selecione Engorda, Leiteira, Reprodutor ou Matriz.", campo: "tipo" };
         const dados = { ...campos, tipo };
         if (finalidadeAnimal(original) !== finalidadeAnimal(dados)) dados.relatorio = null;
+        if (original.acompanhar_reproducao === true && finalidadeAnimal(dados) !== "leite") {
+            dados.acompanhar_reproducao = false;
+        }
 
         if (String(original.ID) !== dados.ID) {
             const conta = await usuarioDAO.reservarEdicaoDoRebanho(usuarioId, session);

@@ -1,0 +1,265 @@
+/*
+    Agenda, situação e formulários do acompanhamento reprodutivo.
+*/
+const matrizesInterface = (() => {
+    const $id = id => document.getElementById(id);
+    const situacoes = {
+        semRegistros: "Sem registros",
+        aguardandoDiagnostico: "Aguardando diagnóstico",
+        prenhezConfirmada: "Prenhez confirmada",
+        naoPrenha: "Não prenha",
+        partoRegistrado: "Parto registrado"
+    };
+    let opcoes;
+    let dataCorte;
+    let consultaDetalhe;
+    let eventoEmEdicao;
+    let sinalizarErro;
+    let matrizesExibidas = new Map();
+    let loteExibido;
+
+    function elemento(tag, texto, classe) {
+        const item = document.createElement(tag);
+        item.textContent = texto;
+        if (classe) item.className = classe;
+        return item;
+    }
+
+    function dataExibida(data) {
+        return data ? data.split("-").reverse().join("/") : "—";
+    }
+
+    function nomeEvento(evento) {
+        if (evento.tipo === "parto") return "Parto";
+        if (evento.tipo === "diagnostico") return "Diagnóstico";
+        return evento.metodo === "inseminacao" ? "Inseminação" : "Cobertura";
+    }
+
+    function selecionar(campo, itens, rotulo, valor = "") {
+        const ordenados = [...itens].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+        campo.replaceChildren(new Option(rotulo, ""), ...ordenados.map(item =>
+            new Option(item.identificacao ? item.nome + " · " + item.identificacao : item.nome, item.id)
+        ));
+        campo.value = itens.some(item => item.id === valor) ? valor : "";
+    }
+
+    function botaoAnimal(animal) {
+        const botao = elemento("button", animal.nome, "relatorio-link");
+        botao.type = "button";
+        botao.dataset.matrizId = animal.id;
+        return botao;
+    }
+
+    function renderizar(resultado, filtros, dados) {
+        opcoes = dados;
+        dataCorte = filtros.fim;
+        const { linhas, totais, agenda, partosPrevistos } = resultado;
+        matrizesExibidas = new Map(linhas.map(animal => [animal.id, animal]));
+        $id("abrirEventoMatrizes").disabled = !opcoes.matrizes.length;
+        $id("abrirVinculoMatrizes").disabled = !opcoes.matrizes.length;
+        $id("dataSituacaoMatrizes").textContent = "Situação em " + dataExibida(dataCorte) + ". Selecione uma matriz para ver o histórico.";
+        $id("resumoMatrizes").textContent = [
+            totais.cobertura + " coberturas e inseminações",
+            totais.diagnostico + (totais.diagnostico === 1 ? " diagnóstico" : " diagnósticos"),
+            totais.parto + (totais.parto === 1 ? " parto" : " partos")
+        ].join(" · ") + " no período";
+        $id("periodoAgendaMatrizes").textContent = dataExibida(agenda.inicio) + " a " + dataExibida(agenda.fim);
+        $id("vazioAgendaMatrizes").hidden = partosPrevistos.length > 0;
+        $id("agendaMatrizes").replaceChildren(...partosPrevistos.map(animal => {
+            const item = document.createElement("li");
+            const data = elemento("time", dataExibida(animal.partoPrevisto));
+            data.dateTime = animal.partoPrevisto;
+            item.append(data, botaoAnimal(animal));
+            if (animal.identificacao) item.append(elemento("small", animal.identificacao));
+            return item;
+        }));
+
+        const vazio = $id("vazioTabelaMatrizes");
+        vazio.hidden = linhas.length > 0;
+        vazio.textContent = filtros.lote ? "Nenhuma matriz vinculada a este lote."
+            : "Cadastre uma matriz ou ative o acompanhamento reprodutivo na ficha de uma leiteira.";
+        $id("tabelaMatrizes").hidden = !linhas.length;
+        const ordenadas = [...linhas].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+        $id("conteudoMatrizesRelatorio").hidden = false;
+        const manterPagina = loteExibido === filtros.lote;
+        loteExibido = filtros.lote;
+        const linhasTabela = ordenadas.map(animal => {
+            const linha = document.createElement("tr");
+            const matriz = document.createElement("td");
+            matriz.append(botaoAnimal(animal));
+            const dadosFicha = [animal.identificacao, animal.raca].filter(Boolean).join(" · ");
+            if (dadosFicha) matriz.append(elemento("small", dadosFicha));
+
+            const situacao = document.createElement("td");
+            const selo = elemento("span", situacoes[animal.situacao], "relatorio-situacao-matriz");
+            selo.dataset.situacao = animal.situacao;
+            situacao.append(selo);
+
+            const ultimo = animal.ultimoEvento;
+            const evento = elemento("td", ultimo ? nomeEvento(ultimo) : "—", "relatorio-coluna-secundaria");
+            if (ultimo) evento.append(elemento("small", dataExibida(ultimo.data)));
+            linha.append(matriz, situacao, evento, elemento("td", dataExibida(animal.partoPrevisto)));
+            return linha;
+        });
+        atualizarTabelaPaginada("tabelaSituacaoMatrizes", tabela => {
+            tabela.tBodies[0].replaceChildren(...linhasTabela);
+            return linhasTabela.length > 0;
+        }, { manterPagina, sortable: false });
+    }
+
+    function descreverEvento(evento) {
+        const detalhes = [];
+        if (evento.tipo === "diagnostico") {
+            detalhes.push(situacoes[evento.resultado === "confirmada" ? "prenhezConfirmada" : "naoPrenha"]);
+        }
+        if (evento.partoPrevisto) detalhes.push("Parto previsto para " + dataExibida(evento.partoPrevisto));
+        if (evento.crias != null) detalhes.push(evento.crias + (evento.crias === 1 ? " cria" : " crias"));
+        if (evento.reprodutor) detalhes.push("Reprodutor " + evento.reprodutor);
+        if (evento.observacao) detalhes.push(evento.observacao);
+        return detalhes.join(" · ");
+    }
+
+    async function abrirDetalhe(animal) {
+        const dialog = $id("detalheMatrizes");
+        const descricao = $id("descricaoDetalheMatrizes");
+        const historico = $id("historicoMatrizes");
+        const registrar = $id("registrarEventoNoDetalheMatrizes");
+        consultaDetalhe?.abort();
+        const controle = new AbortController();
+        consultaDetalhe = controle;
+
+        const ate = dataCorte;
+        $id("tituloDetalheMatrizes").textContent = animal.nome + " · Linha do tempo reprodutiva";
+        descricao.textContent = "Carregando histórico…";
+        historico.replaceChildren();
+        registrar.hidden = true;
+        dialog.showModal();
+
+        try {
+            const detalhe = await matrizesDados.detalhe(animal.id, ate, controle.signal);
+            if (controle.signal.aborted) return;
+            descricao.textContent = situacoes[detalhe.situacao] + " em " + dataExibida(ate) +
+                (detalhe.eventos.length ? "." : ". Nenhum evento até essa data.");
+            historico.replaceChildren(...detalhe.eventos.map(evento => {
+                const item = document.createElement("li");
+                item.append(elemento("strong", nomeEvento(evento) + " · " + dataExibida(evento.data)));
+                const texto = descreverEvento(evento);
+                if (texto) item.append(elemento("small", texto));
+                const editar = elemento("button", "Editar evento", "relatorio-link");
+                editar.type = "button";
+                editar.setAttribute("aria-label", "Editar " + nomeEvento(evento).toLowerCase() + " de " + dataExibida(evento.data));
+                editar.addEventListener("click", () => {
+                    dialog.close();
+                    abrirEvento(animal.id, evento);
+                });
+                item.append(editar);
+                return item;
+            }));
+            registrar.onclick = () => {
+                dialog.close();
+                abrirEvento(animal.id);
+            };
+            registrar.hidden = false;
+        } catch (erro) {
+            if (controle.signal.aborted) return;
+            descricao.textContent = "";
+            sinalizarErro("Erro ao carregar a linha do tempo", erro, dialog);
+        }
+    }
+
+    function atualizarCamposEvento() {
+        const { tipo, metodo, resultado, data, partoPrevisto } = $id("formEventoMatrizes").elements;
+        const campos = {
+            Metodo: tipo.value === "cobertura",
+            Reprodutor: tipo.value === "cobertura" && metodo.value === "cobertura",
+            Resultado: tipo.value === "diagnostico",
+            Previsao: tipo.value === "diagnostico" && resultado.value === "confirmada",
+            Crias: tipo.value === "parto"
+        };
+        for (const [campo, visivel] of Object.entries(campos)) {
+            const rotulo = $id("campo" + campo + "Matrizes");
+            rotulo.hidden = !visivel;
+            rotulo.querySelector("input, select").disabled = !visivel;
+        }
+        partoPrevisto.min = data.value;
+    }
+
+    function abrirEvento(matriz = "", evento) {
+        const form = $id("formEventoMatrizes");
+        form.reset();
+        const campos = form.elements;
+        eventoEmEdicao = evento?.id;
+        selecionar(campos.matriz, opcoes.matrizes, "Selecione a matriz", matriz);
+        campos.matriz.disabled = Boolean(eventoEmEdicao);
+        const reprodutores = [...opcoes.reprodutores];
+        if (evento?.reprodutorId && !reprodutores.some(item => item.id === evento.reprodutorId)) {
+            reprodutores.push({ id: evento.reprodutorId, nome: evento.reprodutor });
+        }
+        selecionar(campos.reprodutor, reprodutores, "Sem reprodutor vinculado", evento?.reprodutorId);
+        campos.data.max = vacinacaoDados.hoje();
+        campos.data.value = evento?.data ?? campos.data.max;
+        campos.tipo.value = evento?.tipo ?? "cobertura";
+        campos.metodo.value = evento?.metodo ?? "cobertura";
+        campos.resultado.value = evento?.resultado ?? "confirmada";
+        campos.partoPrevisto.value = evento?.partoPrevisto ?? "";
+        campos.crias.value = evento?.crias ?? "";
+        campos.observacao.value = evento?.observacao ?? "";
+        $id("tituloEventoMatrizes").textContent = eventoEmEdicao ? "Editar evento reprodutivo" : "Registrar evento reprodutivo";
+        atualizarCamposEvento();
+        $id("eventoMatrizes").showModal();
+    }
+
+    function salvarEvento(campos) {
+        return matrizesDados.salvarEvento(campos.matriz.value, eventoEmEdicao, {
+            tipo: campos.tipo.value,
+            data: campos.data.value,
+            metodo: campos.metodo.disabled ? null : campos.metodo.value,
+            reprodutorId: campos.reprodutor.disabled ? null : campos.reprodutor.value || null,
+            resultado: campos.resultado.disabled ? null : campos.resultado.value,
+            partoPrevisto: campos.partoPrevisto.disabled ? null : campos.partoPrevisto.value || null,
+            crias: campos.crias.disabled || !campos.crias.value ? null : campos.crias.valueAsNumber,
+            observacao: campos.observacao.value
+        });
+    }
+
+    function atualizarVinculo() {
+        const { matriz, lote } = $id("formVinculoMatrizes").elements;
+        const animal = opcoes.matrizes.find(item => item.id === matriz.value);
+        selecionar(lote, opcoes.lotes, "Sem lote", animal?.loteId);
+    }
+
+    function iniciar({ salvarFormulario, aoFalhar }) {
+        sinalizarErro = aoFalhar;
+        $id("conteudoMatrizesRelatorio").addEventListener("click", evento => {
+            const botao = evento.target.closest("button[data-matriz-id]");
+            const animal = botao && matrizesExibidas.get(botao.dataset.matrizId);
+            if (animal) abrirDetalhe(animal);
+        });
+        $id("detalheMatrizes").addEventListener("close", () => consultaDetalhe?.abort());
+        $id("abrirEventoMatrizes").addEventListener("click", () => abrirEvento());
+        $id("abrirLoteMatrizes").addEventListener("click", () => {
+            $id("formLoteMatrizes").reset();
+            $id("loteMatrizes").showModal();
+        });
+        $id("abrirVinculoMatrizes").addEventListener("click", () => {
+            const { matriz } = $id("formVinculoMatrizes").elements;
+            selecionar(matriz, opcoes.matrizes, "Selecione a matriz");
+            atualizarVinculo();
+            $id("vinculoMatrizes").showModal();
+        });
+
+        const evento = $id("formEventoMatrizes");
+        evento.addEventListener("change", atualizarCamposEvento);
+        evento.addEventListener("submit", item => salvarFormulario(item, salvarEvento));
+        $id("formLoteMatrizes").addEventListener("submit", item => salvarFormulario(item,
+            campos => matrizesDados.cadastrarLote(campos.nome.value.trim())
+        ));
+        const vinculo = $id("formVinculoMatrizes");
+        vinculo.elements.matriz.addEventListener("change", atualizarVinculo);
+        vinculo.addEventListener("submit", item => salvarFormulario(item,
+            campos => matrizesDados.vincularLote(campos.matriz.value, campos.lote.value || null)
+        ));
+    }
+
+    return { iniciar, renderizar };
+})();

@@ -13,12 +13,14 @@ async function prepararColecoes() {
     ]);
 }
 
-function listarLotes(usuarioId) {
-    return getDB().collection("relatorioLotes").find({ usuario_id: usuarioId }).sort({ nome: 1 }).toArray();
+function listarLotes(usuarioId, finalidade) {
+    const filtro = { usuario_id: usuarioId };
+    if (finalidade) filtro.finalidade = finalidade;
+    return getDB().collection("relatorioLotes").find(filtro).sort({ nome: 1 }).toArray();
 }
 
-function buscarLote(id, usuarioId) {
-    return getDB().collection("relatorioLotes").findOne({ _id: id, usuario_id: usuarioId });
+function buscarLote(id, usuarioId, session) {
+    return getDB().collection("relatorioLotes").findOne({ _id: id, usuario_id: usuarioId }, { session });
 }
 
 async function salvarLote(usuarioId, id, dados) {
@@ -61,7 +63,7 @@ function listarMedicoes(usuarioId, ids, inicio, fim) {
         alvo_id: { $in: ids },
         tipo: { $in: ["leite", "reprodutor"] },
         data: { $gte: inicio, $lte: fim }
-    }, { projection: { _id: 0, alvo_id: 1, tipo: 1, valor: 1 } }).toArray();
+    }, { projection: { _id: 0, alvo_id: 1, tipo: 1, data: 1, valor: 1 } }).toArray();
 }
 
 module.exports = { prepararColecoes, listarLotes, buscarLote, salvarLote, salvarRegistro, listarRegistros, listarMedicoes };

@@ -3,25 +3,32 @@ const { ObjectId } = require("mongodb");
 
 const boiDAO = require("../models/boiDAO");
 const rebanhoService = require("../services/rebanhoService");
-const { tipoDeCadastro } = require("../utils/tipoAnimal");
+const { tipoDeCadastro, finalidadeAnimal } = require("../utils/tipoAnimal");
 const { dataCivilNoFuso } = require("../utils/pesagens");
 
 // Valida os dados comuns ao cadastro e à edição, sem confiar na conta enviada pelo formulário.
 function validarAnimal(corpo, { exigirPeso = true } = {}) {
-    const { nome, ID, raca, tipo, peso, alimentacao, producao, vacina } = corpo || {};
-    if ([nome, raca, tipo].some(campo => typeof campo !== "string" || !campo.trim()) ||
-        !["number", "string"].includes(typeof ID) || !String(ID).trim()) {
-        return { erro: "Preencha todos os campos obrigatórios." };
+    const { nome, ID, raca, tipo, peso, alimentacao, producao, vacina, acompanhar_reproducao } = corpo || {};
+    const obrigatorios = { nome, ID: typeof ID === "number" ? String(ID) : ID, raca, tipo };
+    const campoVazio = Object.entries(obrigatorios).find(([, valor]) => typeof valor !== "string" || !valor.trim());
+    if (campoVazio) {
+        return { erro: "Preencha todos os campos obrigatórios.", campo: campoVazio[0] };
     }
 
     const informarPeso = exigirPeso || peso !== undefined;
     const pesoNumerico = ["number", "string"].includes(typeof peso) ? Number(peso) : NaN;
     if (informarPeso && (!Number.isFinite(pesoNumerico) || pesoNumerico <= 0)) {
-        return { erro: "O peso deve ser um número maior que zero." };
+        return { erro: "O peso deve ser um número maior que zero.", campo: "peso" };
     }
 
     if ([alimentacao, producao, vacina].some(valor => valor != null && typeof valor !== "string")) {
         return { erro: "Informe valores de texto para alimentação, produção e vacina." };
+    }
+
+    if (acompanhar_reproducao !== undefined &&
+        (typeof acompanhar_reproducao !== "boolean" ||
+        (acompanhar_reproducao && finalidadeAnimal({ tipo }) !== "leite"))) {
+        return { erro: "Habilite o acompanhamento reprodutivo na ficha de uma leiteira." };
     }
 
     return {
@@ -30,6 +37,7 @@ function validarAnimal(corpo, { exigirPeso = true } = {}) {
             ID: String(ID).trim(),
             raca: raca.trim(),
             tipo: tipo.trim(),
+            ...(acompanhar_reproducao !== undefined ? { acompanhar_reproducao } : {}),
             ...(informarPeso ? { peso: pesoNumerico } : {}),
             ...(alimentacao != null ? { alimentacao } : {}),
             ...(producao != null ? { producao } : {}),
@@ -40,11 +48,11 @@ function validarAnimal(corpo, { exigirPeso = true } = {}) {
 
 async function cadastrar(req, res) {
     try {
-        const { erro, campos } = validarAnimal(req.body);
-        if (erro) return responderErro(res, 400, erro);
+        const { erro, campo, campos } = validarAnimal(req.body);
+        if (erro) return responderErro(res, 400, erro, campo);
 
         campos.tipo = tipoDeCadastro(campos.tipo);
-        if (!campos.tipo) return responderErro(res, 400, "Selecione Engorda, Leiteira ou Reprodutor.");
+        if (!campos.tipo) return responderErro(res, 400, "Selecione Engorda, Leiteira, Reprodutor ou Matriz.", "tipo");
 
         const { fuso = "UTC" } = req.body;
         let dataRegistro;
@@ -56,7 +64,7 @@ async function cadastrar(req, res) {
         if (!dataRegistro) return responderErro(res, 400, "Informe um fuso horário válido.");
 
         const resultado = await rebanhoService.cadastrar(campos, dataRegistro, req.usuarioId);
-        if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem);
+        if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem, resultado.campo);
 
         return res.status(201).json({
             success: true,
@@ -85,8 +93,8 @@ async function atualizar(req, res) {
         const { id } = req.params;
         if (!ObjectId.isValid(id)) return responderErro(res, 400, "ID do animal inválido.");
 
-        const { erro, campos } = validarAnimal(req.body, { exigirPeso: false });
-        if (erro) return responderErro(res, 400, erro);
+        const { erro, campo, campos } = validarAnimal(req.body, { exigirPeso: false });
+        if (erro) return responderErro(res, 400, erro, campo);
 
         const { pesagemId, pesoAnterior } = req.body;
         if (pesagemId !== undefined && ((pesagemId !== null &&
@@ -96,7 +104,7 @@ async function atualizar(req, res) {
         }
 
         const resultado = await rebanhoService.atualizar(id, campos, { pesagemId, pesoAnterior }, req.usuarioId);
-        if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem);
+        if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem, resultado.campo);
         return res.status(200).json({
             success: true,
             message: "Animal atualizado com sucesso!",

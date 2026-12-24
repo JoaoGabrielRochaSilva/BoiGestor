@@ -53,7 +53,9 @@ async function requisitarJson(caminho, {
     if (!resposta.ok || resultado === null || resultado.success === false) {
         const descricao = typeof resultado?.message === "string" && resultado.success === false
             ? resultado.message : mensagem;
-        throw Object.assign(new Error(descricao), { status: resposta.status });
+        const campo = [400, 401, 409, 422].includes(resposta.status) &&
+            typeof resultado?.campo === "string" ? resultado.campo : undefined;
+        throw Object.assign(new Error(descricao), { status: resposta.status, campo });
     }
     return resultado;
 }

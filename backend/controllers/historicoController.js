@@ -51,7 +51,7 @@ async function cadastrar(req, res) {
         const pesoNumerico = Number(peso);
 
         if (!Number.isFinite(pesoNumerico) || pesoNumerico <= 0) {
-            return responderErro(res, 400, "O peso deve ser um número maior que zero.");
+            return responderErro(res, 400, "O peso deve ser um número maior que zero.", "peso");
         }
 
         let dataRegistro = new Date();
@@ -61,12 +61,12 @@ async function cadastrar(req, res) {
 
         if (data_alteracao !== undefined && data_alteracao !== null) {
             if (!["string", "number"].includes(typeof data_alteracao)) {
-                return responderErro(res, 400, "Informe uma data válida para o histórico.");
+                return responderErro(res, 400, "Informe uma data válida para o histórico.", "data_alteracao");
             }
             dataRegistro = new Date(data_alteracao);
 
             if (Number.isNaN(dataRegistro.getTime()) || (dataCivil && dataRegistro.toISOString().slice(0, 10) !== dataCivil)) {
-                return responderErro(res, 400, "Informe uma data válida para o histórico.");
+                return responderErro(res, 400, "Informe uma data válida para o histórico.", "data_alteracao");
             }
         }
 
