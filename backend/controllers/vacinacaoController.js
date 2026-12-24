@@ -130,7 +130,7 @@ function validarLote(dados) {
     }
 
     if (!somarDias(data_primeira_dose, (quantidade_doses - 1) * intervalo_dias)) {
-        return { erro: "A quantidade de doses e o intervalo excedem as datas disponíveis na agenda." };
+        return { erro: "A quantidade de doses e o intervalo excedem as datas disponíveis na agenda.", campo: "quantidade_doses" };
     }
 
     const animaisUnicos = [...new Map(animaisIds.map(id => [id.toString(), id])).values()];
@@ -148,7 +148,7 @@ function validarLote(dados) {
 async function cadastrarLote(req, res) {
     const id = lerId(req.body?.id);
     const plano = validarLote(req.body || {});
-    if (!id || plano.erro) return responderErro(res, 400, plano.erro || "Identificador de cadastro inválido.");
+    if (!id || plano.erro) return responderErro(res, 400, plano.erro || "Identificador de cadastro inválido.", plano.campo);
 
     const lote = await vacinacaoDAO.cadastrarLote({
         _id: id,
@@ -166,7 +166,7 @@ async function cadastrarLote(req, res) {
 async function atualizarLote(req, res) {
     const id = lerId(req.params.id);
     const plano = validarLote(req.body || {});
-    if (!id || plano.erro) return responderErro(res, 400, plano.erro || "Identificador do lote inválido.");
+    if (!id || plano.erro) return responderErro(res, 400, plano.erro || "Identificador do lote inválido.", plano.campo);
 
     const resultado = await vacinacaoDAO.atualizarLote(id, req.usuarioId, plano.campos, somarDias);
     if (resultado.erro) return responderErro(res, resultado.status, resultado.erro);
@@ -213,14 +213,16 @@ async function atualizarAplicacao(req, res) {
         return responderErro(res, 400, "Fuso horário inválido.");
     }
 
-    if (data_aplicacao > hoje) return responderErro(res, 400, "A data de aplicação não pode estar no futuro.");
+    if (data_aplicacao > hoje) return responderErro(res, 400, "A data de aplicação não pode estar no futuro.", "data_aplicacao");
 
     const resultado = await vacinacaoDAO.confirmarAplicacao(id, req.usuarioId, data_aplicacao, somarDias);
     if (!resultado) return responderErro(res, 404, "Aplicação não encontrada.");
     if (resultado.cancelada) return responderErro(res, 409, "Esta dose foi cancelada porque o animal saiu do rebanho.");
     if (resultado.conflito) return responderErro(res, 409, "Esta dose já foi confirmada em outra data.");
-    if (resultado.ordemInvalida) return responderErro(res, 400, "A aplicação deve ocorrer na data da dose anterior ou depois.");
-    if (resultado.proximaDataInvalida) return responderErro(res, 400, "O intervalo do lote ultrapassa as datas disponíveis na agenda.");
+    if (resultado.ordemInvalida) return responderErro(res, 400, "A aplicação deve ocorrer na data da dose anterior ou depois.", "data_aplicacao");
+    if (resultado.proximaDataInvalida) {
+        return responderErro(res, 400, "O intervalo do lote ultrapassa as datas disponíveis na agenda.", "data_aplicacao");
+    }
     return res.json({ aplicacao: resultado.aplicacao });
 }
 

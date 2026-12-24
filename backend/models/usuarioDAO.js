@@ -31,6 +31,15 @@ async function existe(id, versao) {
     return Boolean(conta) && (conta.versao_credenciais ?? 0) === versao;
 }
 
+// Serializa somente alterações que disputam identificações no mesmo rebanho.
+function reservarEdicaoDoRebanho(id, session) {
+    return getDB().collection("usuarios").updateOne(
+        { _id: new ObjectId(id) },
+        { $inc: { revisao_rebanho: 1 } },
+        { session }
+    );
+}
+
 // Busca um usuário pelo ID
 async function buscarPorId(id) {
     const db = getDB();
@@ -111,6 +120,7 @@ function filtroVersao(versao) {
 module.exports = {
     prepararColecao,
     existe,
+    reservarEdicaoDoRebanho,
     buscarPorId,
     buscarPorUsuario,
     existeEmail,

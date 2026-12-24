@@ -10,7 +10,7 @@ require("dotenv").config();
 
 const express = require("express");
 const { configurarSeguranca } = require("./middlewares/seguranca");
-const { rotaNaoEncontrada, tratarErroHttp } = require("./middlewares/erros");
+const { registrarFalha, rotaNaoEncontrada, tratarErroHttp } = require("./middlewares/erros");
 
 const { conectarBanco } = require("./config/database");
 
@@ -22,6 +22,7 @@ const historicoRoutes = require("./routes/historicoRoutes");
 const vacinacaoRoutes = require("./routes/vacinacaoRoutes");
 const relatorioRoutes = require("./routes/relatorioRoutes");
 const relatorioDAO = require("./models/relatorioDAO");
+const matrizDAO = require("./models/matrizDAO");
 const usuarioDAO = require("./models/usuarioDAO");
 const vacinacaoDAO = require("./models/vacinacaoDAO");
 const sessaoDAO = require("./models/sessaoDAO");
@@ -73,6 +74,7 @@ async function iniciarServidor() {
             usuarioDAO.prepararColecao(),
             vacinacaoDAO.prepararColecoes(),
             relatorioDAO.prepararColecoes(),
+            matrizDAO.prepararColecao(),
             sessaoDAO.prepararColecao()
         ]);
 
@@ -81,7 +83,7 @@ async function iniciarServidor() {
         });
 
     } catch (erro) {
-        console.error("Erro ao iniciar o servidor:", erro);
+        registrarFalha("Erro ao iniciar o servidor", erro);
         process.exit(1);
     }
 }

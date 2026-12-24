@@ -13,12 +13,14 @@ async function prepararColecoes() {
     ]);
 }
 
-function listarLotes(usuarioId) {
-    return getDB().collection("relatorioLotes").find({ usuario_id: usuarioId }).sort({ nome: 1 }).toArray();
+function listarLotes(usuarioId, finalidade) {
+    const filtro = { usuario_id: usuarioId };
+    if (finalidade) filtro.finalidade = finalidade;
+    return getDB().collection("relatorioLotes").find(filtro).sort({ nome: 1 }).toArray();
 }
 
-function buscarLote(id, usuarioId) {
-    return getDB().collection("relatorioLotes").findOne({ _id: id, usuario_id: usuarioId });
+function buscarLote(id, usuarioId, session) {
+    return getDB().collection("relatorioLotes").findOne({ _id: id, usuario_id: usuarioId }, { session });
 }
 
 async function salvarLote(usuarioId, id, dados) {
@@ -38,10 +40,10 @@ async function salvarLote(usuarioId, id, dados) {
     }
 }
 
-async function salvarRegistro(usuarioId, dados) {
+async function salvarRegistro(usuarioId, dados, session) {
     const { tipo, alvo_id, data, ...campos } = dados;
     const filtro = { usuario_id: usuarioId, tipo, alvo_id, data };
-    await getDB().collection("relatorioRegistros").updateOne(filtro, { $set: campos }, { upsert: true });
+    await getDB().collection("relatorioRegistros").updateOne(filtro, { $set: campos }, { upsert: true, session });
 }
 
 function listarRegistros(usuarioId, animais, lotes, inicio, fim, tipo) {
@@ -55,4 +57,13 @@ function listarRegistros(usuarioId, animais, lotes, inicio, fim, tipo) {
     }).sort({ data: 1 }).toArray();
 }
 
-module.exports = { prepararColecoes, listarLotes, buscarLote, salvarLote, salvarRegistro, listarRegistros };
+function listarMedicoes(usuarioId, ids, inicio, fim) {
+    return getDB().collection("relatorioRegistros").find({
+        usuario_id: usuarioId,
+        alvo_id: { $in: ids },
+        tipo: { $in: ["leite", "reprodutor"] },
+        data: { $gte: inicio, $lte: fim }
+    }, { projection: { _id: 0, alvo_id: 1, tipo: 1, data: 1, valor: 1 } }).toArray();
+}
+
+module.exports = { prepararColecoes, listarLotes, buscarLote, salvarLote, salvarRegistro, listarRegistros, listarMedicoes };

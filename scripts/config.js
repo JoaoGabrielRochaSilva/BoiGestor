@@ -22,3 +22,40 @@ function requisitarComSessao(caminho, opcoes = {}) {
     if (token) headers.set("Authorization", `Bearer ${token}`);
     return fetch(`${API_BASE_URL}${caminho}`, { ...opcoes, headers });
 }
+
+// Valida a resposta e preserva a mensagem pública enviada pela API.
+async function requisitarJson(caminho, {
+    metodo = "GET", dados, signal, autenticada = true,
+    mensagem = "Não foi possível concluir a operação."
+} = {}) {
+    const opcoes = {
+        method: metodo,
+        signal,
+        ...(dados === undefined ? {} : {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(dados)
+        })
+    };
+
+    let resposta;
+    try {
+        resposta = autenticada
+            ? await requisitarComSessao(caminho, opcoes)
+            : await fetch(API_BASE_URL + caminho, opcoes);
+    } catch (erro) {
+        if (signal?.aborted && erro.name === "AbortError") throw erro;
+        throw new Error("Não foi possível conectar ao servidor. Tente novamente.");
+    }
+
+    if (resposta.ok && resposta.status === 204) return null;
+
+    const resultado = await resposta.json().catch(() => null);
+    if (!resposta.ok || resultado === null || resultado.success === false) {
+        const descricao = typeof resultado?.message === "string" && resultado.success === false
+            ? resultado.message : mensagem;
+        const campo = [400, 401, 409, 422].includes(resposta.status) &&
+            typeof resultado?.campo === "string" ? resultado.campo : undefined;
+        throw Object.assign(new Error(descricao), { status: resposta.status, campo });
+    }
+    return resultado;
+}

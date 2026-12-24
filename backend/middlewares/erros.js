@@ -1,5 +1,10 @@
-function responderErro(res, status, message) {
-    return res.status(status).json({ success: false, message });
+function responderErro(res, status, message, campo) {
+    return res.status(status).json({ success: false, message, ...(campo && { campo }) });
+}
+
+function registrarFalha(operacao, erro) {
+    // Erros do driver e do parser podem carregar documentos ou campos enviados pelo usuário.
+    console.error(operacao, { tipo: erro?.name, codigo: erro?.code });
 }
 
 function rotaNaoEncontrada(req, res) {
@@ -24,8 +29,8 @@ function tratarErroHttp(erro, req, res, next) {
         return responderErro(res, 400, mensagem);
     }
 
-    console.error("Erro ao processar requisição:", erro);
+    registrarFalha("Erro ao processar requisição", erro);
     return responderErro(res, 500, "Não foi possível concluir a operação.");
 }
 
-module.exports = { responderErro, rotaNaoEncontrada, tratarErroHttp };
+module.exports = { responderErro, registrarFalha, rotaNaoEncontrada, tratarErroHttp };

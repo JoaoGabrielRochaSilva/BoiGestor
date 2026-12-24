@@ -4,7 +4,6 @@
 const vacinacaoInterface = (() => {
     const aba = "Vacinação";
     const paineis = ["resumoVacinação", "controleVacinacao", "catalogoVacinacao", "lotesVacinacao"];
-    const tabelasPaginadas = new Map();
     let dados;
     let detalhes;
     let registroSelecionado;
@@ -48,31 +47,17 @@ const vacinacaoInterface = (() => {
 
     // Recria a paginação com os dados atuais e mantém a página enquanto ela existir.
     function preencherTabela(id, linhas, mensagem, manterPagina = true) {
-        const anterior = tabelasPaginadas.get(id);
-        anterior?.instancia.destroy();
-        tabelasPaginadas.delete(id);
-
-        const tabela = elemento(id);
-        if (!linhas.length) {
-            const linha = criarLinha(mensagem);
-            linha.firstElementChild.colSpan = tabela.tHead.rows[0].cells.length;
-            linha.classList.add("linha-vacinacao-vazia");
-            tabela.tBodies[0].replaceChildren(linha);
-            return;
-        }
-
-        tabela.tBodies[0].replaceChildren(...linhas);
-        if (typeof simpleDatatables === "undefined") return;
-
-        const instancia = criarTabelaPaginada(tabela);
-        const estado = { instancia, pagina: 1 };
-        tabelasPaginadas.set(id, estado);
-        instancia.on("datatable.page", pagina => {
-            estado.pagina = pagina;
-        });
-
-        const pagina = manterPagina ? Math.min(anterior?.pagina || 1, instancia.totalPages) : 1;
-        if (pagina > 1) instancia.page(pagina);
+        atualizarTabelaPaginada(id, tabela => {
+            if (!linhas.length) {
+                const linha = criarLinha(mensagem);
+                linha.firstElementChild.colSpan = tabela.tHead.rows[0].cells.length;
+                linha.classList.add("linha-vacinacao-vazia");
+                tabela.tBodies[0].replaceChildren(linha);
+                return false;
+            }
+            tabela.tBodies[0].replaceChildren(...linhas);
+            return true;
+        }, { manterPagina });
     }
 
     // Agrupa as aplicações por animal ou lote para renderizar o histórico e seus totais.
@@ -469,9 +454,12 @@ const vacinacaoInterface = (() => {
                 orientacao.textContent = !dados.vacinas.some(vacina => vacina.ativo !== false) || !dados.animais.length
                     ? "Cadastre uma vacina e tenha pelo menos um animal para criar um lote."
                     : "";
-                if (confirmacao) notificar(confirmacao.titulo, confirmacao.descricao, 1);
             } catch (erro) {
                 orientacao.textContent = "";
+                if (erro.status === 401) {
+                    for (const id of paineis) elemento(id).hidden = true;
+                    dados = null;
+                }
                 mostrarRecuperacao(erro);
                 const titulo = confirmacao ? "Alteração salva. Falha ao atualizar a lista." : "Erro ao carregar a vacinação";
                 notificar(titulo, erro.message, 2);
@@ -484,7 +472,7 @@ const vacinacaoInterface = (() => {
     }
 
     // Impede envios repetidos, preserva entradas em caso de erro e atualiza a aba após salvar.
-    function configurarEnvio(idFormulario, salvar) {
+    function configurarEnvio(idFormulario, salvar, regras = {}) {
         const formulario = elemento(idFormulario);
         const dialog = formulario.closest("dialog");
         const enviar = formulario.querySelector("[type=submit]");
@@ -494,18 +482,9 @@ const vacinacaoInterface = (() => {
             if (enviar.disabled) evento.preventDefault();
         });
 
-        // Usa a notificação do sistema para os campos que a validação do navegador rejeitou.
-        formulario.addEventListener("invalid", evento => {
-            evento.preventDefault();
-            const primeiroCampo = formulario.querySelector("input:invalid, select:invalid, textarea:invalid");
-            if (evento.target !== primeiroCampo) return;
-            notificar("Confira os dados da vacinação", primeiroCampo.validationMessage, 2, dialog);
-            primeiroCampo.focus();
-        }, true);
-
         formulario.addEventListener("submit", async evento => {
             evento.preventDefault();
-            if (enviando || !leituraDisponivel) return;
+            if (enviando || !leituraDisponivel || !validarFormulario(formulario, regras)) return;
 
             enviando = true;
             const rotuloOriginal = enviar.textContent;
@@ -519,10 +498,12 @@ const vacinacaoInterface = (() => {
             try {
                 const confirmacao = await salvar(formulario);
                 dialog.close();
+                notificar(confirmacao.titulo, confirmacao.descricao, 1);
                 await carregarAba(false, confirmacao);
             } catch (erro) {
                 if (erro.status === 401) mostrarRecuperacao(erro);
-                notificar("Erro na vacinação", erro.message, 2, dialog);
+                notificarErroFormulario(formulario, "Erro na vacinação", erro,
+                    { animais_ids: "buscarAnimal", data_aplicacao: "data", data_prevista: "data" });
             } finally {
                 enviando = false;
                 enviar.textContent = rotuloOriginal;
@@ -596,7 +577,6 @@ const vacinacaoInterface = (() => {
         configurarEnvio("formCadastroLote", async formulario => {
             const { edicaoId, cadastroId } = formulario.dataset;
             const animaisIds = [...formulario.querySelectorAll("[name=animais_ids]:checked")].map(caixa => caixa.value);
-            if (!animaisIds.length) throw new Error("Selecione pelo menos um animal para o lote.");
 
             const campos = {
                 nome: formulario.elements.nome.value,
@@ -621,6 +601,12 @@ const vacinacaoInterface = (() => {
                 titulo: "Lote cadastrado! 📋",
                 descricao: `“${nome}” foi criado com ${quantidade}. A primeira aplicação ficou marcada para ${vacinacaoDados.formatarData(campos.data_primeira_dose)}.`
             };
+        }, {
+            buscarAnimal: campo => {
+                if (!campo.form.querySelector("[name=animais_ids]:checked")) {
+                    return "Selecione pelo menos um animal para o lote.";
+                }
+            }
         });
 
         configurarEnvio("formExclusaoVacinacao", async formulario => {

@@ -1,7 +1,7 @@
 const express = require("express");
 const vacinacaoController = require("../controllers/vacinacaoController");
 const { exigirSessao } = require("../middlewares/sessao");
-const { responderErro } = require("../middlewares/erros");
+const { responderErro, registrarFalha } = require("../middlewares/erros");
 
 const router = express.Router();
 
@@ -17,7 +17,7 @@ function tratarErros(controlador) {
                 return responderErro(res, 409, "Este registro já existe. Atualize a aba e tente novamente.");
             }
 
-            console.error("Erro na vacinação:", error);
+            registrarFalha("Erro na vacinação:", error);
             return responderErro(res, 500, "Não foi possível concluir a operação de vacinação.");
         }
     };

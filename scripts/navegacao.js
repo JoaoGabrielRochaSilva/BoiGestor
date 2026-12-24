@@ -9,17 +9,18 @@ $(window).ready(function() {
     }
 
     const acoes = new Map(Object.entries({
-        loginOut, encolherMenu, adicionar, editarTela, linhaDoTempo,
-        Salvar, removerAnimal, aplicarFiltro, limparFiltro
+        loginOut, encolherMenu, editarTela, linhaDoTempo, removerAnimal, limparFiltro
     }));
     for (const botao of document.querySelectorAll("button[data-acao]")) {
         const acao = acoes.get(botao.dataset.acao);
         if (acao) botao.addEventListener("click", () => acao(botao));
     }
+    document.getElementById("formFiltroAnimais").addEventListener("submit", evento => {
+        evento.preventDefault();
+        aplicarFiltro();
+    });
 
-    let logado = localStorage.getItem("logado");
-
-    if (logado !== "true") {
+    if (!obterTokenSessao()) {
         window.location.href = "Login/login.html";
     } else {
         // Abre direto na parte painel e inicia o sistema

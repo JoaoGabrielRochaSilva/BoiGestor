@@ -4,10 +4,12 @@ const { after, before, mock, test } = require("node:test");
 const { ObjectId } = require("mongodb");
 const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
+const database = require("../config/database");
 const relatorioDAO = require("../models/relatorioDAO");
 const sessaoDAO = require("../models/sessaoDAO");
 const usuarioDAO = require("../models/usuarioDAO");
-const { finalidadeAnimal, montarRelatorio, pesagensPorAnimal } = require("../services/relatorioService");
+const { montarRelatorio, pesagensPorAnimal, resumirMetas } = require("../services/relatorioService");
+const { finalidadeAnimal, tipoDeCadastro } = require("../utils/tipoAnimal");
 
 const usuarioId = new ObjectId().toString();
 const loteId = new ObjectId().toString();
@@ -28,12 +30,15 @@ function registro(tipo, data, campos) {
     return { tipo, data, alvo_id: animalId, ...campos };
 }
 
-test("classifica tipos conhecidos e permite corrigir a finalidade sem alterar o tipo original", () => {
+test("deriva a finalidade do tipo, com compatibilidade para cadastros legados", () => {
     assert.equal(finalidadeAnimal({ tipo: " Terminação " }), "engorda");
     assert.equal(finalidadeAnimal({ tipo: "Vaca leiteira" }), "leite");
     assert.equal(finalidadeAnimal({ tipo: "Reprodutor" }), "reprodutor");
     assert.equal(finalidadeAnimal({ tipo: "Matriz" }), null);
-    assert.equal(finalidadeAnimal({ tipo: "Corte", relatorio: { finalidade: "leite" } }), "leite");
+    assert.equal(finalidadeAnimal({ tipo: "Corte", relatorio: { finalidade: "leite" } }), "engorda");
+    assert.equal(finalidadeAnimal({ tipo: "Leiteira", relatorio: { finalidade: "reprodutor" } }), "leite");
+    assert.equal(tipoDeCadastro("leiteira"), "Leiteira");
+    assert.equal(tipoDeCadastro("Matriz"), "Matriz");
 });
 
 test("engorda usa pesagens em dias distintos e desconsidera edições que não mudaram o peso", () => {
@@ -45,6 +50,8 @@ test("engorda usa pesagens em dias distintos e desconsidera edições que não m
         { boi_id: animalId, data_alteracao: new Date("2026-11-03T13:00:00Z"),
             dados_antigos: { peso: 360 }, dados_novos: { peso: 360 } },
         { boi_id: animalId, peso: 384, data_alteracao: new Date(fim), data_registro: fim },
+        { boi_id: animalId, tipo_registro: "edicao", data_alteracao: new Date(fim),
+            dados_antigos: { peso: 384 }, dados_novos: { peso: 400 } },
         { boi_id: terceiroId, peso: 346, data_alteracao: new Date(fim) }
     ];
     const pesagens = pesagensPorAnimal(historico, inicio, fim, "America/Sao_Paulo");
@@ -107,9 +114,43 @@ test("reprodutor distingue dia sem coberturas registradas de ausência de dados 
     assert.equal(resultado.linhas[2].situacao, "Sem lançamentos");
 });
 
+test("agrupa a situação das metas por finalidade usando as mesmas regras da tabela", () => {
+    const semMeta = new ObjectId().toString();
+    const leiteira = new ObjectId().toString();
+    const reprodutor = new ObjectId().toString();
+    const semFinalidade = new ObjectId().toString();
+    const resumo = resumirMetas({
+        animais: [
+            { ...animal(), finalidade: "engorda" },
+            { ...animal(terceiroId), finalidade: "engorda" },
+            { ...animal(semMeta), loteId: null, finalidade: "engorda" },
+            { ...animal(leiteira, 20), finalidade: "leite" },
+            { ...animal(reprodutor, 2), finalidade: "reprodutor" },
+            { ...animal(semFinalidade), finalidade: null }
+        ],
+        lotes: [{ id: loteId, meta: 0.75 }],
+        pesagens: new Map([
+            [animalId, [{ data: inicio, valor: 360 }, { data: fim, valor: 384 }]],
+            [semMeta, [{ data: inicio, valor: 360 }, { data: fim, valor: 372 }]]
+        ]),
+        registros: [
+            registro("leite", inicio, { alvo_id: leiteira, valor: 18 }),
+            registro("reprodutor", inicio, { alvo_id: leiteira, valor: 50 }),
+            registro("reprodutor", inicio, { alvo_id: reprodutor, valor: 2 })
+        ]
+    });
+
+    assert.deepEqual(resumo, [
+        { finalidade: "engorda", metaAtingida: 1, abaixoDaMeta: 0, semMeta: 1, dadosInsuficientes: 1 },
+        { finalidade: "leite", metaAtingida: 0, abaixoDaMeta: 1, semMeta: 0, dadosInsuficientes: 0 },
+        { finalidade: "reprodutor", metaAtingida: 1, abaixoDaMeta: 0, semMeta: 0, dadosInsuficientes: 0 }
+    ]);
+});
+
 before(async () => {
     mock.method(sessaoDAO, "buscarAtiva", async () => ({ usuario_id: usuarioId }));
     mock.method(usuarioDAO, "existe", async id => id === usuarioId);
+    mock.method(database, "executarTransacao", async operacao => operacao({}));
     servidor = require("../server").listen(0, "127.0.0.1");
     await once(servidor, "listening");
     url = "http://127.0.0.1:" + servidor.address().port + "/api/relatorios";
@@ -130,12 +171,15 @@ function consulta(filtros = {}) {
 
 test("API exige sessão e valida tipo, período, data e unidade antes de consultar o banco", async () => {
     assert.equal((await fetch(url + "/opcoes")).status, 401);
+    assert.equal((await fetch(url + "/metas")).status, 401);
+    assert.equal((await fetch(url + "/metas?fuso=Planeta%2FDesconhecido", { headers })).status, 400);
     for (const invalido of [{ finalidade: "matriz" }, { fim: "2026-11-31" }, { inicio: "2025-11-01" },
         { lote: "invalido" }, { fuso: "Planeta/Desconhecido" }]) {
         assert.equal((await fetch(url + consulta(invalido), { headers })).status, 400);
     }
     assert.equal((await put("/registros", { tipo: "reprodutor", alvoId: animalId, data: inicio, valor: 1.5 })).status, 400);
     assert.equal((await put("/registros", { tipo: "trato_lote", alvoId: loteId, data: inicio })).status, 400);
+    assert.equal((await put("/registros", { tipo: "leite", alvoId: { id: animalId }, data: inicio, valor: 18 })).status, 400);
 });
 
 test("API delimita consultas e lançamentos a animais e lotes da sessão", async t => {
@@ -148,9 +192,12 @@ test("API delimita consultas e lançamentos a animais e lotes da sessão", async
         assert.equal(usuario, usuarioId);
         return id === animalId ? boi : null;
     });
-    t.mock.method(boiDAO, "atualizar", async (id, usuario) => {
+    const salvarPerfil = t.mock.method(boiDAO, "salvarPerfilRelatorio", async (id, usuario, tipo, perfil) => {
+        assert.equal(id.toString(), animalId);
         assert.equal(usuario, usuarioId);
-        return { matchedCount: Number(id === animalId) };
+        assert.equal(tipo, "Recria");
+        assert.equal(perfil.finalidade, "engorda");
+        return { matchedCount: 1 };
     });
     t.mock.method(relatorioDAO, "listarLotes", async usuario => {
         assert.equal(usuario, usuarioId);
@@ -184,7 +231,9 @@ test("API delimita consultas e lançamentos a animais e lotes da sessão", async
     assert.equal((await fetch(url + consulta({ animal: terceiroId }), { headers })).status, 404);
     assert.equal((await fetch(url + consulta({ lote: terceiroId }), { headers })).status, 404);
     assert.equal((await put("/animais/" + terceiroId, { finalidade: "engorda" })).status, 404);
-    assert.equal((await put("/animais/" + animalId, { finalidade: "leite", loteId })).status, 404);
+    assert.equal((await put("/animais/" + animalId, { finalidade: "leite", loteId })).status, 400);
+    assert.equal((await put("/animais/" + animalId, { loteId })).status, 200);
+    assert.equal(salvarPerfil.mock.callCount(), 1);
     for (const alvoId of [terceiroId, animalId]) {
         const status = alvoId === terceiroId ? 404 : 400;
         assert.equal((await put("/registros", { tipo: "leite", alvoId, data: inicio, valor: 15 })).status, status);

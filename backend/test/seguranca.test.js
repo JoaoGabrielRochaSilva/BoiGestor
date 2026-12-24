@@ -59,13 +59,14 @@ function post(rota, dados, headers = {}) {
     });
 }
 
-async function conferirErro(resposta, status, mensagem) {
+async function conferirErro(resposta, status, mensagem, campo) {
     assert.equal(resposta.status, status);
     assert.match(resposta.headers.get("content-type"), /application\/json/);
     const erro = await resposta.json();
-    assert.deepEqual(Object.keys(erro).sort(), ["message", "success"]);
+    assert.deepEqual(Object.keys(erro).sort(), campo ? ["campo", "message", "success"] : ["message", "success"]);
     assert.equal(erro.success, false);
     assert.match(erro.message, mensagem);
+    assert.equal(erro.campo, campo);
 }
 
 test("aplica Helmet e aceita apenas origens autorizadas em produção", async () => {
@@ -118,7 +119,7 @@ test("isola contas e valida sessão, expiração e logout", async t => {
     assert.equal(lista.status, 200);
     assert.deepEqual(await lista.json(), [perfil]);
     await conferirErro(await fetch(url + "/usuarios/" + new ObjectId(), { headers }), 403, /própria conta/);
-    await conferirErro(await post("/bois", {}, headers), 400, /campos obrigatórios/);
+    await conferirErro(await post("/bois", {}, headers), 400, /campos obrigatórios/, "nome");
     await conferirErro(await fetch(url + "/historico/invalido", { headers }), 400, /ID de animal válido/);
     await conferirErro(await fetch(url + "/vacinacao/inexistente", { headers }), 404, /vacinação/);
     await conferirErro(await post("/vacinacao/vacinas", {}, headers), 400, /Informe o nome da vacina/);
