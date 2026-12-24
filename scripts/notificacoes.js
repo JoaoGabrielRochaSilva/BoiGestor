@@ -25,6 +25,7 @@ function notificarTexto(titulo, texto, tipo, dialog) {
 
     mensagem.classList.remove("mensagem-branca", "mensagem-vermelha", "mensagemAtiva", "mensagemDesativa");
     mensagem.classList.add(tipo === 2 ? "mensagem-vermelha" : "mensagem-branca", "mensagemAtiva");
+    mensagem.setAttribute("role", tipo === 2 ? "alert" : "status");
     mensagem.showPopover();
     temporizadorMensagem = setTimeout(() => {
         mensagem.classList.replace("mensagemAtiva", "mensagemDesativa");
@@ -33,6 +34,27 @@ function notificarTexto(titulo, texto, tipo, dialog) {
             if (mensagem.matches(":popover-open")) mensagem.hidePopover();
         }, 400);
     }, 5000);
+}
+
+function notificarErroFormulario(form, titulo, erro, nomesCampos = {}) {
+    const nome = Object.hasOwn(nomesCampos, erro.campo) ? nomesCampos[erro.campo] : erro.campo;
+    const campo = nome && form.elements.namedItem(nome);
+    notificarTexto(titulo, erro.message, 2, form.closest("dialog"));
+    if (campo?.willValidate && campo.getClientRects().length) campo.focus();
+}
+
+// Usa a ordem dos campos no formulário também para as regras de negócio.
+function validarFormulario(form, regras = {}) {
+    for (const campo of form.elements) {
+        if (!campo.willValidate || !campo.getClientRects().length) continue;
+        const regra = Object.hasOwn(regras, campo.name) ? regras[campo.name] : undefined;
+        const mensagem = campo.validationMessage ||
+            (campo.required && !campo.value.trim() ? "Preencha este campo." : regra?.(campo));
+        if (!mensagem) continue;
+        notificarErroFormulario(form, "Confira os dados", { message: mensagem, campo: campo.name });
+        return false;
+    }
+    return true;
 }
 
 function mostrarErroAutenticacao(texto) {

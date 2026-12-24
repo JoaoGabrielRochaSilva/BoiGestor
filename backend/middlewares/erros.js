@@ -1,5 +1,5 @@
-function responderErro(res, status, message) {
-    return res.status(status).json({ success: false, message });
+function responderErro(res, status, message, campo) {
+    return res.status(status).json({ success: false, message, ...(campo && { campo }) });
 }
 
 function registrarFalha(operacao, erro) {

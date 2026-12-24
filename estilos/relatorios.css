@@ -280,6 +280,111 @@
     margin-top: 10px;
 }
 
+.relatorio-matrizes {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(225px, 1fr);
+    align-items: start;
+    gap: 14px;
+}
+
+.relatorio-agenda-matrizes {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.relatorio-situacao-matrizes {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+.relatorio-lista-matrizes {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.relatorio-lista-matrizes li {
+    display: grid;
+    justify-items: start;
+    gap: 4px;
+    border-bottom: 1px solid var(--relatorio-borda);
+    padding: 10px 0;
+    overflow-wrap: anywhere;
+    font-size: .875rem;
+}
+
+.relatorio-lista-matrizes li:last-child {
+    border-bottom: 0;
+}
+
+.relatorio-lista-matrizes time {
+    color: var(--relatorio-verde);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.relatorio-lista-matrizes small {
+    color: var(--relatorio-secundario);
+    line-height: 1.45;
+}
+
+#Relatório #historicoMatrizes .relatorio-link {
+    background: transparent;
+    color: var(--relatorio-verde);
+    cursor: pointer;
+}
+
+.relatorio-situacao-matriz {
+    display: inline-block;
+    border-radius: 8px;
+    padding: 4px 7px;
+    background: #eef1ef;
+    color: var(--relatorio-secundario);
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.relatorio-situacao-matriz[data-situacao="aguardandoDiagnostico"] {
+    background: #fff2d8;
+    color: #6e4c12;
+}
+
+.relatorio-situacao-matriz[data-situacao="prenhezConfirmada"] {
+    background: #e7f2e9;
+    color: #20523a;
+}
+
+.relatorio-situacao-matriz[data-situacao="naoPrenha"] {
+    background: #fcecea;
+    color: #872d26;
+}
+
+.relatorio-situacao-matriz[data-situacao="partoRegistrado"] {
+    background: #eaf1f5;
+    color: #2f4f64;
+}
+
+:is(#campoAcompanharReproducao, #campoAcompanharReproducaoEdite) label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+:is(#acompanharReproducao, #acompanharReproducaoEdite) {
+    margin: 0;
+    accent-color: #27684a;
+}
+
+@media (max-width: 820px) {
+    .relatorio-matrizes {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .relatorio-matrizes > .relatorio-painel {
+        grid-area: auto;
+    }
+}
+
 @media (max-width: 700px) {
     .relatorio-paineis {
         grid-template-columns: 1fr;
@@ -295,11 +400,16 @@
 
 @media (prefers-reduced-motion: no-preference) {
     #Relatório > :is(h1, h2, .relatorio-filtros, .relatorio-acoes),
-    #conteudoRelatorio:not([hidden]) :is(.relatorio-painel, #imgRelatorio) {
+    #conteudoRelatorio:not([hidden]) :is(.relatorio-painel, #imgRelatorio),
+    #conteudoMatrizesRelatorio:not([hidden]) :is(.relatorio-painel, .relatorio-acoes) {
         animation: aparecer-relatorio 300ms ease-out backwards;
     }
 
     #conteudoRelatorio .relatorio-paineis > .relatorio-painel + .relatorio-painel {
+        animation-delay: 55ms;
+    }
+
+    .relatorio-agenda-matrizes {
         animation-delay: 55ms;
     }
 

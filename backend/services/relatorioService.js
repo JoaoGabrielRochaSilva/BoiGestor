@@ -134,6 +134,17 @@ function resumirMetas({ animais, lotes, pesagens, registros }) {
     return [...resumo.values()];
 }
 
+function incluirCoberturas(registros, coberturas) {
+    const manuais = new Set(registros.filter(item => item.tipo === "reprodutor")
+        .map(item => item.alvo_id + "/" + item.data));
+    const vinculadas = coberturas.filter(({ _id }) => !manuais.has(_id.reprodutor + "/" + _id.data))
+        .map(({ _id, valor }) => ({
+            alvo_id: _id.reprodutor.toString(), data: _id.data, tipo: "reprodutor", valor,
+            observacao: "Coberturas vinculadas no relatório de matrizes."
+        }));
+    return [...registros, ...vinculadas].sort((a, b) => a.data.localeCompare(b.data));
+}
+
 function montarRelatorio({ animais, lotes, finalidade, pesagens, registros, detalhes }) {
     const medidas = agruparPorAlvo(registros.filter(registro => registro.tipo === finalidade));
     const tratoAnimal = agruparPorAlvo(registros.filter(registro => registro.tipo === "trato_animal"));
@@ -190,4 +201,4 @@ function montarRelatorio({ animais, lotes, finalidade, pesagens, registros, deta
     };
 }
 
-module.exports = { FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas };
+module.exports = { FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas, incluirCoberturas };

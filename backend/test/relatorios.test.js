@@ -38,7 +38,7 @@ test("deriva a finalidade do tipo, com compatibilidade para cadastros legados", 
     assert.equal(finalidadeAnimal({ tipo: "Corte", relatorio: { finalidade: "leite" } }), "engorda");
     assert.equal(finalidadeAnimal({ tipo: "Leiteira", relatorio: { finalidade: "reprodutor" } }), "leite");
     assert.equal(tipoDeCadastro("leiteira"), "Leiteira");
-    assert.equal(tipoDeCadastro("Matriz"), null);
+    assert.equal(tipoDeCadastro("Matriz"), "Matriz");
 });
 
 test("engorda usa pesagens em dias distintos e desconsidera edições que não mudaram o peso", () => {
