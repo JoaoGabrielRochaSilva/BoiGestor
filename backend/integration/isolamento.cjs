@@ -33,6 +33,7 @@ before(async () => {
     const sessaoDAO = require("../models/sessaoDAO");
     const vacinacaoDAO = require("../models/vacinacaoDAO");
     const relatorioDAO = require("../models/relatorioDAO");
+    const matrizDAO = require("../models/matrizDAO");
     prepararBanco = true;
     await banco.collection("usuarios").insertMany([
         { username: "legado-sem-email" },
@@ -44,7 +45,8 @@ before(async () => {
         usuarioDAO.prepararColecao(),
         sessaoDAO.prepararColecao(),
         vacinacaoDAO.prepararColecoes(),
-        relatorioDAO.prepararColecoes()
+        relatorioDAO.prepararColecoes(),
+        matrizDAO.prepararColecao()
     ]);
 
     servidor = require("../server").listen(0, "127.0.0.1");
@@ -354,7 +356,7 @@ test("salva o cadastro e o peso inicial juntos, inclusive quando o histórico fa
 test("corrige a última pesagem na data original e preserva o histórico", async () => {
     const conta = primeiraConta;
     const campos = { ...ficha, ID: "peso-corrigido", nome: "Correção de peso" };
-    await requisitar("POST", "/bois", { conta, dados: { ...campos, tipo: "Matriz" }, status: 400 });
+    await requisitar("POST", "/bois", { conta, dados: { ...campos, tipo: "Outro" }, status: 400 });
     const { boi } = await requisitar("POST", "/bois", { conta, dados: campos, status: 201 });
     assert.equal(boi.producao, undefined);
     assert.equal(boi.alimentacao, undefined);
@@ -505,6 +507,174 @@ test("retira o animal excluído dos indicadores e conserva os registros do lote"
     const metasDepois = await requisitar("GET", rota + "/metas", { conta });
     assert.equal(metasDepois.grupos.find(grupo => grupo.finalidade === "leite").metaAtingida,
         metasAntes.grupos.find(grupo => grupo.finalidade === "leite").metaAtingida - 1);
+});
+
+test("acompanha matrizes por data e lote com vínculos restritos à conta", async () => {
+    const conta = primeiraConta;
+    const outra = segundaConta;
+    const rota = "/relatorios/matrizes";
+    const hoje = new Date();
+    const dia = diferenca => new Date(+hoje + diferenca * 86_400_000).toISOString().slice(0, 10);
+    const cadastro = async (ID, tipo, dados = {}, sessao = conta) => (await requisitar("POST", "/bois", {
+        conta: sessao, dados: { ...ficha, ID, tipo, nome: ID, ...dados }, status: 201
+    })).boi.id;
+    const matriz = await cadastro("Matriz de teste", "Matriz");
+    const leiteira = await cadastro("Leiteira acompanhada", "Leiteira", { acompanhar_reproducao: true });
+    const semAcompanhamento = await cadastro("Leiteira sem acompanhamento", "Leiteira");
+    const touro = await cadastro("Touro da matriz", "Reprodutor");
+    const touroDeOutraConta = await cadastro("Touro de outra conta", "Reprodutor", {}, outra);
+    const opcoes = async sessao => requisitar("GET", rota + "/opcoes", { conta: sessao });
+    assert.deepEqual(new Set((await opcoes(conta)).matrizes.map(item => item.id)), new Set([matriz, leiteira]));
+    assert.deepEqual((await opcoes(outra)).matrizes, []);
+    await requisitar("GET", rota + "/opcoes", { status: 401 });
+
+    const dadosLote = { nome: "Lote reprodutivo" };
+    for (const sessao of [conta, outra]) {
+        await requisitar("POST", rota + "/lotes", { conta: sessao, dados: dadosLote, status: 201 });
+    }
+    const loteDuplicado = await requisitar("POST", rota + "/lotes", { conta, dados: dadosLote, status: 409 });
+    assert.equal(loteDuplicado.campo, "nome");
+    const [{ id: lote }] = (await opcoes(conta)).lotes;
+    const [{ id: loteAlheio }] = (await opcoes(outra)).lotes;
+    await requisitar("PUT", rota + "/" + matriz + "/lote", { conta, dados: { loteId: loteAlheio }, status: 404 });
+    await requisitar("PUT", rota + "/" + matriz + "/lote", { conta, dados: { loteId: lote } });
+
+    const historico = rota + "/" + matriz + "?ate=" + dia(0);
+    const eventos = rota + "/" + matriz + "/eventos";
+    const cobertura = { tipo: "cobertura", data: dia(-20), metodo: "cobertura", reprodutorId: touro };
+    await requisitar("GET", historico, { conta: outra, status: 404 });
+    await requisitar("POST", eventos, { conta: outra, dados: cobertura, status: 404 });
+    await requisitar("POST", eventos, { conta, dados: { ...cobertura, reprodutorId: touroDeOutraConta }, status: 404 });
+    await requisitar("POST", eventos, { conta, dados: { ...cobertura, reprodutorId: leiteira }, status: 404 });
+    await requisitar("POST", rota + "/" + semAcompanhamento + "/eventos", { conta, dados: cobertura, status: 404 });
+
+    const concorrentes = await Promise.all([201, 409].map(() => fetch(api + eventos, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + conta.token, "Content-Type": "application/json" },
+        body: JSON.stringify(cobertura)
+    })));
+    assert.deepEqual(concorrentes.map(resposta => resposta.status).sort(), [201, 409]);
+    const duplicado = await concorrentes.find(resposta => resposta.status === 409).json();
+    assert.equal(duplicado.campo, "data");
+
+    const previsao = { tipo: "diagnostico", data: dia(-10), resultado: "confirmada", partoPrevisto: dia(15) };
+    const previsaoInvalida = await requisitar("POST", eventos, {
+        conta, dados: { ...previsao, partoPrevisto: dia(-11) }, status: 400
+    });
+    assert.equal(previsaoInvalida.campo, "partoPrevisto");
+    const { evento } = await requisitar("POST", eventos, { conta, dados: previsao, status: 201 });
+    await requisitar("PUT", eventos + "/" + evento.id, { conta: outra, dados: previsao, status: 404 });
+    await requisitar("PUT", rota + "/" + leiteira + "/eventos/" + evento.id, { conta, dados: previsao, status: 404 });
+    const cicloInvalido = await requisitar("POST", eventos, { conta, dados: { ...cobertura, data: dia(-2) }, status: 409 });
+    assert.equal(cicloInvalido.campo, "data");
+
+    const periodo = new URLSearchParams({ inicio: dia(-5), fim: dia(0), lote });
+    const consulta = rota + "?" + periodo;
+    const relatorio = await requisitar("GET", consulta, { conta });
+    assert.deepEqual(relatorio.totais, { cobertura: 0, diagnostico: 0, parto: 0 });
+    assert.deepEqual(relatorio.linhas.map(linha => linha.id), [matriz]);
+    assert.equal(relatorio.linhas[0].situacao, "prenhezConfirmada");
+    assert.equal(relatorio.partosPrevistos[0].partoPrevisto, dia(15));
+    assert.deepEqual(Object.keys(relatorio.linhas[0].ultimoEvento).sort(), ["data", "metodo", "tipo"]);
+    assert.deepEqual(Object.keys(relatorio.partosPrevistos[0]).sort(), ["id", "identificacao", "nome", "partoPrevisto"]);
+    assert.deepEqual(relatorio.agenda, { inicio: dia(1), fim: dia(30) });
+    await requisitar("GET", consulta, { conta: outra, status: 404 });
+
+    await requisitar("PUT", eventos + "/" + evento.id, {
+        conta, dados: { ...previsao, partoPrevisto: dia(30) }
+    });
+    assert.equal((await requisitar("GET", consulta, { conta })).partosPrevistos[0].partoPrevisto, dia(30));
+    const corteAnterior = await requisitar("GET", rota + "/" + matriz + "?ate=" + dia(-15), { conta });
+    assert.equal(corteAnterior.situacao, "aguardandoDiagnostico");
+    assert.deepEqual(corteAnterior.eventos.map(item => item.tipo), ["cobertura"]);
+
+    const reprodutor = "/relatorios?" + new URLSearchParams({
+        finalidade: "reprodutor", inicio: dia(-25), fim: dia(0), animal: touro
+    });
+    assert.equal((await requisitar("GET", reprodutor, { conta })).linhas[0].indicador, 1);
+    await requisitar("PUT", "/relatorios/registros", {
+        conta, dados: { tipo: "reprodutor", alvoId: touro, data: cobertura.data, valor: 3 }
+    });
+    assert.equal((await requisitar("GET", reprodutor, { conta })).linhas[0].indicador, 3);
+
+    const leite = "/relatorios?" + new URLSearchParams({
+        finalidade: "leite", inicio: dia(-5), fim: dia(0), animal: leiteira
+    });
+    assert.equal((await requisitar("GET", leite, { conta })).linhas[0].id, leiteira);
+
+    await requisitar("POST", eventos, { conta, dados: { tipo: "parto", data: dia(0), crias: 1 }, status: 201 });
+    const aposParto = await requisitar("GET", consulta, { conta });
+    assert.equal(aposParto.linhas[0].situacao, "partoRegistrado");
+    assert.equal(aposParto.totais.parto, 1);
+    assert.deepEqual(aposParto.partosPrevistos, []);
+
+    await requisitar("DELETE", "/bois/" + matriz, { conta });
+    await requisitar("GET", historico, { conta, status: 404 });
+    const aposExclusao = await requisitar("GET", consulta, { conta });
+    assert.deepEqual(aposExclusao.linhas, []);
+    assert.deepEqual(aposExclusao.totais, { cobertura: 0, diagnostico: 0, parto: 0 });
+});
+
+test("protege todas as rotas de matrizes e usa a conta da sessão para gravar e consultar", async () => {
+    const conta = primeiraConta;
+    const outra = segundaConta;
+    const rota = "/relatorios/matrizes";
+    const hoje = new Date().toISOString().slice(0, 10);
+    const periodo = "?inicio=" + hoje + "&fim=" + hoje;
+    const matriz = async (sessao, nome) => (await requisitar("POST", "/bois", {
+        conta: sessao, dados: { ...ficha, ID: nome, nome, tipo: "Matriz" }, status: 201
+    })).boi.id;
+    const propria = await matriz(conta, "Matriz da primeira conta");
+    const alheia = await matriz(outra, "Matriz da segunda conta");
+    const nome = "Lote de isolamento das matrizes";
+    const parto = { tipo: "parto", data: hoje, crias: 1, observacao: "Observação restrita à ficha." };
+
+    for (const [metodo, caminho, dados] of [
+        ["GET", rota + "/opcoes"],
+        ["GET", rota + periodo],
+        ["GET", rota + "/" + propria + "?ate=" + hoje],
+        ["POST", rota + "/lotes", { nome }],
+        ["PUT", rota + "/" + propria + "/lote", { loteId: null }],
+        ["POST", rota + "/" + propria + "/eventos", parto],
+        ["PUT", rota + "/" + propria + "/eventos/" + new ObjectId(), parto]
+    ]) {
+        await requisitar(metodo, caminho, { dados, status: 401 });
+    }
+
+    const lotes = rota + "/lotes";
+    await requisitar("POST", lotes, { conta, dados: { nome, usuario_id: outra.usuario.id }, status: 201 });
+    const opcoes = await requisitar("GET", rota + "/opcoes", { conta });
+    const { id: lote } = opcoes.lotes.find(item => item.nome === nome);
+    const opcoesAlheias = await requisitar("GET", rota + "/opcoes", { conta: outra });
+    assert.ok(!opcoesAlheias.lotes.some(item => item.id === lote));
+
+    const vinculoAlheio = await requisitar("PUT", rota + "/" + alheia + "/lote", {
+        conta, dados: { loteId: lote }, status: 404
+    });
+    const vinculoInexistente = await requisitar("PUT", rota + "/" + new ObjectId() + "/lote", {
+        conta, dados: { loteId: lote }, status: 404
+    });
+    assert.deepEqual(vinculoAlheio, vinculoInexistente);
+    await requisitar("PUT", rota + "/" + propria + "/lote", { conta, dados: { loteId: [lote] }, status: 400 });
+    await requisitar("PUT", rota + "/" + propria + "/lote", { conta, dados: { loteId: lote } });
+    await requisitar("GET", rota + periodo + "&fim=" + hoje, { conta, status: 400 });
+
+    const eventos = rota + "/" + propria + "/eventos";
+    const documento = await requisitar("POST", eventos, {
+        conta, dados: { ...parto, usuario_id: outra.usuario.id, matriz_id: alheia }, status: 201
+    });
+    await requisitar("PUT", eventos + "/" + documento.evento.id, { conta: outra, dados: parto, status: 404 });
+    const busca = "/?ate=" + hoje;
+    const fichaPropria = await requisitar("GET", rota + "/" + propria + busca, { conta });
+    assert.equal(fichaPropria.eventos[0].observacao, parto.observacao);
+    assert.equal(fichaPropria.eventos[0].usuario_id, undefined);
+    assert.deepEqual((await requisitar("GET", rota + "/" + alheia + busca, { conta: outra })).eventos, []);
+    const consulta = await fetch(api + rota + periodo + "&lote=" + lote, {
+        headers: { Authorization: "Bearer " + conta.token }
+    });
+    assert.equal(consulta.status, 200);
+    assert.equal(consulta.headers.get("cache-control"), "no-store");
+    assert.deepEqual((await consulta.json()).linhas.map(item => item.id), [propria]);
 });
 
 test("confirma a senha atual para alterar a conta e invalida as sessões anteriores", async () => {

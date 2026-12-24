@@ -190,7 +190,9 @@ function QualAba() {
 
 //Aplica o filtro na tabela
 function aplicarFiltro() {
+    if (!validarFormulario(document.getElementById("formFiltroAnimais"))) return;
     const Aba = QualAba();
+    document.getElementById("filterAnimais").close();
     if (Aba == "Vacinação") {
         vacinacaoInterface.aplicarFiltro();
         return;
@@ -325,10 +327,10 @@ function aparecerTabela(divTab, idTable) {
 }
 
 // Compartilha a paginação usada em Animais com as tabelas das outras abas.
-function criarTabelaPaginada(tabela) {
+function criarTabelaPaginada(tabela, { sortable = true } = {}) {
     return new simpleDatatables.DataTable(tabela, {
         searchable: false,
-        sortable: true,
+        sortable,
         paging: true,
 
         perPage: 10,
@@ -343,6 +345,25 @@ function criarTabelaPaginada(tabela) {
             info: "Mostrando {start} até {end} de {rows} registros"
         }
     });
+}
+
+const tabelasPaginadas = new Map();
+
+function atualizarTabelaPaginada(id, preencher, { manterPagina = true, sortable = true } = {}) {
+    const anterior = tabelasPaginadas.get(id);
+    anterior?.instancia.destroy();
+    tabelasPaginadas.delete(id);
+
+    const tabela = document.getElementById(id);
+    if (!preencher(tabela) || typeof simpleDatatables === "undefined") return;
+
+    const instancia = criarTabelaPaginada(tabela, { sortable });
+    const estado = { instancia, pagina: 1 };
+    tabelasPaginadas.set(id, estado);
+    instancia.on("datatable.page", pagina => { estado.pagina = pagina; });
+
+    const pagina = Math.min(manterPagina ? anterior?.pagina ?? 1 : 1, instancia.totalPages);
+    if (pagina > 1) instancia.page(pagina);
 }
 
 // Faz uma tabela aparecer de forma animada
@@ -416,6 +437,8 @@ async function editarTela() {
         campoTipo.add(opcao);
     }
     campoTipo.value = animal.tipo;
+    document.getElementById("acompanharReproducaoEdite").checked = animal.acompanhar_reproducao === true;
+    atualizarCampoReproducao("Edite");
     campoPeso.value = "";
     orientacaoPeso.textContent = "";
     campoPeso.disabled = true;

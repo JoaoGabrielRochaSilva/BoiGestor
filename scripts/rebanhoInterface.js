@@ -1,27 +1,36 @@
 /*
     Formulários da ficha do animal e de lançamento da pesagem.
 */
+function atualizarCampoReproducao(sufixo = "") {
+    const tipo = document.getElementById("tipo" + sufixo).value;
+    const normalizado = tipo.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
+    const leiteira = ["leite", "leiteira", "leiteiro", "vaca leiteira", "vaca de leite", "lactacao"].includes(normalizado);
+    document.getElementById("campoAcompanharReproducao" + sufixo).hidden = !leiteira;
+    document.getElementById("acompanharReproducao" + sufixo).disabled = !leiteira;
+}
+
 function lerFichaAnimal(sufixo = "") {
     const valor = id => document.getElementById(id + sufixo).value;
+    const reproducao = document.getElementById("acompanharReproducao" + sufixo);
     return {
         nome: valor("nome").trim(),
         ID: valor("id").trim(),
         raca: formatarTexto(valor("raça")),
         tipo: valor("tipo"),
-        peso: Number(valor("peso"))
+        peso: Number(valor("peso")),
+        acompanhar_reproducao: !reproducao.disabled && reproducao.checked
     };
 }
 
-function validarFichaAnimal(ficha, dialog, animal) {
-    if (!ficha.nome || !ficha.ID || !ficha.raca || !ficha.tipo || !Number.isFinite(ficha.peso) || ficha.peso <= 0) {
-        notificarTexto("Dados inválidos", "Preencha todos os campos e informe um peso maior que zero.", 2, dialog);
-        return false;
-    }
-    if (validarID(ficha.ID) && ficha.ID !== String(animal?.ID)) {
-        notificarTexto("ID duplicado", `Já tem um animal com o ID #${ficha.ID}.`, 2, dialog);
-        return false;
-    }
-    return true;
+function validarFichaAnimal(form, sufixo = "", animal) {
+    return validarFormulario(form, {
+        ["id" + sufixo]: campo => {
+            if (validarID(campo.value) && campo.value !== String(animal?.ID)) {
+                return `Já tem um animal com o ID #${campo.value}.`;
+            }
+        },
+        ["peso" + sufixo]: campo => campo.valueAsNumber === 0 ? "Informe um peso maior que zero." : null
+    });
 }
 
 async function enviarFichaAnimal(dialog, botao, salvar, mensagens, aposSalvar) {
@@ -40,7 +49,8 @@ async function enviarFichaAnimal(dialog, botao, salvar, mensagens, aposSalvar) {
         notificarTexto(mensagens.sucesso, resultado.message, 1, mensagens.destino);
         await atualizarTabela();
     } catch (erro) {
-        notificarTexto(mensagens.erro, erro.message, 2, dialog);
+        if (botao.form) notificarErroFormulario(botao.form, mensagens.erro, erro, mensagens.campos);
+        else notificarTexto(mensagens.erro, erro.message, 2, dialog);
     } finally {
         delete dialog.dataset.enviando;
         botao.disabled = false;
@@ -50,12 +60,13 @@ async function enviarFichaAnimal(dialog, botao, salvar, mensagens, aposSalvar) {
 
 function adicionar() {
     const dialog = document.getElementById("adicionarModal");
+    const botao = document.getElementById("btnCadastrar");
+    if (botao.disabled || !validarFichaAnimal(botao.form)) return;
     const ficha = lerFichaAnimal();
-    if (!validarFichaAnimal(ficha, dialog)) return;
     ficha.fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-    return enviarFichaAnimal(dialog, document.getElementById("btnCadastrar"), () => cadastrarAnimal(ficha), {
-        sucesso: "Animal cadastrado", erro: "Erro ao cadastrar animal"
+    return enviarFichaAnimal(dialog, botao, () => cadastrarAnimal(ficha), {
+        sucesso: "Animal cadastrado", erro: "Erro ao cadastrar animal", campos: { ID: "id", raca: "raça" }
     }, () => dialog.querySelector("form").reset());
 }
 
@@ -64,8 +75,9 @@ function salvarEdicaoAnimal() {
     if (!pesoEmEdicao || pesoEmEdicao.animalId !== animal?.id) return;
 
     const dialog = document.getElementById("editarModal");
+    const botao = document.getElementById("btnSalvarEdicao");
+    if (botao.disabled || !validarFichaAnimal(botao.form, "Edite", animal)) return;
     const ficha = lerFichaAnimal("Edite");
-    if (!validarFichaAnimal(ficha, dialog, animal)) return;
 
     const { peso, ...dados } = ficha;
     if (peso !== pesoEmEdicao.peso) {
@@ -74,8 +86,9 @@ function salvarEdicaoAnimal() {
         dados.pesagemId = pesoEmEdicao.pesagemId;
     }
 
-    return enviarFichaAnimal(dialog, document.getElementById("btnSalvarEdicao"), () => atualizarAnimal(animal.id, dados), {
-        sucesso: "Animal atualizado", erro: "Erro ao atualizar animal"
+    return enviarFichaAnimal(dialog, botao, () => atualizarAnimal(animal.id, dados), {
+        sucesso: "Animal atualizado", erro: "Erro ao atualizar animal",
+        campos: { ID: "idEdite", raca: "raçaEdite", nome: "nomeEdite", tipo: "tipoEdite", peso: "pesoEdite" }
     });
 }
 
@@ -95,6 +108,18 @@ function removerAnimal(botao) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+    for (const [id, salvar] of [["btnCadastrar", adicionar], ["btnSalvarEdicao", salvarEdicaoAnimal]]) {
+        document.getElementById(id).form.addEventListener("submit", evento => {
+            evento.preventDefault();
+            salvar();
+        });
+    }
+    for (const sufixo of ["", "Edite"]) {
+        const tipo = document.getElementById("tipo" + sufixo);
+        tipo.addEventListener("change", () => atualizarCampoReproducao(sufixo));
+        tipo.form.addEventListener("reset", () => queueMicrotask(() => atualizarCampoReproducao(sufixo)));
+        atualizarCampoReproducao(sufixo);
+    }
     for (const id of ["adicionarModal", "editarModal", "removerModal", "modalNovoRegistroTempo"]) {
         const dialog = document.getElementById(id);
         const impedirFechamento = evento => {
@@ -108,6 +133,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const form = document.getElementById("formNovoRegistroTempo");
     form.addEventListener("submit", async evento => {
         evento.preventDefault();
+        const botao = document.getElementById("btnSalvarRegistroTempo");
+        if (botao.disabled || !validarFormulario(form)) return;
         const animalId = animalSelecionado?.id;
         const dialog = form.closest("dialog");
         if (!animalId) {
@@ -120,8 +147,9 @@ document.addEventListener("DOMContentLoaded", () => {
             peso: form.elements.pesoRegistro.value,
             data_alteracao: form.elements.dataRegistro.value
         };
-        await enviarFichaAnimal(dialog, document.getElementById("btnSalvarRegistroTempo"), () => registrarPesagem(dados), {
-            sucesso: "Pesagem registrada", erro: "Erro ao salvar pesagem", destino: document.getElementById("linhaDoTempo")
+        await enviarFichaAnimal(dialog, botao, () => registrarPesagem(dados), {
+            sucesso: "Pesagem registrada", erro: "Erro ao salvar pesagem", destino: document.getElementById("linhaDoTempo"),
+            campos: { peso: "pesoRegistro", data_alteracao: "dataRegistro" }
         }, () => form.reset());
 
         if (!dialog.open && animalSelecionado?.id === animalId) {

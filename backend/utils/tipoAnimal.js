@@ -1,7 +1,8 @@
 const tipos = new Map([
     ["engorda", "Engorda"],
     ["leiteira", "Leiteira"],
-    ["reprodutor", "Reprodutor"]
+    ["reprodutor", "Reprodutor"],
+    ["matriz", "Matriz"]
 ]);
 
 function normalizarTipo(tipo) {
@@ -20,4 +21,9 @@ function finalidadeAnimal(animal) {
     return null;
 }
 
-module.exports = { tipoDeCadastro, finalidadeAnimal };
+function acompanhaReproducao(animal) {
+    return normalizarTipo(animal.tipo) === "matriz" ||
+        (finalidadeAnimal(animal) === "leite" && animal.acompanhar_reproducao === true);
+}
+
+module.exports = { tipoDeCadastro, finalidadeAnimal, acompanhaReproducao };

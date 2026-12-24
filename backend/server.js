@@ -22,6 +22,7 @@ const historicoRoutes = require("./routes/historicoRoutes");
 const vacinacaoRoutes = require("./routes/vacinacaoRoutes");
 const relatorioRoutes = require("./routes/relatorioRoutes");
 const relatorioDAO = require("./models/relatorioDAO");
+const matrizDAO = require("./models/matrizDAO");
 const usuarioDAO = require("./models/usuarioDAO");
 const vacinacaoDAO = require("./models/vacinacaoDAO");
 const sessaoDAO = require("./models/sessaoDAO");
@@ -73,6 +74,7 @@ async function iniciarServidor() {
             usuarioDAO.prepararColecao(),
             vacinacaoDAO.prepararColecoes(),
             relatorioDAO.prepararColecoes(),
+            matrizDAO.prepararColecao(),
             sessaoDAO.prepararColecao()
         ]);
 
