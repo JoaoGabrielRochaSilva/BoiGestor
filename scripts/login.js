@@ -53,7 +53,7 @@ async function loginOut() {
                 metodo: "POST", signal: AbortSignal.timeout(5000), mensagem: mensagemPadrao
             });
         } catch (erro) {
-            notificarTexto("Erro ao sair", erro.message, 2);
+            notificarTexto("Erro ao sair", erro.message, "erro");
             return;
         }
     }

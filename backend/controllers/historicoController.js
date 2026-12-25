@@ -1,8 +1,6 @@
 const { responderErro, registrarFalha } = require("../middlewares/erros");
 const { ObjectId } = require("mongodb");
-const boiDAO = require("../models/boiDAO");
-const historicoDAO = require("../models/historicoDAO");
-const { executarTransacao } = require("../config/database");
+const historicoService = require("../services/historicoService");
 const { pesoDaPesagem } = require("../utils/pesagens");
 
 async function listarPorBoi(req, res) {
@@ -13,9 +11,8 @@ async function listarPorBoi(req, res) {
             return responderErro(res, 400, "Informe um ID de animal válido.");
         }
 
-        const boi = await boiDAO.buscarPorId(boi_id, req.usuarioId);
-        if (!boi) return responderErro(res, 404, "Animal não encontrado.");
-        const historico = await historicoDAO.buscarPorBoiId(boi._id.toString(), req.usuarioId);
+        const historico = await historicoService.listar(boi_id, req.usuarioId);
+        if (!historico) return responderErro(res, 404, "Animal não encontrado.");
 
         // Mantém o retorno como array, conforme o funcionamento original.
         return res.status(200).json(
@@ -70,27 +67,8 @@ async function cadastrar(req, res) {
             }
         }
 
-        const historicoSalvo = await executarTransacao(async session => {
-            const boi = await boiDAO.buscarPorId(boi_id.trim(), req.usuarioId, session);
-            if (!boi) return null;
-
-            const boiId = boi._id.toString();
-            const ultima = await historicoDAO.buscarUltimaPesagem(boiId, req.usuarioId, session);
-            const registro = await historicoDAO.registrar({
-                boi_id: boiId,
-                usuario_id: req.usuarioId,
-                peso: pesoNumerico,
-                ...(producao !== undefined ? { producao: producao.trim() } : {}),
-                ...(alimentacao !== undefined ? { alimentacao: alimentacao.trim() } : {}),
-                data_alteracao: dataRegistro,
-                ...(dataCivil ? { data_registro: dataCivil } : {}),
-                tipo_registro: "manual"
-            }, session);
-
-            const pesoDaFicha = !ultima || dataRegistro >= new Date(ultima.data_alteracao)
-                ? { peso: pesoNumerico } : undefined;
-            await boiDAO.registrarVinculos([boi._id], req.usuarioId, session, pesoDaFicha);
-            return registro;
+        const historicoSalvo = await historicoService.cadastrar(boi_id.trim(), req.usuarioId, {
+            peso: pesoNumerico, producao, alimentacao, dataRegistro, dataCivil
         });
         if (!historicoSalvo) return responderErro(res, 404, "Animal não encontrado.");
 

@@ -1,0 +1,242 @@
+#menu-EditaRemove {
+    position: absolute;
+}
+
+.menu-acoes-registro {
+    width: fit-content;
+    height: fit-content;
+    background-color: var(--cor-superficie-acoes);
+    box-shadow: var(--sombra-menu-acoes);
+    border-radius: 0px var(--raio-16) var(--raio-16) var(--raio-16);
+}
+
+.menu-acoes-registro > button {
+    font-weight: bold;
+    display: block;
+    padding: var(--espaco-10);
+    width: 100%;
+    text-align: left;
+    border: 1px solid var(--cor-borda-menu-acoes);
+    background-color: var(--cor-superficie-acoes);
+    transition: var(--transicao-300);
+}
+
+.menu-acoes-registro > button:hover {
+    cursor: pointer;
+}
+
+.menu-acoes-registro > button:first-child {
+    color: var(--cor-editar-registro);
+    background-color: var(--cor-fundo-editar-registro);
+    border: 1px solid var(--cor-editar-registro);
+    border-radius: 0px var(--raio-16) 0px 0px;
+}
+
+.menu-acoes-registro > button:first-child:hover {
+    background-color: var(--cor-fundo-editar-registro-hover);
+}
+
+.menu-acoes-registro > button:last-child {
+    color: var(--cor-perigo-vivo);
+    background-color: var(--cor-fundo-remover-registro);
+    border: 1px solid var(--cor-perigo-vivo);
+    border-radius: 0px 0px var(--raio-16) var(--raio-16);
+}
+
+.menu-acoes-registro > button:last-child:hover {
+    background-color: var(--cor-fundo-remover-registro-hover);
+}
+
+.oculto {
+    display: none;
+}
+
+dialog {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    margin: 0;
+    background-color: var(--cor-superficie);
+    width: 50%;
+    padding: var(--espaco-20);
+    border-radius: var(--raio-12);
+    border: 1px solid var(--cor-borda-suave);
+    box-shadow: var(--sombra-dialogo);
+}
+
+dialog > button {
+    display: block;
+    color: var(--cor-perigo-vivo);
+    font-size: 26px;
+    border: none;
+    background-color: transparent;
+    text-align: center;
+    margin-left: auto;
+}
+
+div.linha-tempo-container > button {
+    margin-top: 15px;
+    padding: var(--espaco-10);
+    border: none;
+    border-radius: var(--raio-12);
+    background-color: var(--cor-marca);
+    color: var(--cor-superficie);
+    font-size: 0.8em;
+    font-weight: bold;
+    text-align: center;
+    transition: var(--transicao-400);
+}
+
+
+#graficosLinhaTempo {
+    position: relative;
+    height: 300px;
+    margin-top: var(--espaco-20);
+}
+
+.linha-tempo-container {
+    margin-bottom: 15px;
+}
+
+.lista-historico {
+    list-style: none;
+    padding: var(--espaco-10) var(--espaco-10) var(--espaco-10) 0;
+    margin: 0;
+
+    max-height: 350px;
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    position: relative;
+}
+
+/* Personalização da barra de rolagem */
+.lista-historico::-webkit-scrollbar {
+    width: 6px;
+}
+
+.lista-historico::-webkit-scrollbar-track {
+    background: var(--cor-trilha-rolagem);
+    border-radius: var(--raio-10);
+}
+
+.lista-historico::-webkit-scrollbar-thumb {
+    background: var(--cor-polegar-rolagem);
+    border-radius: var(--raio-10);
+}
+
+.lista-historico::-webkit-scrollbar-thumb:hover {
+    background: var(--cor-verde-linha-do-tempo);
+}
+
+/* Cada registro */
+.lista-historico li {
+    position: relative;
+    padding: 0 0 25px 35px;
+    margin-left: var(--espaco-10);
+    border-left: 2px solid var(--cor-divisoria-linha-do-tempo);
+}
+
+/* Remove a linha do último elemento */
+.lista-historico li:last-child {
+    border-left: 2px solid transparent;
+    padding-bottom: 0;
+}
+
+/* Marcador da timeline */
+.lista-historico li::before {
+    content: "";
+    position: absolute;
+    left: -7px;
+    top: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: var(--cor-verde-linha-do-tempo);
+    border: 2px solid var(--cor-superficie);
+    box-shadow: var(--sombra-marcador-linha-do-tempo);
+}
+
+/* Data */
+.historico-data {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--cor-verde-linha-do-tempo);
+    margin-bottom: var(--espaco-5);
+}
+
+/* Descrição */
+.historico-descricao {
+    display: block;
+    font-size: 0.95rem;
+    color: var(--cor-texto-linha-do-tempo);
+    line-height: 1.5;
+}
+
+/* Efeito ao passar o mouse */
+.lista-historico li:hover::before {
+    background-color: var(--cor-marcador-linha-do-tempo-hover);
+    box-shadow: var(--sombra-marcador-linha-do-tempo-hover);
+}
+
+.lista-historico li:hover .historico-descricao {
+    color: var(--cor-verde-linha-do-tempo);
+}
+
+
+div.linha-tempo-container > button:hover {
+    cursor: pointer;
+    background-color: var(--cor-marca-hover);
+}
+
+dialog > button:hover {
+    cursor: pointer;
+    color: var(--cor-fechar-dialogo-hover);
+}
+
+dialog::backdrop {
+    background-color: var(--cor-fundo-dialogo);
+}
+
+dialog#removerModal > button {
+    color: var(--cor-superficie);
+}
+
+dialog#removerModal > button:hover {
+    color: var(--cor-fechar-remocao-hover);
+}
+
+dialog#removerModal > p {
+    color: var(--cor-superficie);
+    padding: var(--espaco-8);
+    margin-bottom: var(--espaco-10);
+}
+
+dialog#removerModal > p > button {
+    width: 100px;
+    font-size: 0.95em;
+    padding: var(--espaco-8);
+    border: none;
+    margin-right: var(--espaco-16);
+    border-radius: var(--raio-8);
+    font-weight: bold;
+    background-color: var(--cor-superficie);
+    text-align: center;
+}
+
+dialog#removerModal > p > button:hover {
+    cursor: pointer;
+    background-color: var(--cor-acao-remocao-hover);
+}
+
+dialog#removerModal > p > button > i {
+    color: var(--cor-perigo-vivo);
+}
+
+dialog#removerModal {
+    background-color: var(--cor-perigo);
+    color: var(--cor-superficie);
+    border-color: var(--cor-borda-perigo);
+}

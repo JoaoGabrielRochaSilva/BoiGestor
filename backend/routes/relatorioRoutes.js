@@ -3,24 +3,24 @@ const controller = require("../controllers/relatorioController");
 const matrizController = require("../controllers/matrizController");
 const { exigirSessao } = require("../middlewares/sessao");
 
+const { executarAcao } = require("../middlewares/erros");
+
 const router = express.Router();
 router.use(exigirSessao);
 
-const executar = (acao) => (req, res, next) => acao(req, res).catch(next);
+router.get("/matrizes/opcoes", executarAcao(matrizController.opcoes));
+router.get("/matrizes", executarAcao(matrizController.listar));
+router.get("/matrizes/:id", executarAcao(matrizController.detalhe));
+router.post("/matrizes/lotes", executarAcao(matrizController.cadastrarLote));
+router.put("/matrizes/:id/lote", executarAcao(matrizController.vincularLote));
+router.post("/matrizes/:id/eventos", executarAcao(matrizController.salvarEvento));
+router.put("/matrizes/:id/eventos/:eventoId", executarAcao(matrizController.salvarEvento));
 
-router.get("/matrizes/opcoes", executar(matrizController.opcoes));
-router.get("/matrizes", executar(matrizController.listar));
-router.get("/matrizes/:id", executar(matrizController.detalhe));
-router.post("/matrizes/lotes", executar(matrizController.cadastrarLote));
-router.put("/matrizes/:id/lote", executar(matrizController.vincularLote));
-router.post("/matrizes/:id/eventos", executar(matrizController.salvarEvento));
-router.put("/matrizes/:id/eventos/:eventoId", executar(matrizController.salvarEvento));
-
-router.get("/opcoes", executar(controller.opcoes));
-router.get("/metas", executar(controller.metas));
-router.get("/", executar(controller.listar));
-router.put("/animais/:id", executar(controller.salvarPerfil));
-router.put("/lotes", executar(controller.salvarLote));
-router.put("/registros", executar(controller.salvarRegistro));
+router.get("/opcoes", executarAcao(controller.opcoes));
+router.get("/metas", executarAcao(controller.metas));
+router.get("/", executarAcao(controller.listar));
+router.put("/animais/:id", executarAcao(controller.salvarPerfil));
+router.put("/lotes", executarAcao(controller.salvarLote));
+router.put("/registros", executarAcao(controller.salvarRegistro));
 
 module.exports = router;

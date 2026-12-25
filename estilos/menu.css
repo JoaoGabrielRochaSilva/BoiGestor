@@ -1,0 +1,212 @@
+header {
+    background-color: var(--cor-menu);
+    overflow-y: hidden;
+    display: flex;
+    flex-flow: column wrap;
+    grid-column: 1/2;
+    height: 100vh;
+    width: 19%;
+    min-width: 55px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    box-shadow: var(--sombra-menu-lateral);
+    transition: var(--transicao-200);
+}
+
+header > #cabeçalho {
+    display: flex;
+    align-items: center;
+    padding: var(--espaco-20) 0px;
+    border-bottom: 1px solid var(--cor-divisoria-menu);
+}
+
+header > #cabeçalho > img {
+    width: 25%;
+}
+
+header > #cabeçalho > #titulo {
+    width: 75%;
+    transition: var(--transicao-300);
+}
+
+header > #cabeçalho > #titulo >  h1 {
+    font-size: 1.1em;
+    color: var(--cor-destaque);
+    text-align: left;
+}
+
+header > #cabeçalho > #titulo > h2 {
+    font-size: 0.9em;
+    font-weight: lighter;
+    color: var(--cor-subtitulo-menu);
+    text-align: left;
+}
+
+header > nav {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    gap: var(--espaco-4);
+    padding: var(--espaco-10) var(--espaco-8);
+}
+
+header > nav > button, #menu-hamburguer > button {
+    text-align: left;
+    background-color: var(--cor-menu);
+    font-size: 0.95em;
+    font-weight: 500;
+    color: var(--cor-texto-menu);
+    padding: var(--espaco-12);
+    outline: none;
+    border: none;
+    transition: var(--transicao-400);
+}
+
+header > nav > button > i, #menu-hamburguer > button > i {
+    font-size: 1.3em;
+}
+
+header > nav > button > span {
+    margin-left: var(--espaco-5);
+}
+
+header > nav > button:hover, #menu-hamburguer > button:hover {
+    cursor: pointer;
+    color: var(--cor-superficie);
+    background-color: var(--cor-menu-hover);
+    border-radius: var(--raio-12);
+}
+
+header > nav > button:focus, #menu-hamburguer > button:focus {
+    color: var(--cor-destaque);
+    background-color: var(--cor-menu-ativo);
+    border-radius: var(--raio-12);
+}
+
+.menu-btn.ativo, #menu-hamburguer > .btn-menuHamburguer.ativo{
+    color: var(--cor-destaque);
+    background-color: var(--cor-menu-ativo);
+    border-radius: var(--raio-12);
+}
+
+div#footerMenu {
+    margin-top: auto;
+    width: 100%;
+    padding: 15px 1px;
+    border-bottom: none;
+    border-top: 1px solid var(--cor-divisoria-menu);
+    display: flex;
+    flex-flow: column wrap;
+    gap: 2px;
+}
+
+div#footerMenu > button {
+    text-align: center;
+    background-color: var(--cor-menu);
+    font-size: 1em;
+    font-weight: bold;
+    color: var(--cor-texto-menu);
+    padding: var(--espaco-10);
+    outline: none;
+    border: none;
+    transition: var(--transicao-400);
+}
+
+div#footerMenu > button:hover {
+    cursor: pointer;
+    color: var(--cor-superficie);
+    background-color: var(--cor-menu-hover);
+    border-radius: var(--raio-12);
+}
+
+div#footerMenu > .Sair {
+    text-align: center;
+}
+
+div#footerMenu > .Sair:hover, #menu-hamburguer > .Sair:hover {
+    cursor: pointer;
+    background-color: var(--cor-fundo-sair-hover);
+    color: var(--cor-texto-sair-hover);
+    border-radius: var(--raio-12);
+}
+
+#btnHamburguer {
+    background-color: var(--cor-fundo-seletor-menu);
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: var(--espaco-5);
+    width: 100px;
+    height: fit-content;
+    border-radius: var(--raio-8);
+    border: 1px solid var(--cor-borda-seletor-menu);
+    cursor: pointer;
+    padding: var(--espaco-8);
+}
+
+#btnHamburguer .linha {
+    width: 100%;
+    height: 3px;
+    background-color: var(--cor-destaque);
+    border-radius: var(--raio-2);
+    transition: transform var(--transicao-300) ease, opacity var(--transicao-300) ease;
+}
+
+/* Quando o botão tiver a classe "aberto" (adicionada via JS) */
+#btnHamburguer.aberto .linha:nth-child(1) {
+    transform: translateY(8px) rotate(45deg);
+}
+
+#btnHamburguer.aberto .linha:nth-child(2) {
+    opacity: 0;
+}
+
+#btnHamburguer.aberto .linha:nth-child(3) {
+    transform: translateY(-8px) rotate(-45deg);
+}
+
+#menu-hamburguer {
+    top: 50px;
+    left: auto;
+    right: 16px;
+    width: fit-content;
+    min-width: 120px;
+    background-color: var(--cor-menu);
+    border: 3px solid var(--cor-borda-menu-mobile);
+    padding: 7px;
+    border-radius: var(--raio-7);
+    box-shadow: var(--sombra-menu-mobile);
+}
+
+#menu-hamburguer > button {
+    display: block;
+    width: 100%;
+    margin-bottom: var(--espaco-5);
+    padding: var(--espaco-8);
+    text-align: left;
+    font-size: 0.9em;
+}
+
+#menu-hamburguer > button > i {
+    font-size: 1.1em;
+}
+
+#menu-hamburguer > div {
+    height: 1px;
+    width: 90%;
+    margin: auto;
+    background-color: var(--cor-divisoria-menu);
+    margin-bottom: var(--espaco-5);
+}
+
+#menu-hamburguer > .Sair {
+    text-align: center;
+    padding: var(--espaco-6);
+    margin-bottom: 0;
+}
+
+#menu-hamburguer > .Sair > i {
+    font-size: 1.1em;
+}

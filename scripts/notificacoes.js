@@ -1,45 +1,58 @@
 /*
     Apresentação das mensagens do sistema e dos formulários de autenticação.
 */
+const iconesNotificacao = {
+    sucesso: "fa-circle-check",
+    erro: "fa-circle-exclamation",
+    aviso: "fa-triangle-exclamation"
+};
 let temporizadorMensagem;
 
 function notificarTexto(titulo, texto, tipo, dialog) {
-    const mensagem = document.querySelector(".mensagem");
+    const mensagem = document.querySelector("div.mensagem");
     if (!mensagem) return;
 
-    const cabecalho = document.createElement("h1");
-    cabecalho.textContent = titulo;
-    mensagem.replaceChildren(cabecalho);
+    const fechar = () => {
+        clearTimeout(temporizadorMensagem);
+        if (mensagem.matches(":popover-open")) mensagem.hidePopover();
+    };
+    fechar();
 
+    const icone = document.createElement("i");
+    icone.classList.add("fa-solid", iconesNotificacao[tipo]);
+    icone.setAttribute("aria-hidden", "true");
+
+    const conteudo = document.createElement("div");
+    conteudo.className = "notificacao-conteudo";
+    conteudo.setAttribute("role", tipo === "sucesso" ? "status" : "alert");
+    const cabecalho = document.createElement("strong");
+    cabecalho.textContent = titulo;
+    conteudo.append(cabecalho);
     if (texto) {
         const descricao = document.createElement("p");
         descricao.textContent = texto;
-        mensagem.append(descricao);
+        conteudo.append(descricao);
     }
 
-    // Mantém a mensagem na camada do diálogo ativo e renderiza os dados como texto.
-    clearTimeout(temporizadorMensagem);
-    if (mensagem.matches(":popover-open")) mensagem.hidePopover();
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.className = "notificacao-fechar";
+    botao.textContent = "×";
+    botao.setAttribute("aria-label", "Fechar notificação");
+    botao.addEventListener("click", fechar);
+
     const destino = dialog?.open ? dialog : document.querySelector("main");
     if (mensagem.parentElement !== destino) destino.append(mensagem);
-
-    mensagem.classList.remove("mensagem-branca", "mensagem-vermelha", "mensagemAtiva", "mensagemDesativa");
-    mensagem.classList.add(tipo === 2 ? "mensagem-vermelha" : "mensagem-branca", "mensagemAtiva");
-    mensagem.setAttribute("role", tipo === 2 ? "alert" : "status");
+    mensagem.dataset.tipo = tipo;
+    mensagem.replaceChildren(icone, conteudo, botao);
     mensagem.showPopover();
-    temporizadorMensagem = setTimeout(() => {
-        mensagem.classList.replace("mensagemAtiva", "mensagemDesativa");
-        temporizadorMensagem = setTimeout(() => {
-            mensagem.classList.remove("mensagemDesativa");
-            if (mensagem.matches(":popover-open")) mensagem.hidePopover();
-        }, 400);
-    }, 5000);
+    if (tipo === "sucesso") temporizadorMensagem = setTimeout(fechar, 7000);
 }
 
 function notificarErroFormulario(form, titulo, erro, nomesCampos = {}) {
     const nome = Object.hasOwn(nomesCampos, erro.campo) ? nomesCampos[erro.campo] : erro.campo;
     const campo = nome && form.elements.namedItem(nome);
-    notificarTexto(titulo, erro.message, 2, form.closest("dialog"));
+    notificarTexto(titulo, erro.message, "erro", form.closest("dialog"));
     if (campo?.willValidate && campo.getClientRects().length) campo.focus();
 }
 

@@ -1,0 +1,52 @@
+div.mensagem {
+    position: fixed;
+    inset: var(--espaco-20) var(--espaco-20) auto auto;
+    width: min(420px, calc(100vw - 2 * var(--espaco-20)));
+    margin: 0;
+    padding: var(--espaco-16);
+    border: 1px solid var(--cor-borda-suave);
+    border-inline-start: var(--espaco-4) solid var(--cor-notificacao);
+    border-radius: var(--raio-12);
+    background: var(--cor-superficie);
+    color: var(--cor-texto);
+    box-shadow: var(--sombra-notificacao);
+    overflow-wrap: anywhere;
+}
+
+div.mensagem:popover-open {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--espaco-12);
+}
+
+.mensagem[data-tipo="sucesso"] { --cor-notificacao: var(--cor-marca); }
+.mensagem[data-tipo="erro"] { --cor-notificacao: var(--cor-perigo-vacinacao); }
+.mensagem[data-tipo="aviso"] { --cor-notificacao: var(--cor-texto-dose-hoje); }
+
+.mensagem > i,
+.notificacao-conteudo > strong {
+    color: var(--cor-notificacao);
+}
+
+.notificacao-conteudo > p {
+    margin-top: var(--espaco-4);
+    font-size: .9rem;
+    line-height: 1.45;
+}
+
+.notificacao-fechar {
+    min-width: 28px;
+    min-height: 28px;
+    border: 0;
+    border-radius: var(--raio-7);
+    background: transparent;
+    color: inherit;
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.notificacao-fechar:hover {
+    background: var(--cor-fundo);
+}

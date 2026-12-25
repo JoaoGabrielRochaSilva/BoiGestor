@@ -1,0 +1,233 @@
+const { ObjectId } = require("mongodb");
+const { ErroAplicacao } = require("../utils/ErroAplicacao");
+const { executarTransacao } = require("../config/database");
+const boiDAO = require("../models/boiDAO");
+const historicoDAO = require("../models/historicoDAO");
+const relatorioDAO = require("../models/relatorioDAO");
+const matrizDAO = require("../models/matrizDAO");
+const { finalidadeAnimal } = require("../utils/tipoAnimal");
+const { dataCivilNoFuso } = require("../utils/pesagens");
+const {
+    FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas, incluirCoberturas
+} = require("../services/relatorioService");
+
+function idValido(valor) {
+    return typeof valor === "string" && ObjectId.isValid(valor);
+}
+
+function texto(valor, limite) {
+    if (typeof valor !== "string") return null;
+    const limpo = valor.trim();
+    return limpo.length <= limite ? limpo : null;
+}
+
+function formatarAnimal(animal) {
+    const finalidade = finalidadeAnimal(animal);
+    const perfil = animal.relatorio?.finalidade === finalidade ? animal.relatorio : null;
+    return {
+        id: animal._id.toString(),
+        identificacao: animal.ID,
+        nome: animal.nome,
+        raca: animal.raca,
+        tipo: animal.tipo,
+        finalidade,
+        loteId: perfil?.lote_id?.toString() ?? null,
+        meta: perfil?.meta ?? null,
+        dieta: perfil?.dieta ?? ""
+    };
+}
+
+function formatarLote(lote) {
+    const { _id, finalidade, nome, dieta, meta } = lote;
+    return { id: _id.toString(), finalidade, nome, dieta, meta };
+}
+
+async function opcoes(usuarioId) {
+    const [animais, lotes] = await Promise.all([boiDAO.listar(usuarioId), relatorioDAO.listarLotes(usuarioId)]);
+    return { animais: animais.map(formatarAnimal), lotes: lotes.filter(lote => FINALIDADES.includes(lote.finalidade)).map(formatarLote) };
+}
+
+
+function buscarPesagensDoPeriodo(usuarioId, ids, primeiroDia, ultimoDia) {
+    if (!ids.length) return [];
+    // Um dia de margem em cada ponta cobre a conversão dos registros legados para o fuso local.
+    return historicoDAO.buscarPesagensDeAnimais(
+        ids, usuarioId, new Date(+primeiroDia - DIA_MS), new Date(+ultimoDia + 2 * DIA_MS)
+    );
+}
+
+function buscarCoberturas(usuarioId, ids, inicio, fim) {
+    return ids.length ? matrizDAO.listarCoberturas(usuarioId, ids.map(id => new ObjectId(id)), inicio, fim) : [];
+}
+
+async function metas(usuarioId, filtros) {
+    const { fuso = "UTC" } = filtros;
+    if (typeof fuso !== "string" || fuso.length > 80) throw new ErroAplicacao(400, "Informe um fuso horário válido.");
+
+    let fim;
+    try {
+        fim = dataCivilNoFuso(new Date(), fuso);
+    } catch (erro) {
+        if (!(erro instanceof RangeError)) throw erro;
+        throw new ErroAplicacao(400, "Informe um fuso horário válido.");
+    }
+
+    const ultimoDia = dataCivil(fim);
+    const primeiroDia = new Date(+ultimoDia - 29 * DIA_MS);
+    const inicio = primeiroDia.toISOString().slice(0, 10);
+    const { animais, lotes } = await opcoes(usuarioId);
+    const idsEngorda = animais.filter(animal => animal.finalidade === "engorda").map(animal => animal.id);
+    const idsMedicoes = animais.filter(animal => ["leite", "reprodutor"].includes(animal.finalidade)).map(animal => animal.id);
+    const idsReprodutores = animais.filter(animal => animal.finalidade === "reprodutor").map(animal => animal.id);
+    const [historico, medicoes, coberturas] = await Promise.all([
+        buscarPesagensDoPeriodo(usuarioId, idsEngorda, primeiroDia, ultimoDia),
+        idsMedicoes.length ? relatorioDAO.listarMedicoes(usuarioId, idsMedicoes, inicio, fim) : [],
+        buscarCoberturas(usuarioId, idsReprodutores, inicio, fim)
+    ]);
+    const pesagens = pesagensPorAnimal(historico, inicio, fim, fuso);
+    const registros = incluirCoberturas(medicoes, coberturas);
+    return { inicio, fim, grupos: resumirMetas({ animais, lotes, pesagens, registros }) };
+}
+
+async function listar(usuarioId, filtros) {
+    const { finalidade, inicio, fim, lote: filtroLote, animal: filtroAnimal, fuso = "UTC" } = filtros;
+    const primeiroDia = dataCivil(inicio);
+    const ultimoDia = dataCivil(fim);
+    if (!FINALIDADES.includes(finalidade) || !primeiroDia || !ultimoDia ||
+        primeiroDia > ultimoDia || ultimoDia - primeiroDia >= 366 * DIA_MS) {
+        throw new ErroAplicacao(400, "Informe uma finalidade e um período válido de até 366 dias.");
+    }
+    if ((filtroLote !== undefined && !idValido(filtroLote)) ||
+        (filtroAnimal !== undefined && !idValido(filtroAnimal)) ||
+        typeof fuso !== "string" || fuso.length > 80) {
+        throw new ErroAplicacao(400, "Confira os filtros do relatório.");
+    }
+    try {
+        new Intl.DateTimeFormat("pt-BR", { timeZone: fuso });
+    } catch {
+        throw new ErroAplicacao(400, "Informe um fuso horário válido.");
+    }
+
+    const lote = filtroLote?.toLowerCase();
+    const animal = filtroAnimal?.toLowerCase();
+    const dados = await opcoes(usuarioId);
+    const lotes = dados.lotes.filter(item => item.finalidade === finalidade && (!lote || item.id === lote));
+    if (lote && !lotes.length) throw new ErroAplicacao(404, "Lote não encontrado para esta finalidade.");
+
+    const animais = dados.animais.filter(item =>
+        item.finalidade === finalidade && (!lote || item.loteId === lote) && (!animal || item.id === animal)
+    );
+    if (animal && !animais.length) throw new ErroAplicacao(404, "Animal não encontrado para esta finalidade.");
+    const idsAnimais = animais.map(item => item.id);
+    const idsLotes = animal
+        ? lotes.filter(item => item.id === animais[0].loteId).map(item => item.id)
+        : lotes.map(item => item.id);
+
+    const [lancamentos, historico, coberturas] = await Promise.all([
+        relatorioDAO.listarRegistros(usuarioId, idsAnimais, idsLotes, inicio, fim, finalidade),
+        finalidade === "engorda" ? buscarPesagensDoPeriodo(usuarioId, idsAnimais, primeiroDia, ultimoDia) : [],
+        finalidade === "reprodutor" ? buscarCoberturas(usuarioId, idsAnimais, inicio, fim) : []
+    ]);
+    const registros = finalidade === "reprodutor" ? incluirCoberturas(lancamentos, coberturas) : lancamentos;
+    const pesagens = pesagensPorAnimal(historico, inicio, fim, fuso);
+    const relatorio = montarRelatorio({ animais, lotes, finalidade, pesagens, registros, detalhes: Boolean(animal) });
+    if (!animal) {
+        relatorio.tratoLoteRegistros = registros.filter(item => item.tipo === "trato_lote").map(
+            ({ alvo_id, data, planejado, fornecido, observacao }) => ({
+                loteId: alvo_id, data, planejado, fornecido, observacao
+            })
+        );
+    }
+    return relatorio;
+}
+
+async function salvarPerfil(usuarioId, id, corpo) {
+    const { finalidade: finalidadeEnviada, loteId = null, meta = null, dieta = "" } = corpo ?? {};
+    const dietaValidada = texto(dieta, 160);
+    if (!idValido(id) || dietaValidada === null || (loteId !== null && !idValido(loteId))) {
+        throw new ErroAplicacao(400, "Confira o animal, o lote e a dieta.");
+    }
+
+    const animal = await boiDAO.buscarPorId(id, usuarioId);
+    if (!animal) throw new ErroAplicacao(404, "Animal não encontrado.");
+    const finalidade = finalidadeAnimal(animal);
+    if (!finalidade || (finalidadeEnviada !== undefined && finalidadeEnviada !== finalidade)) {
+        throw new ErroAplicacao(400, "A finalidade deve corresponder ao tipo cadastrado do animal.");
+    }
+    if (!metaValida(meta, finalidade)) throw new ErroAplicacao(400, "Confira a meta do animal.", "meta");
+    const lote = loteId && await relatorioDAO.buscarLote(new ObjectId(loteId), usuarioId);
+    if (loteId && (!lote || lote.finalidade !== finalidade)) {
+        throw new ErroAplicacao(404, "Lote não encontrado para esta finalidade.");
+    }
+    const perfil = { finalidade, lote_id: lote ? lote._id : null, meta, dieta: dietaValidada };
+    const resultado = await boiDAO.salvarPerfilRelatorio(animal._id, usuarioId, animal.tipo, perfil);
+    if (!resultado.matchedCount) throw new ErroAplicacao(409, "O cadastro do animal mudou. Recarregue o relatório.");
+    return { success: true };
+}
+
+async function salvarLote(usuarioId, corpo) {
+    const { loteId = null, finalidade, nome, dieta = "", meta = null } = corpo ?? {};
+    const nomeValidado = texto(nome, 80);
+    const dietaValidada = texto(dieta, 160);
+    if (!FINALIDADES.includes(finalidade) || !nomeValidado || dietaValidada === null ||
+        !metaValida(meta, finalidade) || (loteId !== null && !idValido(loteId))) {
+        throw new ErroAplicacao(400, "Informe o nome, a finalidade e uma meta válida para o lote.");
+    }
+    const status = await relatorioDAO.salvarLote(usuarioId, loteId ? new ObjectId(loteId) : null, {
+        finalidade, nome: nomeValidado, chave: nomeValidado.normalize("NFC").toLowerCase(),
+        dieta: dietaValidada, meta
+    });
+    if (status === "inexistente") throw new ErroAplicacao(404, "Lote não encontrado para esta finalidade.");
+    if (status === "duplicado") throw new ErroAplicacao(409, "Já existe um lote com esse nome para esta finalidade.", "nome");
+    return { success: true };
+}
+
+async function salvarRegistro(usuarioId, corpo) {
+    const { tipo, alvoId, data, valor, planejado = null, fornecido = null, observacao = "" } = corpo ?? {};
+    const observacaoValidada = texto(observacao, 300);
+    if (!["leite", "reprodutor", "trato_animal", "trato_lote"].includes(tipo) ||
+        !idValido(alvoId) || !dataCivil(data) || observacaoValidada === null) {
+        throw new ErroAplicacao(400, "Confira o tipo, o animal ou lote e a data do lançamento.");
+    }
+
+    const trato = tipo === "trato_animal" || tipo === "trato_lote";
+    if (trato) {
+        const invalido = Object.entries({ planejado, fornecido })
+            .find(([, valor]) => valor !== null && numero(valor, 1_000_000, true) === null);
+        if (invalido || (planejado === null && fornecido === null)) {
+            throw new ErroAplicacao(400, "Informe a quantidade planejada ou fornecida em kg.", invalido?.[0] ?? "planejado");
+        }
+    } else if (numero(valor, tipo === "leite" ? 10_000 : 1000, true) === null ||
+        (tipo === "reprodutor" && !Number.isInteger(valor))) {
+        throw new ErroAplicacao(400, "Informe um total diário válido.", "valor");
+    }
+
+    const dados = {
+        tipo, alvo_id: alvoId.toLowerCase(), data, observacao: observacaoValidada,
+        ...(trato ? { planejado, fornecido } : { valor })
+    };
+    if (tipo === "trato_lote") {
+        const lote = await relatorioDAO.buscarLote(new ObjectId(alvoId), usuarioId);
+        if (!lote) throw new ErroAplicacao(404, "Lote não encontrado.");
+
+        await relatorioDAO.salvarRegistro(usuarioId, dados);
+    } else {
+        const falha = await executarTransacao(async session => {
+            const animal = await boiDAO.buscarPorId(alvoId, usuarioId, session);
+            if (!animal) return { status: 404, mensagem: "Animal não encontrado." };
+            const finalidade = finalidadeAnimal(animal);
+            if (!FINALIDADES.includes(finalidade) || (!trato && finalidade !== tipo)) {
+                return { status: 400, mensagem: "O lançamento não corresponde à finalidade do animal." };
+            }
+
+            await boiDAO.registrarVinculos([animal._id], usuarioId, session);
+            await relatorioDAO.salvarRegistro(usuarioId, dados, session);
+            return null;
+        });
+        if (falha) throw new ErroAplicacao(falha.status, falha.mensagem);
+    }
+
+    return { success: true };
+}
+
+module.exports = { opcoes, metas, listar, salvarPerfil, salvarLote, salvarRegistro };

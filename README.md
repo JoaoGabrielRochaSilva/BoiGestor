@@ -93,15 +93,33 @@ O limite por IP é de 20 tentativas de login sem sucesso e 10 requisições de c
 
 Novas senhas devem ter pelo menos 12 caracteres e até 72 bytes. Para alterar as credenciais ou remover a própria conta pela API, envie a senha atual em `senha_atual`. Alterar o usuário ou a senha invalida as sessões anteriores.
 
+Contas antigas com senha válida são migradas para bcrypt ao entrar. O comando `npm run verificar` mostra quantas contas ainda estão sem um hash bcrypt reconhecido e ajuda a planejar a retirada dessa compatibilidade.
+
+### Segurança da interface
+
+A política de conteúdo (CSP) dos arquivos HTML permite scripts da própria origem e do CDN configurado. As dependências de CDN usam integridade de sub-recurso. A CSP bloqueia blocos de estilo inline e permite atributos de estilo dinâmicos usados pelo jQuery. Ao atualizar uma dependência, atualize a URL com versão e o hash de integridade. Renderize dados de usuários e da API com `textContent` ou nós de texto, inclusive em mensagens e tabelas.
+
+O navegador guarda o token de sessão em `localStorage`, e a API recebe o token pelo cabeçalho `Authorization`. A sessão armazenada no MongoDB tem expiração e revogação no servidor.
+
+A aba Estatística incorpora um link do Power BI no modo público. Use somente dados autorizados para divulgação no relatório incorporado. [Publicar na Web do Power BI](https://learn.microsoft.com/pt-br/power-bi/service-publish-to-web)
+
 ## Estrutura do projeto
 
 | Caminho | Conteúdo |
 | --- | --- |
 | `index.html` | Interface principal com painel, cadastro, relatórios e vacinação |
 | `Login/` | Telas de login e cadastro |
-| `scripts/` | Navegação, gráficos, formulários e integração com a API |
-| `estilos/` e `imagens/` | Estilos e recursos visuais da aplicação |
-| `backend/` | Servidor Express, rotas, controladores e persistência no MongoDB |
+| `scripts/` | Cliente HTTP, estado, navegação, componentes compartilhados e interface por funcionalidade |
+| `estilos/` | Paleta, estilos por componente e regras responsivas |
+| `imagens/` | Recursos visuais |
+| `backend/` | API Express, regras de negócio e persistência MongoDB |
+
+### Onde fazer alterações
+
+- **Identidade visual.** Altere `estilos/variaveis.css` para mudar cores, sombras e valores compartilhados de raio, espaçamento e transição. A cor principal dos botões usa `--cor-marca`. Os cards de resumo usam `--sombra-card` e `--sombra-card-hover`. Os gráficos leem as cores do mesmo arquivo. O `style.css` carrega os estilos da área autenticada na ordem da cascata. As regras responsivas e as de relatórios entram depois.
+- **Interface.** Use o arquivo de dados da funcionalidade para chamar `requisitarJson`, em `config.js`, e o arquivo de interface correspondente para interagir com o DOM. A navegação fica em `navegacao.js`, os indicadores gerais em `painelInterface.js` e a paginação em `tabelasInterface.js`.
+- **Mensagens.** Na área autenticada, use `notificarTexto(titulo, texto, tipo, dialog)` com `sucesso`, `erro` ou `aviso`. Identifique a operação e o registro afetado. Para erros de formulário, `notificarErroFormulario` usa o campo enviado pela API para levar o foco ao controle correspondente.
+- **API.** As rotas associam métodos, URLs e middlewares. Os controladores recebem os dados da requisição, delegam aos serviços e definem a resposta HTTP. Os serviços validam regras de negócio e coordenam as operações. Os DAOs em `models/` concentram consultas e escritas no MongoDB. A conta autenticada vem de `req.usuarioId`, preenchido pelo middleware de sessão.
 
 ## Comandos do backend
 
@@ -113,7 +131,7 @@ Execute os comandos abaixo dentro de `backend/`.
 | `npm run dev` | Inicia a API e reinicia o processo quando o código muda |
 | `npm test` | Valida as proteções e respostas HTTP com dados de teste em memória |
 | `npm run test:integracao` | Verifica a unicidade do cadastro e o isolamento dos rebanhos em um MongoDB real |
-| `npm run verificar` | Mostra coleções, contagens e exemplos de documentos no MongoDB |
+| `npm run verificar` | Mostra coleções e contagens, incluindo contas sem hash bcrypt reconhecido |
 | `npm run migrar` | Importa dados da origem Supabase legada em uma migração pontual |
 
 Para o teste de integração, inicie um replica set local e informe a porta via `MONGODB_URI_TESTE`. Por exemplo, execute `MONGODB_URI_TESTE=mongodb://127.0.0.1:27017 npm run test:integracao` no diretório `backend/`. A suíte cria e remove um banco exclusivo para o teste.

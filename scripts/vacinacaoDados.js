@@ -3,10 +3,10 @@
 */
 const vacinacaoDados = (() => {
     const status = {
-        "Em dia": { classe: "span-verde", icone: "fa-regular fa-circle-check", corGrafico: "#16A34A" },
-        "Pendente": { classe: "status-vacinacao-pendente", icone: "fa-regular fa-clock", corGrafico: "#E7C347" },
-        "Aplicar hoje": { classe: "status-vacinacao-hoje", icone: "fa-solid fa-calendar-day", corGrafico: "#F08C42" },
-        "Atrasada": { classe: "span-vermelho", icone: "fa-solid fa-triangle-exclamation", corGrafico: "#DC2626" }
+        "Em dia": { classe: "span-verde", icone: "fa-regular fa-circle-check", corGrafico: "grafico-dose-em-dia" },
+        "Pendente": { classe: "status-vacinacao-pendente", icone: "fa-regular fa-clock", corGrafico: "borda-dose-hoje" },
+        "Aplicar hoje": { classe: "status-vacinacao-hoje", icone: "fa-solid fa-calendar-day", corGrafico: "grafico-dose-hoje" },
+        "Atrasada": { classe: "span-vermelho", icone: "fa-solid fa-triangle-exclamation", corGrafico: "grafico-dose-atrasada" }
     };
     const fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
     let aplicacoesCarregadas;

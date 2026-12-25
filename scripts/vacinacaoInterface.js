@@ -461,8 +461,12 @@ const vacinacaoInterface = (() => {
                     dados = null;
                 }
                 mostrarRecuperacao(erro);
-                const titulo = confirmacao ? "Alteração salva. Falha ao atualizar a lista." : "Erro ao carregar a vacinação";
-                notificar(titulo, erro.message, 2);
+                if (confirmacao && erro.status !== 401) {
+                    notificar(confirmacao.titulo,
+                        confirmacao.descricao + " Use “Tentar novamente” para atualizar a lista.", "aviso");
+                } else {
+                    notificar(confirmacao?.titulo ?? "Erro ao carregar a vacinação", erro.message, "erro");
+                }
             } finally {
                 carregamento = null;
                 atualizarBotoes();
@@ -472,7 +476,7 @@ const vacinacaoInterface = (() => {
     }
 
     // Impede envios repetidos, preserva entradas em caso de erro e atualiza a aba após salvar.
-    function configurarEnvio(idFormulario, salvar, regras = {}) {
+    function configurarEnvio(idFormulario, tituloErro, salvar, regras = {}) {
         const formulario = elemento(idFormulario);
         const dialog = formulario.closest("dialog");
         const enviar = formulario.querySelector("[type=submit]");
@@ -498,11 +502,11 @@ const vacinacaoInterface = (() => {
             try {
                 const confirmacao = await salvar(formulario);
                 dialog.close();
-                notificar(confirmacao.titulo, confirmacao.descricao, 1);
+                notificar(confirmacao.titulo, confirmacao.descricao, "sucesso");
                 await carregarAba(false, confirmacao);
             } catch (erro) {
                 if (erro.status === 401) mostrarRecuperacao(erro);
-                notificarErroFormulario(formulario, "Erro na vacinação", erro,
+                notificarErroFormulario(formulario, tituloErro, erro,
                     { animais_ids: "buscarAnimal", data_aplicacao: "data", data_prevista: "data" });
             } finally {
                 enviando = false;
@@ -556,25 +560,25 @@ const vacinacaoInterface = (() => {
             fechar.addEventListener("click", () => fechar.closest("dialog").close());
         }
 
-        configurarEnvio("formCadastroVacina", async formulario => {
+        configurarEnvio("formCadastroVacina", "Erro ao salvar a vacina", async formulario => {
             const campos = Object.fromEntries(new FormData(formulario));
             const { edicaoId, cadastroId } = formulario.dataset;
             const nome = campos.nome.trim();
             if (edicaoId) {
                 await vacinacaoDados.editar("vacinas", edicaoId, campos);
                 return {
-                    titulo: "Vacina atualizada! 💉",
-                    descricao: `As alterações de “${nome}” foram salvas no catálogo.`
+                    titulo: "Vacina atualizada",
+                    descricao: `“${nome}” · ${campos.fabricante.trim() || "Sem fabricante"} · ${campos.doenca_alvo.trim() || "Sem doença-alvo"}.`
                 };
             }
             await vacinacaoDados.cadastrar("vacinas", { ...campos, id: cadastroId });
             return {
-                titulo: "Vacina cadastrada! 💉",
+                titulo: "Vacina cadastrada",
                 descricao: `“${nome}” foi adicionada ao catálogo e já pode ser usada em um lote.`
             };
         });
 
-        configurarEnvio("formCadastroLote", async formulario => {
+        configurarEnvio("formCadastroLote", "Erro ao salvar o lote de vacinação", async formulario => {
             const { edicaoId, cadastroId } = formulario.dataset;
             const animaisIds = [...formulario.querySelectorAll("[name=animais_ids]:checked")].map(caixa => caixa.value);
 
@@ -588,18 +592,20 @@ const vacinacaoInterface = (() => {
             };
             const nome = campos.nome.trim();
 
+            const quantidade = animaisIds.length === 1 ? "1 animal" : `${animaisIds.length} animais`;
+            const vacina = formulario.elements.vacina_id.selectedOptions[0].textContent;
+            const agendamento = `${vacina} · ${quantidade} · ${campos.quantidade_doses} dose(s) · primeira dose em ${vacinacaoDados.formatarData(campos.data_primeira_dose)}.`;
             if (edicaoId) {
                 await vacinacaoDados.editar("lotes", edicaoId, campos);
                 return {
-                    titulo: "Lote atualizado! 📋",
-                    descricao: `O planejamento de “${nome}” foi atualizado e as aplicações existentes foram preservadas.`
+                    titulo: "Lote de vacinação atualizado",
+                    descricao: `“${nome}” · ${agendamento}`
                 };
             }
             await vacinacaoDados.cadastrar("lotes", { ...campos, id: cadastroId });
-            const quantidade = animaisIds.length === 1 ? "1 animal" : `${animaisIds.length} animais`;
             return {
-                titulo: "Lote cadastrado! 📋",
-                descricao: `“${nome}” foi criado com ${quantidade}. A primeira aplicação ficou marcada para ${vacinacaoDados.formatarData(campos.data_primeira_dose)}.`
+                titulo: "Lote de vacinação cadastrado",
+                descricao: `“${nome}” · ${agendamento}`
             };
         }, {
             buscarAnimal: campo => {
@@ -609,7 +615,7 @@ const vacinacaoInterface = (() => {
             }
         });
 
-        configurarEnvio("formExclusaoVacinacao", async formulario => {
+        configurarEnvio("formExclusaoVacinacao", "Erro ao excluir o cadastro de vacinação", async formulario => {
             const { tipo, registroId, nomeRegistro } = formulario.dataset;
             const vacina = tipo === "vacinas";
             await vacinacaoDados.excluir(tipo, registroId);
@@ -619,7 +625,7 @@ const vacinacaoInterface = (() => {
             };
         });
 
-        configurarEnvio("formEditarAplicacao", async formulario => {
+        configurarEnvio("formEditarAplicacao", "Erro ao atualizar a dose", async formulario => {
             const { aplicacaoId, campo } = formulario.dataset;
             const data = formulario.elements.data.value;
             const resumo = elemento("resumoEditarAplicacao").textContent;
@@ -627,12 +633,12 @@ const vacinacaoInterface = (() => {
             const dataFormatada = vacinacaoDados.formatarData(data);
             if (campo === "data_aplicacao") {
                 return {
-                    titulo: "Aplicação registrada! 💉",
+                    titulo: "Aplicação registrada",
                     descricao: `${resumo}. A dose foi aplicada em ${dataFormatada}.`
                 };
             }
             return {
-                titulo: "Dose reagendada! 🗓️",
+                titulo: "Dose reagendada",
                 descricao: `${resumo}. A nova data prevista é ${dataFormatada}.`
             };
         });

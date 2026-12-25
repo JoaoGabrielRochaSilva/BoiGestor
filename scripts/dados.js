@@ -32,7 +32,7 @@ async function carregarResumoVacinacao() {
         await vacinacaoDados.carregar();
     } catch (erro) {
         if (erro.status !== 401) {
-            notificarTexto("Erro ao carregar o resumo de vacinação", erro.message, 2);
+            notificarTexto("Erro ao carregar o resumo de vacinação", erro.message, "erro");
         }
     }
 }
@@ -49,7 +49,7 @@ async function carregarBois() {
             return false;
         }
 
-        notificarTexto("Erro ao carregar o rebanho", erro.message, 2);
+        notificarTexto("Erro ao carregar o rebanho", erro.message, "erro");
         return null;
     }
 }
