@@ -38,7 +38,7 @@ const relatorioInterface = (() => {
         }
         const form = dialog?.querySelector("form");
         if (form) notificarErroFormulario(form, titulo, erro, { loteId: "lote", reprodutorId: "reprodutor", alvoId: "alvo" });
-        else notificarTexto(titulo, erro.message, 2, dialog);
+        else notificarTexto(titulo, erro.message, "erro", dialog);
     }
 
     function atualizarBotoes(disponiveis) {
@@ -147,8 +147,13 @@ const relatorioInterface = (() => {
             mensagem.textContent = "";
             $id("conteudoRelatorio").hidden = true;
             $id("recarregarRelatorio").hidden = erro.status === 401;
-            const titulo = alteracaoSalva ? "Alteração salva. Falha ao atualizar o relatório." : "Erro ao carregar o relatório";
-            sinalizarErro(titulo, erro);
+            if (alteracaoSalva && erro.status !== 401) {
+                notificarTexto(alteracaoSalva.titulo,
+                    alteracaoSalva.descricao + " Use “Tentar novamente” para atualizar o relatório.", "aviso");
+            } else {
+                const titulo = alteracaoSalva ? alteracaoSalva.titulo : "Erro ao carregar o relatório";
+                sinalizarErro(titulo, erro);
+            }
         }
     }
 
@@ -180,8 +185,8 @@ const relatorioInterface = (() => {
             data: {
                 datasets: [{
                     data: serie.map(ponto => ({ x: Date.parse(ponto.data) / 86_400_000, y: ponto.valor, animais: ponto.animais })),
-                    borderColor: "#27684a",
-                    backgroundColor: "#80b690",
+                    borderColor: corDoTema("marca"),
+                    backgroundColor: corDoTema("grafico-verde-claro"),
                     borderWidth: 2,
                     pointRadius: 3,
                     tension: 0,
@@ -577,7 +582,7 @@ const relatorioInterface = (() => {
         return campo.value === "" ? null : campo.valueAsNumber;
     }
 
-    async function salvarFormulario(evento, operacao, regras) {
+    async function salvarFormulario(evento, operacao, { erro: tituloErro, regras } = {}) {
         evento.preventDefault();
         const form = evento.currentTarget;
         const dialog = form.closest("dialog");
@@ -588,12 +593,12 @@ const relatorioInterface = (() => {
         const mensagem = form.querySelector('[role="status"]');
         mensagem.textContent = "Salvando…";
         try {
-            const resultado = await operacao(form.elements);
+            const confirmacao = await operacao(form.elements);
             dialog.close();
-            notificarTexto("Alteração salva", resultado?.message, 1);
-            await carregar({ atualizarOpcoes: true, alteracaoSalva: true });
+            notificarTexto(confirmacao.titulo, confirmacao.descricao, "sucesso");
+            await carregar({ atualizarOpcoes: true, alteracaoSalva: confirmacao });
         } catch (erro) {
-            sinalizarErro("Erro ao salvar no relatório", erro, dialog);
+            sinalizarErro(tituloErro, erro, dialog);
         } finally {
             mensagem.textContent = "";
             delete dialog.dataset.enviando;
@@ -608,7 +613,7 @@ const relatorioInterface = (() => {
             const id = evento.currentTarget.elements.alvo.value;
             const animal = bois.find(item => item.id === id);
             if (!animal) {
-                notificarTexto("Ficha do animal indisponível", "Atualize a página para carregar a ficha do animal.", 2,
+                notificarTexto("Ficha do animal indisponível", "Atualize a página para carregar a ficha do animal.", "erro",
                     $id("lancamentoRelatorio"));
                 return;
             }
@@ -622,18 +627,37 @@ const relatorioInterface = (() => {
             await linhaDoTempo();
             return;
         }
-        await salvarFormulario(evento, campos => requisitar("/registros", { dados: {
-            tipo: modoLancamento === "trato" ? "trato_" + campos.escopo.value : modoLancamento,
-            alvoId: campos.alvo.value, data: campos.data.value,
-            valor: numeroOpcional(campos.valor), planejado: numeroOpcional(campos.planejado),
-            fornecido: numeroOpcional(campos.fornecido), observacao: campos.observacao.value
-        } }), {
-            planejado: campo => {
-                if (!campo.value && !campo.form.elements.fornecido.value && !campo.form.elements.fornecido.validity.badInput) {
-                    return "Informe a quantidade planejada ou fornecida em kg.";
+        const modo = modoLancamento;
+        await salvarFormulario(evento, async campos => {
+            const alvo = campos.alvo.selectedOptions[0].textContent;
+            const dados = {
+                tipo: modo === "trato" ? "trato_" + campos.escopo.value : modo,
+                alvoId: campos.alvo.value, data: campos.data.value,
+                valor: numeroOpcional(campos.valor), planejado: numeroOpcional(campos.planejado),
+                fornecido: numeroOpcional(campos.fornecido), observacao: campos.observacao.value
+            };
+            const titulos = { trato: "Trato registrado", leite: "Produção de leite registrada", reprodutor: "Coberturas registradas" };
+            const detalhe = modo === "trato"
+                ? [dados.planejado === null ? "" : `Planejado: ${dados.planejado} kg`,
+                    dados.fornecido === null ? "" : `Fornecido: ${dados.fornecido} kg`].filter(Boolean).join(" · ")
+                : `${dados.valor} ${modo === "leite" ? "L" : "coberturas"}`;
+            await requisitar("/registros", { dados });
+            return { titulo: titulos[modo], descricao: `${alvo} · ${dataExibida(dados.data)} · ${detalhe}.` };
+        }, {
+            erro: "Erro ao registrar lançamento",
+            regras: {
+                planejado: campo => {
+                    if (!campo.value && !campo.form.elements.fornecido.value && !campo.form.elements.fornecido.validity.badInput) {
+                        return "Informe a quantidade planejada ou fornecida em kg.";
+                    }
                 }
             }
         });
+    }
+
+    function descreverMetaDieta({ finalidade, meta, dieta }) {
+        const valor = meta === null ? "Sem meta" : `Meta: ${medida(meta, finalidades[finalidade].meta)}`;
+        return `${valor} · ${dieta ? "Dieta: " + dieta : "Sem dieta cadastrada"}`;
     }
 
     function iniciar() {
@@ -685,19 +709,32 @@ const relatorioInterface = (() => {
 
         const perfil = $id("formPerfilRelatorio");
         perfil.elements.animal.addEventListener("change", atualizarPerfil);
-        perfil.addEventListener("submit", evento => salvarFormulario(evento, campos => requisitar(
-            "/animais/" + encodeURIComponent(campos.animal.value), { dados: {
-                loteId: campos.lote.value || null, meta: numeroOpcional(campos.meta), dieta: campos.dieta.value
-            } }
-        )));
+        perfil.addEventListener("submit", evento => salvarFormulario(evento, async campos => {
+            const animal = opcoes.animais.find(item => item.id === campos.animal.value);
+            const lote = campos.lote.value ? campos.lote.selectedOptions[0].textContent : "Sem lote";
+            const dados = { loteId: campos.lote.value || null, meta: numeroOpcional(campos.meta), dieta: campos.dieta.value.trim() };
+            await requisitar("/animais/" + encodeURIComponent(animal.id), { dados });
+            return {
+                titulo: "Perfil de desempenho atualizado",
+                descricao: `${animal.nome} (#${animal.identificacao}) · ${lote} · ${descreverMetaDieta({ ...dados, finalidade: animal.finalidade })}.`
+            };
+        }, { erro: "Erro ao atualizar o perfil de desempenho" }));
 
         const lote = $id("formLoteRelatorio");
         lote.elements.finalidade.addEventListener("change", () => atualizarOpcoesLote());
         lote.elements.existente.addEventListener("change", atualizarLote);
-        lote.addEventListener("submit", evento => salvarFormulario(evento, campos => requisitar("/lotes", { dados: {
-            loteId: campos.existente.value || null, finalidade: campos.finalidade.value, nome: campos.nome.value,
-            dieta: campos.dieta.value, meta: numeroOpcional(campos.meta)
-        } })));
+        lote.addEventListener("submit", evento => salvarFormulario(evento, async campos => {
+            const dados = {
+                loteId: campos.existente.value || null, finalidade: campos.finalidade.value, nome: campos.nome.value.trim(),
+                dieta: campos.dieta.value.trim(), meta: numeroOpcional(campos.meta)
+            };
+            const finalidade = campos.finalidade.selectedOptions[0].textContent;
+            await requisitar("/lotes", { dados });
+            return {
+                titulo: dados.loteId ? "Lote de desempenho atualizado" : "Lote de desempenho cadastrado",
+                descricao: `${dados.nome} · ${finalidade} · ${descreverMetaDieta(dados)}.`
+            };
+        }, { erro: "Erro ao salvar o lote de desempenho" }));
 
         iniciarFiltroTabela();
         matrizesInterface.iniciar({ salvarFormulario, aoFalhar: sinalizarErro });

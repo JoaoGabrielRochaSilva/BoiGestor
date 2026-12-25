@@ -1,0 +1,116 @@
+div.divtable {
+    background-color: var(--cor-superficie);
+    margin-top: var(--espaco-20);
+    width: 100%;
+    border-radius: var(--raio-12);
+    box-shadow: var(--sombra-tabela);
+}
+
+div.divtable > h1{
+    font-size: 1.2em;
+    padding: 30px var(--espaco-20) 0px var(--espaco-20);
+    margin-bottom: var(--espaco-8);
+}
+
+div.divtable > p {
+    color: var(--cor-rotulo-campo);
+    font-size: 0.9em;
+    padding: 0px var(--espaco-20) 0px var(--espaco-20);
+}
+
+div.divtable > button {
+    margin-left: auto;
+    margin-right: 15px;
+}
+
+div.divtable > button,
+#Relatório .relatorio-controles-tabela > button {
+    width: 100px;
+    display: block;
+    padding: var(--espaco-12);
+    border: none;
+    border-radius: var(--raio-12);
+    background-color: var(--cor-marca);
+    color: var(--cor-superficie);
+    font-size: 0.9em;
+    font-weight: bold;
+    text-align: center;
+    box-shadow: var(--sombra-botao-tabela);
+    transition: var(--transicao-400);
+}
+
+div.divtable > button:hover,
+#Relatório .relatorio-controles-tabela > button:not(:disabled):hover {
+    cursor: pointer;
+    background-color: var(--cor-marca-hover);
+    box-shadow: var(--sombra-botao-tabela-hover);
+}
+
+div.divtable > div {
+    width: 100%;
+    overflow-x: auto;
+
+}
+
+table {
+    background-color: var(--cor-superficie);
+    width: 100%;
+    min-width: 650px;
+    margin-top: 0px;
+    border-collapse: collapse;
+    border: 1px solid var(--cor-borda-tabela);
+}
+
+table > thead {
+    background-color: var(--cor-fundo-cabecalho-tabela);
+    color: var(--cor-texto-cabecalho-tabela);
+}
+
+table > thead > tr > th {
+    padding: var(--espaco-10);
+    text-align: left;
+    font-weight: lighter;
+}
+
+table > tbody > tr > td {
+    border-bottom: 1px solid var(--cor-borda-tabela);
+    font-size: 0.9em;
+    font-weight: 500;
+    padding: 20px 10px 20px 10px !important;
+    text-align: left;
+}
+
+table > tbody > tr:hover {
+    background-color: var(--cor-fundo-linha-tabela-hover);
+    cursor: pointer;
+}
+
+.span-cinza {
+    background-color: var(--cor-fundo-etiqueta-neutra);
+    border: 1px solid var(--cor-borda-controle);
+    padding: var(--espaco-6);
+    border-radius: var(--raio-12);
+}
+
+.span-verde {
+    background-color: var(--cor-fundo-etiqueta-verde);
+    color: var(--cor-texto-etiqueta-verde);
+    border: 1px solid var(--cor-borda-etiqueta-verde);
+    padding: var(--espaco-6);
+    border-radius: var(--raio-12);
+}
+
+.span-vermelho {
+    background-color: var(--cor-fundo-etiqueta-vermelha);
+    color: var(--cor-texto-etiqueta-vermelha);
+    border: 1px solid var(--cor-borda-etiqueta-vermelha);
+    padding: var(--espaco-6);
+    border-radius: var(--raio-12);
+}
+
+.span-laranja {
+    background-color: var(--cor-fundo-etiqueta-laranja);
+    border: 1px solid var(--cor-borda-etiqueta-laranja);
+    padding: var(--espaco-6);
+    border-radius: var(--raio-12);
+}

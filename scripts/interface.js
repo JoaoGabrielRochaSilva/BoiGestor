@@ -1,82 +1,4 @@
-/* 
-    Aqui ficam as funções que mexem com a interface (criação de elementos dinamicamente e animações)
-*/
-
-let resizeTimeout;
-//Debounce
-window.addEventListener('resize', () => {
-    clearTimeout(resizeTimeout);
-    resizeTimeout = setTimeout(redimensionarMenu, 250);
-});
-
-//Função que sincroniza a opção selecionada dos menus
-function sincronizarMenus() {
-    const menuBtns = document.querySelectorAll(".menu-btn");
-    const menuHamburguerBtns = document.querySelectorAll(".btn-menuHamburguer");
-    const aba = QualAba();
-
-    menuBtns.forEach(botao => {
-        botao.classList.remove("ativo");
-    });
-
-    menuHamburguerBtns.forEach(botao =>{
-        botao.classList.remove("ativo");
-    });
-
-    if (aba == "Estatistica") {
-        menuBtns[0].classList.add("ativo");
-        menuHamburguerBtns[0].classList.add("ativo");
-    }   else if (aba == "Painel") {
-        menuBtns[1].classList.add("ativo");
-        menuHamburguerBtns[1].classList.add("ativo");
-    } else if (aba == "Animais") {
-        menuBtns[2].classList.add("ativo");
-        menuHamburguerBtns[2].classList.add("ativo");
-    } else if (aba == "Relatório") {
-        menuBtns[3].classList.add("ativo");
-        menuHamburguerBtns[3].classList.add("ativo");
-    } else if (aba == "Vacinação") {
-        menuBtns[4].classList.add("ativo");
-        menuHamburguerBtns[4].classList.add("ativo");
-    }
-
-    
-}
-
-// Redimensiona o Menu para melhor responsividade
-function redimensionarMenu() {
-    // Essa função mexe no menu lateral, que só existe no index.html.
-    // Em páginas sem esse menu (ex: Login/login.html), não faz nada.
-    if ($("#seta").length === 0) return;
-
-    if (window.innerWidth <= 850) {
-        $(".span-menu").hide();
-        $("header").css("width", "100%");
-        $("#cabeçalho > img").css("width", "10%");
-        $("#titulo, h1").show();
-        $("#titulo > h2").hide();
-        $(".left, .right").hide();
-    } else {
-        $(".left, .right").show();
-        $("#titulo > h2").show();
-        if ($("#seta").hasClass("right")) {
-            $("#seta").removeClass("right");
-            $("#seta").addClass("left");
-            encolherMenu($("#seta").get(0));
-        } else {
-            $("#seta").removeClass("left");
-            $("#seta").addClass("right");
-            encolherMenu($("#seta").get(0));
-        }
-    }
-
-    //Fecha o menu hamburguer caso a largura da janela aumente
-    const menuHamburguer = document.querySelector("#menu-hamburguer");
-    if (window.innerWidth > 600 && menuHamburguer && menuHamburguer.matches(':popover-open'))
-        menuHamburguer.hidePopover();
-
-    sincronizarMenus();
-}
+/* Listagem do rebanho, seleção do animal e histórico de pesagens. */
 
 let filtroRebanho;
 
@@ -84,14 +6,7 @@ let filtroRebanho;
 function mostrarTabelaRebanho(aba, filtro = null) {
     filtroRebanho = filtro;
     const animais = filtro ? Filtrar(bois, filtro) : bois;
-    const divtab = montarTabela(
-        `<h1>Animais Cadastrados</h1>
-        <p>${animais.length} animais no rebanho</p>
-        <button type="button" command="show-modal" commandfor="filterAnimais">
-            <i class="fa-solid fa-filter"></i> Filtrar
-        </button>`,
-        animais
-    );
+    const divtab = montarTabelaRebanho(animais);
 
     $("#Painel, #Animais").children(".divtable").remove();
     document.getElementById(aba).append(divtab);
@@ -101,7 +16,7 @@ function mostrarTabelaRebanho(aba, filtro = null) {
 // Atualiza a aba após o cadastro, a edição ou a remoção de um animal.
 async function atualizarTabela() {
     const [sessaoValida] = await Promise.all([carregarBois(), carregarResumoVacinacao()]);
-    if (sessaoValida !== true) return;
+    if (sessaoValida !== true) return false;
 
     const aba = QualAba();
     if (aba === "Painel") {
@@ -109,6 +24,7 @@ async function atualizarTabela() {
         montarGraficos();
     }
     if (aba === "Painel" || aba === "Animais") mostrarTabelaRebanho(aba, filtroRebanho);
+    return true;
 }
 
 // Monta as contagens de aplicações e preserva o menu de edição do animal.
@@ -162,12 +78,17 @@ function montarTabelaAnimais(animais) {
 }
 
 // Monta a tabela compartilhada pelo Painel e pela aba Animais.
-function montarTabela(htmlheader, bois) {
+function montarTabelaRebanho(animais) {
     const conteudo = document.createElement("div");
     const secao = document.createElement("div");
-    secao.innerHTML = htmlheader;
+    secao.innerHTML = `<h1>Animais Cadastrados</h1>
+        <p></p>
+        <button type="button" command="show-modal" commandfor="filterAnimais">
+            <i class="fa-solid fa-filter"></i> Filtrar
+        </button>`;
+    secao.querySelector("p").textContent = `${animais.length} animais no rebanho`;
 
-    conteudo.append(montarTabelaAnimais(bois));
+    conteudo.append(montarTabelaAnimais(animais));
     // A biblioteca recria as linhas ao ordenar ou paginar a tabela.
     conteudo.addEventListener("click", evento => {
         const linha = evento.target.closest("tr[data-boi-id]");
@@ -180,15 +101,6 @@ function montarTabela(htmlheader, bois) {
 }
 
 //Retorna a aba amostra
-function QualAba() {
-    const abas = document.querySelectorAll(".divs");
-    for (const aba of abas) {
-        if (aba.style.display == "block")
-            return aba.id;
-    }
-}
-
-//Aplica o filtro na tabela
 function aplicarFiltro() {
     if (!validarFormulario(document.getElementById("formFiltroAnimais"))) return;
     const Aba = QualAba();
@@ -207,189 +119,6 @@ function aplicarFiltro() {
 function limparFiltro() {
     document.querySelector("#filterAnimais form").reset();
     aplicarFiltro();
-}
-
-//Mostra um conjunto de divs em efeito casacata
-function mostraDivAtrasado(divs, intervalo) {
-    divs.forEach((div, indice)=> {
-        setTimeout(() => {
-            aparecerAnimado(div);
-        }, indice * intervalo);   
-    });   
-}
-
-// Resumo Geral do Painel
-function montarResumoGeral() {
-    let divResumo = document.getElementById("visaoGeral");
-    divResumo.innerHTML = ""; // Limpa a div do resumo para sempre atualizar os dados
-
-    // Cria a div que contem a quantidade total de animais no rebanho
-    let divTotal = document.createElement("div");
-    divTotal.innerHTML = `<p>Total de Animais <span style="color: #27684A; background-color: #E9F0ED"><i class="fa-solid fa-cow"></i> </span></p> <h1>${bois.length}</h1>`;
-
-    // Cria a div contendo o peso médio do rebanho
-    let divPeso = document.createElement("div");
-    divPeso.innerHTML = `<p>Peso Médio <span style="color: #493204; background-color: #FCEFD5"><i class="fa-solid fa-arrow-trend-up"></i> </span></p> <h1>${calcPesoMédio()} Kg</h1>`;
-
-    // Cria a div contendo a quantidade de vacinas em dia do rebanho
-    let divVacina = document.createElement("div");
-    divVacina.innerHTML = `<p>Vacinas em Dia <span style="color: #38A961; background-color: #E9F6EE"><i class="fa-solid fa-syringe"></i></span></p> <h1>${contVacinacao("Em dia") ?? "—"}</h1>`
-
-    // Cria a div contendo a quantidade de alertas
-    let divAlertas = document.createElement("div");
-    divAlertas.innerHTML = `<p>Alertas <span style="color: #F59F0A; background-color: #FDECCE"><i class="fa-solid fa-triangle-exclamation"></i></span></p> <h1>${contVacinaAlerta() ?? "—"}</h1>`
-
-    //Coloca a classe card-resumo nas divs para agrupar elas
-    divTotal.setAttribute("class", "card-resumo");
-    divPeso.setAttribute("class", "card-resumo");
-    divVacina.setAttribute("class", "card-resumo");
-    divAlertas.setAttribute("class", "card-resumo");
-
-    // Adiciona as divs acima na visão geral do painel
-    divResumo.appendChild(divTotal);
-    divResumo.appendChild(divPeso);
-    divResumo.appendChild(divVacina);
-    divResumo.appendChild(divAlertas);
-
-    //Pega todas os cards
-    const divs = document.querySelectorAll(".card-resumo");
-    //Mostra os cards em efeito cascata
-    mostraDivAtrasado(divs, 200);
-}
-
-// Função que encolhe ou alonga o menu
-function encolherMenu(bot) {
-    // Elementos que serão modificados
-    let header = $("header");
-    let logo = $("#cabeçalho > img");
-    let body = $("body");
-    let titulo = $("#titulo");
-    let spanMenu = $(".span-menu");
-    let nav = $("header > nav");
-    
-    // Encolher menu
-    if (bot.classList[0] == `left`) {
-        body.css("grid-template-columns", "5% 95%");
-        header.css("width", "5%");
-
-        spanMenu.hide(); // Esconde as palavras do menu
-        titulo.hide(); // Esconde o titulo
-        logo.css("width", "100%");
-        nav.css("align-items", "center");
-
-        // Troca o simbolo da seta para direita
-        bot.innerHTML = `<i class="fa-solid fa-angle-right"></i>`; 
-        bot.classList.remove("left");
-        bot.classList.add("right");
-    } else if (bot.classList[0] == `right`) { // Alongar Menu
-        body.css("grid-template-columns", "19% 81%");
-        header.css("width", "19%");
-
-        spanMenu.show(); // Mostra as palavras
-
-        // Mostra o titulo com uma animação
-        titulo.animate({
-            height: "show"
-        }, "slow", "swing");
-
-        logo.css("width", "25%");
-        nav.css("align-items", "stretch");
-
-        // Troca o simbolo da seta para esquerda
-        bot.innerHTML = `<i class="fa-solid fa-angle-left"></i>`
-        bot.classList.remove("right");
-        bot.classList.add("left");
-    }
-}
-
-// Faz uma div aparecer de forma animada
-function aparecerAnimado(div) {
-    $(div).css({
-        display: "none",
-        opacity: 0,
-        position: "relative",
-        top: "20px"
-    }).animate({
-        height: "show",
-        opacity: 1,
-        top: 0
-    }, 300, "linear");
-}
-
-//Personaliza a tabela com a biblioteca e depois faz ela aparecer
-let dataTable = null;
-function aparecerTabela(divTab, idTable) {
-    if (dataTable)
-        dataTable.destroy();
-
-    aparecerAnimadoTabela(divTab);
-    dataTable = criarTabelaPaginada(document.querySelector(idTable));
-}
-
-// Compartilha a paginação usada em Animais com as tabelas das outras abas.
-function criarTabelaPaginada(tabela, { sortable = true } = {}) {
-    return new simpleDatatables.DataTable(tabela, {
-        searchable: false,
-        sortable,
-        paging: true,
-
-        perPage: 10,
-        perPageSelect: false,
-
-        fixedHeight: false,
-
-        labels: {
-            placeholder: "Pesquisar...",
-            perPage: "{select} registros por página",
-            noRows: "Nenhum registro encontrado",
-            info: "Mostrando {start} até {end} de {rows} registros"
-        }
-    });
-}
-
-const tabelasPaginadas = new Map();
-
-function atualizarTabelaPaginada(id, preencher, { manterPagina = true, sortable = true } = {}) {
-    const anterior = tabelasPaginadas.get(id);
-    anterior?.instancia.destroy();
-    tabelasPaginadas.delete(id);
-
-    const tabela = document.getElementById(id);
-    if (!preencher(tabela) || typeof simpleDatatables === "undefined") return;
-
-    const instancia = criarTabelaPaginada(tabela, { sortable });
-    const estado = { instancia, pagina: 1 };
-    tabelasPaginadas.set(id, estado);
-    instancia.on("datatable.page", pagina => { estado.pagina = pagina; });
-
-    const pagina = Math.min(manterPagina ? anterior?.pagina ?? 1 : 1, instancia.totalPages);
-    if (pagina > 1) instancia.page(pagina);
-}
-
-// Faz uma tabela aparecer de forma animada
-function aparecerAnimadoTabela(table) {
-    $(table).css({
-        opacity: 0,
-        position: "relative",
-        top: "10px"
-    }).animate({
-        opacity: 1,
-        top: 0
-    }, 200, "linear");
-}
-
-// Mostra a div correta
-function mostraDiv(botao) {
-    let divs = document.querySelectorAll(".divs");
-
-    //Mostrar a div correspondente
-    for(let i=0; i < divs.length; i++) {
-        if(botao == divs[i].id) {
-            divs[i].style.display = "block";
-        } else {
-            divs[i].style.display = "none";
-        }
-    }
 }
 
 //Edita ou Remove? Faz aparecer o menu de opções
@@ -457,27 +186,12 @@ async function editarTela() {
         botao.disabled = false;
     } catch (erro) {
         if (consultaEdicao === consulta && dialog.open) {
-            notificarTexto("Erro ao carregar a última pesagem", erro.message, 2, dialog);
+            notificarTexto("Erro ao carregar a última pesagem", erro.message, "erro", dialog);
         }
     }
 }
 
 //Graficos armazenados
- const graficos = {
-        vacina: null,
-        raca: null,
-        tipo: null,
-        metas: null,
-        peso: null,
-        linhaTempo: null
-    };
-    
-//Destruir graficos criados
-function DestruirGrafico(grafico) {
-    if (grafico)
-        grafico.destroy();
-}
-
 let consultaLinhaDoTempo;
 
 async function linhaDoTempo() {
@@ -544,7 +258,7 @@ async function linhaDoTempo() {
     } catch (erro) {
         if (controle.signal.aborted || animalSelecionado?.id !== animalId) return;
         divHistorico.replaceChildren();
-        notificarTexto("Erro ao carregar a linha do tempo", erro.message, 2, dialog);
+        notificarTexto("Erro ao carregar a linha do tempo", erro.message, "erro", dialog);
     }
 }
 
@@ -578,12 +292,12 @@ function renderizarGraficoLinhaTempo(historico) {
             datasets: [{
                 label: 'Evolução de Peso (Kg)',
                 data: dados,
-                borderColor: '#10B981',
-                backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                borderColor: corDoTema("grafico-verde"),
+                backgroundColor: corDoTema("grafico-area-pesagem"),
                 borderWidth: 2,
                 fill: true,
                 tension: 0.3,
-                pointBackgroundColor: '#27684A',
+                pointBackgroundColor: corDoTema("marca"),
                 pointRadius: 5
             }]
         },
@@ -597,7 +311,7 @@ function renderizarGraficoLinhaTempo(historico) {
             scales: {
                 y: {
                     beginAtZero: false,
-                    grid: { color: "#ECECEC" }
+                    grid: { color: corDoTema("grafico-grade") }
                 },
                 x: {
                     grid: { display: false }
@@ -605,355 +319,6 @@ function renderizarGraficoLinhaTempo(historico) {
             }
         }
     });
-}
-
-let consultaMetasPainel;
-
-async function montarGraficoMetasPainel() {
-    consultaMetasPainel?.abort();
-    const controle = new AbortController();
-    consultaMetasPainel = controle;
-    const area = document.getElementById("areaGraficoMetasPainel");
-    const mensagem = document.getElementById("mensagemMetasPainel");
-    DestruirGrafico(graficos.metas);
-    graficos.metas = null;
-    area.hidden = true;
-    mensagem.hidden = false;
-    mensagem.textContent = "Carregando metas…";
-
-    try {
-        const { grupos } = await relatorioDados.metas(controle.signal);
-        if (controle.signal.aborted || QualAba() !== "Painel") return;
-
-        const categorias = [
-            { campo: "metaAtingida", rotulo: "Meta atingida", cor: "#27684a" },
-            { campo: "abaixoDaMeta", rotulo: "Abaixo da meta", cor: "#b87323" },
-            { campo: "semMeta", rotulo: "Sem meta", cor: "#64736b" },
-            { campo: "dadosInsuficientes", rotulo: "Dados insuficientes", cor: "#527695" }
-        ];
-        if (!grupos.some(grupo => categorias.some(({ campo }) => grupo[campo] > 0))) {
-            mensagem.textContent = "Nenhum animal com finalidade cadastrada.";
-            return;
-        }
-
-        const nomes = grupos.map(grupo => relatorioDados.finalidades[grupo.finalidade].nome);
-        const canvas = document.getElementById("graficoMetasPainel");
-        const descricao = grupos.map((grupo, indice) => nomes[indice] + ". " +
-            categorias.map(({ campo, rotulo }) => rotulo + " " + grupo[campo]).join(", "));
-        canvas.setAttribute("aria-label", descricao.join(". "));
-        mensagem.hidden = true;
-        area.hidden = false;
-        graficos.metas = new Chart(canvas, {
-            type: "bar",
-            data: {
-                labels: nomes,
-                datasets: categorias.map(({ campo, rotulo, cor }) => ({
-                    label: rotulo,
-                    data: grupos.map(grupo => grupo[campo]),
-                    backgroundColor: cor,
-                    maxBarThickness: 30
-                }))
-            },
-            options: {
-                indexAxis: "y",
-                interaction: { mode: "index", axis: "y", intersect: false },
-                maintainAspectRatio: false,
-                animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                    ? false : { duration: 650, easing: "easeOutQuart" },
-                scales: {
-                    x: { stacked: true, beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 6 } },
-                    y: { stacked: true, grid: { display: false } }
-                },
-                plugins: {
-                    legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } }
-                }
-            }
-        });
-    } catch (erro) {
-        if (controle.signal.aborted) return;
-        area.hidden = true;
-        mensagem.hidden = false;
-        mensagem.textContent = "Metas indisponíveis.";
-        notificarTexto("Erro ao carregar as metas do rebanho", erro.message, 2);
-    }
-}
-
-//Monta os graficos dinamicamente no dashboard
-function montarGraficos() {
-    if (typeof Chart !== "function") {
-        notificarTexto("Gráficos indisponíveis", "Não foi possível carregar a biblioteca de gráficos.", 2);
-        return;
-    }
-
-    const vacina = document.getElementById("graficoVacina");
-    const raca = document.getElementById("graficoRaca");
-    const tipo = document.getElementById("graficoTipo");
-
-    DestruirGrafico(graficos.vacina);
-
-    graficos.vacina = new Chart(vacina, {
-        type: "doughnut",
-
-        data: {
-            labels: Object.keys(vacinacaoDados.status),
-            datasets: [{
-                data: Object.keys(vacinacaoDados.status).map(status => contVacinacao(status)),
-                backgroundColor: Object.values(vacinacaoDados.status).map(estilo => estilo.corGrafico),
-                borderWidth: 1
-            }]
-        },
-
-        options: {
-            cutout: "60%",
-            responsive: true,
-            maintainAspectRatio: false,
-            resizeDelay: 200,
-            plugins: {
-                title: {
-                    display: true,
-                    text: "Vacinação do Rebanho",
-                    font: {
-                        size: 20,
-                        weight: "bold"
-                    }
-                },
-
-                legend: {
-                    position: "bottom",
-
-                    labels: {
-                        padding: 20,
-                        font: {
-                            size: 12
-                        },
-
-                        usePointStyle: true,
-                        pointStyle: "circle"
-                    }
-                },
-
-                tooltip: {
-
-                    backgroundColor: "#1F2937",
-
-                    titleFont: {
-                        size: 15
-                    },
-
-                    bodyFont: {
-                        size: 14
-                    },
-
-                    callbacks: {
-                        label: function(context) {
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const value = context.raw;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${context.label}: ${value} (${percentage}%)`;
-                        }
-                    }
-
-                },
-        
-            },
-            animation: {
-                animateRotate: true,
-                animateScale: true,
-                duration: 1200,
-                easing: "easeOutQuart"
-            }
-
-        }
-          
-    });
-
-    montarGraficoMetasPainel();
-
-    const contraca = contarPorCampo("raca");
-
-    DestruirGrafico(graficos.raca);
-
-    graficos.raca = new Chart(raca, {
-        type: "bar",
-
-        data: {
-            labels: Object.keys(contraca),
-
-            datasets: [{
-                label: "Quantidade",
-                
-                data: Object.values(contraca),
-
-                 backgroundColor: [
-                    "#2563EB",
-                    "#10B981",
-                    "#F59E0B",
-                    "#EF4444",
-                    "#8B5CF6",
-                ],
-
-                 borderRadius: 12
-            }]
-        },
-
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            resizeDelay: 200,
-            plugins: {
-                title: {
-                    display: true,
-                    text: "Quantidade de Raças",
-                    font: {
-                        size: 20,
-                        weight: "bold"
-                    }
-                },
-
-                tooltip: {
-
-                    backgroundColor: "#1F2937",
-
-                    titleFont: {
-                        size: 15
-                    },
-
-                    bodyFont: {
-                        size: 14
-                    },
-
-                    callbacks: {
-                        label: function(context) {
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const value = context.raw;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${context.dataset.label}: ${value} (${percentage}%)`;
-                        }
-                    }
-
-                }
-            },
-
-            scales: {
-
-                x: {
-                    grid: {
-                        display: false
-                    }
-                },
-
-                y: {
-                    grid: {
-                        color: "#ECECEC"
-                    }
-                }
-
-            },
-            animation: {
-                duration: 1200,
-                delay: 450,
-                easing: "easeOutQuart",
-
-                delay(context) {
-                    return context.dataIndex * 120;
-                }
-            }
-        }
-    });
-
-    const conttipo = contarPorCampo("tipo");
-
-    DestruirGrafico(graficos.tipo);
-
-    graficos.tipo = new Chart(tipo, {
-        type: "bar",
-
-        data: {
-            labels: Object.keys(conttipo),
-
-            datasets: [{
-                label: "Quantidade",
-                
-                data: Object.values(conttipo),
-
-                backgroundColor: [
-                    "#2563EB",
-                    "#10B981",
-                    "#F59E0B",
-                    "#EF4444",
-                    "#8B5CF6",
-                ],
-
-                borderRadius: 12
-            }]
-        },
-
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            resizeDelay: 200,
-            plugins: {
-                title: {
-                    display: true,
-                    text: "Quantidade de Tipos",
-                    font: {
-                        size: 20,
-                        weight: "bold"
-                    }
-                },
-
-                tooltip: {
-
-                    backgroundColor: "#1F2937",
-
-                    titleFont: {
-                        size: 15
-                    },
-
-                    bodyFont: {
-                        size: 14
-                    },
-
-                    callbacks: {
-                        label: function(context) {
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const value = context.raw;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${context.dataset.label}: ${value} (${percentage}%)`;
-                        }
-                    }
-
-                }
-                
-            },
-
-            scales: {
-
-                x: {
-                    grid: {
-                        display: false
-                    }
-                },
-
-                y: {
-                    grid: {
-                        color: "#ECECEC"
-                    }
-                }
-
-            },
-            animation: {
-                duration: 1200,
-                delay: 600,
-                easing: "easeOutQuart",
-
-                delay(context) {
-                    return context.dataIndex * 120;
-                }
-            }
-        }
-    });
-
 }
 
 // Atualiza as tabelas e os totais se o sistema ficar aberto durante a virada do dia.

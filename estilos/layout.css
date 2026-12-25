@@ -1,0 +1,45 @@
+main {
+    grid-column: 2/3;
+    grid-row: 1/2;
+    background-color: var(--cor-fundo);
+    padding: 35px;
+    transition: ease-in-out;
+}
+
+.divs {
+    display: none;
+}
+
+.divs > h1 {
+    font-size: 1.5em;
+    text-align: left;
+    padding: var(--espaco-5);
+}
+
+.divs > h2 {
+    font-size: 1em;
+    color: var(--cor-subtitulo-secao);
+    padding: var(--espaco-5);
+}
+
+.divs > button {
+    width: 200px;
+    display: block;
+    margin-left: auto;
+    padding: var(--espaco-12);
+    border: none;
+    border-radius: var(--raio-12);
+    background-color: var(--cor-marca);
+    color: var(--cor-superficie);
+    font-size: 0.9em;
+    font-weight: bold;
+    text-align: center;
+    box-shadow: var(--sombra-botao-secao);
+    transition: var(--transicao-400);
+}
+
+.divs > button:hover:not(:disabled) {
+    cursor: pointer;
+    background-color: var(--cor-marca-hover);
+    box-shadow: var(--sombra-botao-destaque-hover);
+}

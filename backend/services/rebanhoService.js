@@ -104,4 +104,4 @@ function remover(id, usuarioId) {
     });
 }
 
-module.exports = { cadastrar, atualizar, remover };
+module.exports = { listar: boiDAO.listar, cadastrar, atualizar, remover };

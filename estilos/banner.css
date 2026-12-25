@@ -1,0 +1,51 @@
+div#imgPainel {
+    background-image: url(../imagens/imglogin.jpg);
+}
+
+div#imgAnimais,
+div#imgVacinacao {
+    margin-top: var(--espaco-20);
+    margin-bottom: var(--espaco-20);
+}
+
+div#imgAnimais {
+    background-image: url(../imagens/vacas.jpg);
+}
+
+div#imgVacinacao {
+    background-image: url(../imagens/campo.jpg);
+}
+
+div.img {
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    width: 100%;
+    height: 192px;
+    overflow: hidden;
+    color: var(--cor-superficie);
+    text-shadow: var(--sombra-texto-banner);
+    padding: 30px;
+    border-radius: var(--raio-12);
+    display: flex;
+    flex-flow: column;
+    justify-content: center;
+    gap: var(--espaco-5);
+    box-shadow: var(--sombra-banner);
+    transition: var(--transicao-500);
+}
+
+div.img:hover {
+    box-shadow: var(--sombra-botao-destaque-hover);
+}
+
+div.img > h1 {
+    width: 50%;
+    font-size: 1.5em;
+}
+
+div.img > p {
+   width: 50%;
+   line-height: 25px;
+   color: var(--cor-texto-banner-secundario);
+}

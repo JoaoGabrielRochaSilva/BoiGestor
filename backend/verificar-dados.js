@@ -24,9 +24,13 @@ async function verificar() {
 
         const totalUsuarios = await db.collection("usuarios").countDocuments();
         const totalBois = await db.collection("bois").countDocuments();
+        const semHashBcrypt = await db.collection("usuarios").countDocuments({
+            senha: { $not: /^\$2[aby]\$\d{2}\$/ }
+        });
 
         console.log(`👤 usuarios: ${totalUsuarios} documento(s)`);
         console.log(`🐮 bois: ${totalBois} documento(s)`);
+        console.log(`Contas sem hash bcrypt reconhecido: ${semHashBcrypt}`);
     } catch (erro) {
         console.error("❌ Não foi possível verificar o banco.", erro.name, erro.code || "");
         process.exitCode = 1;

@@ -1,3 +1,5 @@
+const { ErroAplicacao } = require("../utils/ErroAplicacao");
+
 function responderErro(res, status, message, campo) {
     return res.status(status).json({ success: false, message, ...(campo && { campo }) });
 }
@@ -13,6 +15,10 @@ function rotaNaoEncontrada(req, res) {
 
 function tratarErroHttp(erro, req, res, next) {
     if (res.headersSent) return next(erro);
+
+    if (erro instanceof ErroAplicacao) {
+        return responderErro(res, erro.status, erro.message, erro.campo);
+    }
 
     if (erro.type === "entity.too.large") {
         return responderErro(res, 413, "O corpo da requisição excede o tamanho permitido.");
@@ -33,4 +39,14 @@ function tratarErroHttp(erro, req, res, next) {
     return responderErro(res, 500, "Não foi possível concluir a operação.");
 }
 
-module.exports = { responderErro, registrarFalha, rotaNaoEncontrada, tratarErroHttp };
+function executarAcao(acao) {
+    return async (req, res, next) => {
+        try {
+            await acao(req, res);
+        } catch (erro) {
+            next(erro);
+        }
+    };
+}
+
+module.exports = { responderErro, registrarFalha, rotaNaoEncontrada, tratarErroHttp, executarAcao };

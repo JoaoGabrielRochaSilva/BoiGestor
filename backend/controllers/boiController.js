@@ -1,7 +1,6 @@
 const { responderErro, registrarFalha } = require("../middlewares/erros");
 const { ObjectId } = require("mongodb");
 
-const boiDAO = require("../models/boiDAO");
 const rebanhoService = require("../services/rebanhoService");
 const { tipoDeCadastro, finalidadeAnimal } = require("../utils/tipoAnimal");
 const { dataCivilNoFuso } = require("../utils/pesagens");
@@ -79,7 +78,7 @@ async function cadastrar(req, res) {
 
 async function listar(req, res) {
     try {
-        const bois = await boiDAO.listar(req.usuarioId);
+        const bois = await rebanhoService.listar(req.usuarioId);
         return res.status(200).json(bois.map(formatarDocumento));
     } catch (erro) {
         registrarFalha("Erro ao listar animais:", erro);

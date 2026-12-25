@@ -1,0 +1,132 @@
+dialog > h2 {
+    font-size: 1.2em;
+    padding: var(--espaco-10) var(--espaco-20) 0px 0px;
+    margin-bottom: var(--espaco-6);
+}
+
+dialog > p {
+    color: var(--cor-rotulo-campo);
+    font-size: 0.9em;
+    padding: 0px var(--espaco-20) 0px 0px;
+}
+
+dialog > form {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-flow: row  wrap;
+    width: 100%;
+    margin-top: 30px;
+}
+
+dialog > form > p {
+    width: 48%;
+}
+
+dialog > form > p > input,
+dialog > form > p > textarea,
+select {
+    width: 100%;
+    font-size: 0.95em;
+    background-color: var(--cor-fundo-campo);
+    height: 42px;
+    border-radius: var(--raio-12);
+    padding: var(--espaco-10);
+    padding-left: 15px;
+    margin-bottom: 15px;
+    border: 2px solid var(--cor-contorno-inicial);
+    outline: none;
+    transition: var(--transicao-400);
+}
+
+dialog > form > p > input:focus,
+dialog > form > p > textarea:focus,
+select:focus {
+    border: 2px solid var(--cor-marca);
+}
+
+#observacoesVacina {
+    height: auto;
+    min-height: 84px;
+    font-family: inherit;
+    resize: vertical;
+}
+
+dialog > form > .acoes-formulario-animal {
+    width: 100%;
+}
+
+dialog > form > p > label {
+    display: block;
+    margin-bottom: var(--espaco-10);
+    padding-left: 2px;
+    font-size: 0.9em;
+    font-weight: 550;
+}
+
+#pesoEdite {
+    margin-bottom: 0;
+}
+
+dialog .ajuda-campo {
+    display: block;
+    margin: var(--espaco-4) 2px 0;
+    color: var(--cor-texto-secundario);
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+dialog .ajuda-campo:empty {
+    display: none;
+}
+
+dialog > form > p > button,
+dialog.dialog-relatorio > form > button[type="submit"] {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: var(--raio-12);
+    background-color: var(--cor-marca);
+    color: var(--cor-superficie);
+    font-size: 0.9em;
+    font-weight: bold;
+    text-align: center;
+    transition: var(--transicao-400);
+}
+
+dialog > form > p > button:hover,
+dialog.dialog-relatorio > form > button[type="submit"]:not(:disabled):hover {
+    cursor: pointer;
+    background-color: var(--cor-acao-formulario-hover);
+}
+
+dialog.dialog-filtro-tabela > form > p:last-child {
+    width: 100%;
+}
+
+dialog.dialog-filtro-tabela > form > p > button {
+    width: 150px;
+    padding: 14px;
+    margin-top: var(--espaco-20);
+    margin-right: var(--espaco-10);
+    border: none;
+    border-radius: var(--raio-12);
+    background-color: var(--cor-marca);
+    color: var(--cor-superficie);
+    font-size: 0.9em;
+    font-weight: bold;
+    text-align: center;
+    transition: var(--transicao-400);
+}
+
+dialog.dialog-filtro-tabela > form > p > button:hover {
+    background-color: var(--cor-filtro-primario-hover);
+}
+
+dialog.dialog-filtro-tabela > form > p > button:last-child {
+    background-color: var(--cor-filtro-secundario);
+}
+
+dialog.dialog-filtro-tabela > form > p > button:last-child:hover {
+    background-color: var(--cor-filtro-secundario-hover);
+}

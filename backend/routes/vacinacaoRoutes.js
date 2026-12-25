@@ -1,3 +1,4 @@
+const { ErroAplicacao } = require("../utils/ErroAplicacao");
 const express = require("express");
 const vacinacaoController = require("../controllers/vacinacaoController");
 const { exigirSessao } = require("../middlewares/sessao");
@@ -9,10 +10,11 @@ router.use(exigirSessao);
 
 // Mantém o formato de resposta da API caso o banco ou a transação falhe.
 function tratarErros(controlador) {
-    return async (req, res) => {
+    return async (req, res, next) => {
         try {
             return await controlador(req, res);
         } catch (error) {
+            if (error instanceof ErroAplicacao) return next(error);
             if (error.code === 11000) {
                 return responderErro(res, 409, "Este registro já existe. Atualize a aba e tente novamente.");
             }

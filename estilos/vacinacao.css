@@ -1,0 +1,266 @@
+div#resumoVacinação {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--espaco-20);
+    margin-top: var(--espaco-20);
+    margin-bottom: var(--espaco-20);
+}
+
+div#resumoVacinação  > div {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    background-color: var(--cor-superficie);
+    height: 90px;
+    padding: var(--espaco-16);
+    border-radius: var(--raio-12);
+    border: 1px solid var(--cor-borda-suave);
+    box-shadow: var(--sombra-card);
+    transition: var(--transicao-200);
+}
+
+div#resumoVacinação  > div:hover {
+    box-shadow: var(--sombra-card-hover);
+}
+
+div#resumoVacinação > div > p > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4em;
+    padding: var(--espaco-12);
+    border-radius: var(--raio-12);
+}
+
+/* Controles, tabelas e dialogs da aba Vacinação */
+#Vacinação [hidden] {
+    display: none !important;
+}
+
+#Vacinação button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+#Vacinação .retorno-vacinacao {
+    margin: var(--espaco-12) 0;
+    color: var(--cor-texto-vacinacao);
+    font-size: 0.9em;
+}
+
+#Vacinação .retorno-vacinacao:empty {
+    display: none;
+}
+
+#Vacinação .tabela-vacinacao {
+    overflow: hidden;
+}
+
+#Vacinação .tabela-vacinacao > h1 {
+    padding: var(--espaco-20) var(--espaco-20) var(--espaco-12);
+}
+
+#Vacinação .tabela-vacinacao > h1 i {
+    color: var(--cor-marca);
+}
+
+#abrirFiltroVacinacao {
+    margin-bottom: var(--espaco-12);
+}
+
+#catalogoVacinacao table {
+    min-width: 0;
+    table-layout: fixed;
+}
+
+#tabelaCatalogoVacinas th,
+#tabelaCatalogoVacinas td {
+    overflow-wrap: anywhere;
+}
+
+#tabelaCatalogoVacinas td:last-child {
+    white-space: pre-wrap;
+}
+
+.linha-vacinacao-vazia:hover {
+    cursor: default;
+}
+
+.linha-vacinacao-vazia {
+    color: var(--cor-ajuda-vacinacao);
+}
+
+#menuAcoesVacinacao {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+}
+
+#menuAcoesVacinacao > button {
+    width: 100%;
+}
+
+#formExclusaoVacinacao button[type="submit"] {
+    background-color: var(--cor-perigo-vacinacao);
+}
+
+.status-vacinacao-animal,
+.acoes-dose-vacinacao {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espaco-6);
+}
+
+#tableAnimais .status-vacinacao-animal {
+    min-width: 15rem;
+}
+
+.status-vacinacao {
+    display: inline-block;
+    font: inherit;
+    font-size: 0.9em;
+    white-space: nowrap;
+}
+
+.status-vacinacao.span-verde,
+#resumoVacinação .span-verde {
+    color: var(--cor-marca);
+}
+
+.status-vacinacao.span-vermelho,
+#resumoVacinação .span-vermelho {
+    color: var(--cor-perigo-vacinacao);
+}
+
+.status-vacinacao-pendente {
+    background-color: var(--cor-fundo-dose-hoje);
+    border: 1px solid var(--cor-borda-dose-hoje);
+    color: var(--cor-texto-dose-hoje);
+}
+
+.status-vacinacao-hoje {
+    background-color: var(--cor-fundo-dose-atrasada);
+    border: 1px solid var(--cor-borda-dose-atrasada);
+    color: var(--cor-texto-dose-atrasada);
+}
+
+.status-vacinacao-pendente,
+.status-vacinacao-hoje {
+    padding: var(--espaco-6);
+    border-radius: var(--raio-12);
+}
+
+button.status-vacinacao:hover {
+    cursor: pointer;
+    border-color: currentColor;
+}
+
+.link-vacinacao,
+#recarregarVacinacao,
+#entrarVacinacao {
+    border: 0;
+    background: transparent;
+    color: var(--cor-marca);
+    font: inherit;
+    font-weight: bold;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+#Vacinação button:focus-visible,
+#Vacinação a:focus-visible {
+    outline: 2px solid var(--cor-marca);
+    outline-offset: 2px;
+}
+
+.dialog-vacinacao {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+}
+
+.dialog-vacinacao > form {
+    margin-top: var(--espaco-16);
+}
+
+.dialog-vacinacao > form > .campo-vacinacao-inteiro,
+.animais-lote-vacinacao {
+    width: 100%;
+}
+
+.animais-lote-vacinacao {
+    margin-bottom: 15px;
+    padding: var(--espaco-12);
+    border: 1px solid var(--cor-borda-controle);
+    border-radius: var(--raio-12);
+    font-size: 0.9em;
+}
+
+.animais-lote-vacinacao > legend {
+    padding: 0 var(--espaco-5);
+    font-weight: bold;
+}
+
+#buscarAnimalLote {
+    display: block;
+    width: 100%;
+    margin: var(--espaco-6) 0;
+    padding: var(--espaco-8);
+    border: 1px solid var(--cor-borda-controle);
+    border-radius: var(--raio-8);
+}
+
+#opcoesAnimaisLote {
+    max-height: 145px;
+    overflow-y: auto;
+}
+
+#opcoesAnimaisLote > label {
+    display: flex;
+    gap: var(--espaco-8);
+    align-items: center;
+    padding: var(--espaco-6) 2px;
+    cursor: pointer;
+}
+
+#opcoesAnimaisLote input {
+    accent-color: var(--cor-marca);
+}
+
+#selecaoAnimaisLote {
+    margin-top: var(--espaco-8);
+    color: var(--cor-texto-vacinacao);
+}
+
+.dialog-aplicacoes-vacinacao {
+    width: min(95vw, 1050px);
+}
+
+.rolagem-aplicacoes-vacinacao {
+    margin-top: var(--espaco-16);
+    overflow-x: auto;
+}
+
+.rolagem-aplicacoes-vacinacao table {
+    min-width: 760px;
+}
+
+.tabela-vacinacao .datatable-container,
+.rolagem-aplicacoes-vacinacao .datatable-container {
+    overflow-x: auto;
+}
+
+section > h1 {
+    color: var(--cor-texto-detalhe-vacinacao);
+    font-size: 1.7em
+}
+
+section > p {
+    color: var(--cor-texto-card);
+    font-weight: 400px;
+    font-size: 0.9em;
+}

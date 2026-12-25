@@ -1,0 +1,118 @@
+div#visaoGeral {
+    display: flex;
+    justify-content: space-between;
+    flex-flow: row;
+    gap: var(--espaco-20);
+    margin-top: var(--espaco-20);
+    margin-bottom: 25px;
+}
+
+div#visaoGeral > div {
+    background-color: var(--cor-superficie);
+    display: flex;
+    flex-flow: column;
+    justify-content: space-between;
+    width: 25%;
+    height: 125px;
+    border: 1px solid var(--cor-borda-suave);
+    border-radius: var(--raio-12);
+    padding: var(--espaco-20);
+    box-shadow: var(--sombra-card);
+    transition: var(--transicao-200);
+}
+
+.card-resumo {
+    opacity: 0;
+}
+
+div#visaoGeral > div:hover {
+    box-shadow: var(--sombra-card-hover);
+}
+
+div#visaoGeral > div > p {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--cor-texto-card);
+    font-weight: 500;
+    font-size: 1em;
+}
+
+div#visaoGeral > div > h1 {
+    color: var(--cor-valor-card);
+}
+
+div#visaoGeral > div > p > span {
+    padding: var(--espaco-8);
+    border-radius: var(--raio-12);
+}
+
+div#graficos {
+    margin-top: 30px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-flow: row wrap;
+    gap: 25px;
+}
+
+div#graficos > .card-grafico {
+    width: 45%;
+    position: relative;
+    height: 300px;
+    min-width: 300px;
+    background: var(--cor-superficie);
+    border-radius: var(--raio-16);
+    padding: var(--espaco-20);
+
+    box-shadow: var(--sombra-grafico);
+    transition: var(--transicao-400) ease-in-out;
+}
+
+div#graficos > .card-grafico:hover {
+    box-shadow: var(--sombra-grafico-hover);
+    transform: translateY(-8px);
+}
+
+.card-grafico canvas {
+    width: 100% !important;
+    height: 100% !important;
+    display: block;
+}
+#cardMetasPainel {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+}
+
+#cardMetasPainel h3 {
+    color: var(--cor-texto-grafico);
+    font-size: 1.25rem;
+}
+
+.periodo-metas-painel,
+#mensagemMetasPainel {
+    color: var(--cor-texto-secundario);
+    font-size: 0.875rem;
+}
+
+.periodo-metas-painel {
+    margin: var(--espaco-4) 0 var(--espaco-8);
+}
+
+#mensagemMetasPainel {
+    margin: auto 0;
+}
+
+#areaGraficoMetasPainel {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
+
+
+/* Os ícones do resumo acompanham a paleta da aplicação. */
+.card-resumo .icone-rebanho { color: var(--cor-marca); background: var(--cor-fundo-icone-rebanho); }
+.card-resumo .icone-peso { color: var(--cor-icone-peso); background: var(--cor-fundo-icone-peso); }
+.card-resumo .icone-vacina { color: var(--cor-icone-vacina); background: var(--cor-fundo-icone-vacina); }
+.card-resumo .icone-alerta { color: var(--cor-icone-alerta); background: var(--cor-fundo-icone-alerta); }

@@ -2,20 +2,13 @@
     display: none !important;
 }
 
-#Relatório {
-    --relatorio-verde: #27684a;
-    --relatorio-tinta: #24372c;
-    --relatorio-secundario: #50665a;
-    --relatorio-borda: #d8e3da;
-}
-
 .relatorio-filtros,
 .relatorio-acoes {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
-    gap: 10px;
-    margin: 16px 0;
+    gap: var(--espaco-10);
+    margin: var(--espaco-16) 0;
 }
 
 .relatorio-filtros label {
@@ -24,8 +17,8 @@
 
 #Relatório label {
     display: grid;
-    gap: 5px;
-    color: var(--relatorio-tinta);
+    gap: var(--espaco-5);
+    color: var(--cor-texto-relatorio);
     font-size: .875rem;
     font-weight: 600;
 }
@@ -38,22 +31,22 @@
     max-width: none;
     height: auto;
     margin: 0;
-    padding: 8px 10px;
-    border: 1px solid var(--relatorio-borda);
-    border-radius: 8px;
-    background: white;
-    color: var(--relatorio-tinta);
+    padding: var(--espaco-8) var(--espaco-10);
+    border: 1px solid var(--cor-borda-relatorio);
+    border-radius: var(--raio-8);
+    background: var(--cor-superficie);
+    color: var(--cor-texto-relatorio);
     font: inherit;
     font-weight: 400;
 }
 
 #Relatório :where(.relatorio-filtros, .relatorio-acoes, .relatorio-painel) button {
     min-height: 40px;
-    padding: 8px 12px;
-    border: 1px solid var(--relatorio-borda);
-    border-radius: 8px;
-    background: white;
-    color: var(--relatorio-verde);
+    padding: var(--espaco-8) var(--espaco-12);
+    border: 1px solid var(--cor-borda-relatorio);
+    border-radius: var(--raio-8);
+    background: var(--cor-superficie);
+    color: var(--cor-marca);
     font: inherit;
     font-size: .875rem;
     font-weight: 700;
@@ -61,7 +54,7 @@
 
 #Relatório :where(.relatorio-filtros, .relatorio-acoes, .relatorio-painel) button:not(:disabled):hover {
     cursor: pointer;
-    background: #e7f2e9;
+    background: var(--cor-fundo-relatorio-positivo);
 }
 
 #Relatório button:disabled {
@@ -69,18 +62,18 @@
 }
 
 #Relatório button.relatorio-primario {
-    border-color: var(--relatorio-verde);
-    background: var(--relatorio-verde);
-    color: white;
+    border-color: var(--cor-marca);
+    background: var(--cor-marca);
+    color: var(--cor-superficie);
 }
 
 #Relatório button.relatorio-primario:not(:disabled):hover {
-    background: #1b5138;
+    background: var(--cor-relatorio-primario-hover);
 }
 
 .relatorio-mensagem {
-    margin: 10px 0;
-    color: var(--relatorio-secundario);
+    margin: var(--espaco-10) 0;
+    color: var(--cor-texto-secundario);
 }
 
 .relatorio-mensagem:empty {
@@ -101,11 +94,11 @@
 
 .relatorio-painel {
     min-width: 0;
-    padding: 16px;
-    border: 1px solid var(--relatorio-borda);
-    border-radius: 12px;
-    background: white;
-    color: var(--relatorio-tinta);
+    padding: var(--espaco-16);
+    border: 1px solid var(--cor-borda-relatorio);
+    border-radius: var(--raio-12);
+    background: var(--cor-superficie);
+    color: var(--cor-texto-relatorio);
 }
 
 .relatorio-cabecalho {
@@ -113,15 +106,15 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: start;
-    gap: 8px;
-    margin-bottom: 10px;
+    gap: var(--espaco-8);
+    margin-bottom: var(--espaco-10);
 }
 
 .relatorio-controles-tabela {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: var(--espaco-8);
 }
 
 .relatorio-cabecalho h3,
@@ -131,8 +124,8 @@
 
 .relatorio-cabecalho p,
 .relatorio-nota {
-    margin-top: 4px;
-    color: var(--relatorio-secundario);
+    margin-top: var(--espaco-4);
+    color: var(--cor-texto-secundario);
     font-size: .84rem;
     line-height: 1.45;
 }
@@ -140,64 +133,64 @@
 .relatorio-grafico {
     position: relative;
     height: 150px;
-    margin: 12px 0 6px;
+    margin: var(--espaco-12) 0 var(--espaco-6);
 }
 
 .relatorio-destaque,
 .relatorio-total,
 .relatorio-situacao {
     display: inline-block;
-    padding: 4px 8px;
-    border-radius: 7px;
-    background: #eef3ed;
-    color: var(--relatorio-secundario);
+    padding: var(--espaco-4) var(--espaco-8);
+    border-radius: var(--raio-7);
+    background: var(--cor-fundo-escala-relatorio);
+    color: var(--cor-texto-secundario);
     font-size: .8rem;
 }
 
 .relatorio-destaque,
 .relatorio-situacao-meta {
-    background: #e3f0e6;
-    color: #215d40;
+    background: var(--cor-fundo-meta-atingida);
+    color: var(--cor-texto-meta-atingida);
 }
 
 .relatorio-situacao-atencao {
-    background: #fff1d6;
-    color: #795013;
+    background: var(--cor-fundo-abaixo-meta);
+    color: var(--cor-texto-abaixo-meta);
 }
 
 .relatorio-icone {
-    color: var(--relatorio-verde);
+    color: var(--cor-marca);
 }
 
 .relatorio-trato {
     display: grid;
     gap: 11px;
-    margin: 16px 0;
+    margin: var(--espaco-16) 0;
 }
 
 .relatorio-trato > div {
     display: grid;
     grid-template-columns: 1fr auto;
-    gap: 5px 10px;
+    gap: var(--espaco-5) var(--espaco-10);
 }
 
 .relatorio-faixa {
     grid-column: 1 / -1;
     height: 7px;
     overflow: hidden;
-    border-radius: 8px;
-    background: #eef3ed;
+    border-radius: var(--raio-8);
+    background: var(--cor-fundo-escala-relatorio);
 }
 
 .relatorio-faixa span {
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: var(--relatorio-verde);
+    background: var(--cor-marca);
 }
 
 .relatorio-trato > div:first-child .relatorio-faixa span {
-    background: #8cad97;
+    background: var(--cor-preenchimento-escala-relatorio);
 }
 
 .relatorio-trato dd,
@@ -218,14 +211,14 @@
 
 .relatorio-tabela th,
 .relatorio-tabela td {
-    border-bottom: 1px solid var(--relatorio-borda);
+    border-bottom: 1px solid var(--cor-borda-relatorio);
     padding: 9px 7px;
     text-align: left;
     overflow-wrap: anywhere;
 }
 
 .relatorio-tabela th {
-    color: var(--relatorio-secundario);
+    color: var(--cor-texto-secundario);
     font-size: .8rem;
 }
 
@@ -248,20 +241,20 @@
 
 .relatorio-tabela small {
     display: block;
-    color: var(--relatorio-secundario);
+    color: var(--cor-texto-secundario);
     line-height: 1.4;
 }
 
 #Relatório .dialog-relatorio {
     width: min(520px, calc(100% - 24px));
     max-height: calc(100% - 24px);
-    color: var(--relatorio-tinta);
+    color: var(--cor-texto-relatorio);
 }
 
 #Relatório .dialog-relatorio form {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: var(--espaco-10);
 }
 
 #Relatório .dialog-relatorio .relatorio-mensagem {
@@ -273,11 +266,11 @@
 }
 
 .relatorio-detalhe section {
-    margin-top: 16px;
+    margin-top: var(--espaco-16);
 }
 
 #abrirHistoricoTratoRelatorio {
-    margin-top: 10px;
+    margin-top: var(--espaco-10);
 }
 
 .relatorio-matrizes {
@@ -306,9 +299,9 @@
 .relatorio-lista-matrizes li {
     display: grid;
     justify-items: start;
-    gap: 4px;
-    border-bottom: 1px solid var(--relatorio-borda);
-    padding: 10px 0;
+    gap: var(--espaco-4);
+    border-bottom: 1px solid var(--cor-borda-relatorio);
+    padding: var(--espaco-10) 0;
     overflow-wrap: anywhere;
     font-size: .875rem;
 }
@@ -318,61 +311,61 @@
 }
 
 .relatorio-lista-matrizes time {
-    color: var(--relatorio-verde);
+    color: var(--cor-marca);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
 }
 
 .relatorio-lista-matrizes small {
-    color: var(--relatorio-secundario);
+    color: var(--cor-texto-secundario);
     line-height: 1.45;
 }
 
 #Relatório #historicoMatrizes .relatorio-link {
     background: transparent;
-    color: var(--relatorio-verde);
+    color: var(--cor-marca);
     cursor: pointer;
 }
 
 .relatorio-situacao-matriz {
     display: inline-block;
-    border-radius: 8px;
-    padding: 4px 7px;
-    background: #eef1ef;
-    color: var(--relatorio-secundario);
+    border-radius: var(--raio-8);
+    padding: var(--espaco-4) 7px;
+    background: var(--cor-fundo-etiqueta-relatorio);
+    color: var(--cor-texto-secundario);
     font-size: .8rem;
     font-weight: 700;
 }
 
 .relatorio-situacao-matriz[data-situacao="aguardandoDiagnostico"] {
-    background: #fff2d8;
-    color: #6e4c12;
+    background: var(--cor-fundo-reproducao-atencao);
+    color: var(--cor-texto-reproducao-atencao);
 }
 
 .relatorio-situacao-matriz[data-situacao="prenhezConfirmada"] {
-    background: #e7f2e9;
-    color: #20523a;
+    background: var(--cor-fundo-relatorio-positivo);
+    color: var(--cor-texto-reproducao-positivo);
 }
 
 .relatorio-situacao-matriz[data-situacao="naoPrenha"] {
-    background: #fcecea;
-    color: #872d26;
+    background: var(--cor-fundo-reproducao-negativo);
+    color: var(--cor-texto-reproducao-negativo);
 }
 
 .relatorio-situacao-matriz[data-situacao="partoRegistrado"] {
-    background: #eaf1f5;
-    color: #2f4f64;
+    background: var(--cor-fundo-reproducao-informativo);
+    color: var(--cor-texto-reproducao-informativo);
 }
 
 :is(#campoAcompanharReproducao, #campoAcompanharReproducaoEdite) label {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--espaco-8);
 }
 
 :is(#acompanharReproducao, #acompanharReproducaoEdite) {
     margin: 0;
-    accent-color: #27684a;
+    accent-color: var(--cor-marca);
 }
 
 @media (max-width: 820px) {

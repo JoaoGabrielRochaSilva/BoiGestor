@@ -209,8 +209,10 @@ const matrizesInterface = (() => {
         $id("eventoMatrizes").showModal();
     }
 
-    function salvarEvento(campos) {
-        return matrizesDados.salvarEvento(campos.matriz.value, eventoEmEdicao, {
+    async function salvarEvento(campos) {
+        const matriz = campos.matriz.selectedOptions[0].textContent;
+        const editando = Boolean(eventoEmEdicao);
+        const { evento } = await matrizesDados.salvarEvento(campos.matriz.value, eventoEmEdicao, {
             tipo: campos.tipo.value,
             data: campos.data.value,
             metodo: campos.metodo.disabled ? null : campos.metodo.value,
@@ -220,6 +222,12 @@ const matrizesInterface = (() => {
             crias: campos.crias.disabled || !campos.crias.value ? null : campos.crias.valueAsNumber,
             observacao: campos.observacao.value
         });
+        const contexto = [matriz, nomeEvento(evento), dataExibida(evento.data),
+            descreverEvento({ ...evento, observacao: "" })].filter(Boolean);
+        return {
+            titulo: editando ? "Evento reprodutivo atualizado" : "Evento reprodutivo registrado",
+            descricao: contexto.join(" · ") + "."
+        };
     }
 
     function atualizarVinculo() {
@@ -250,15 +258,25 @@ const matrizesInterface = (() => {
 
         const evento = $id("formEventoMatrizes");
         evento.addEventListener("change", atualizarCamposEvento);
-        evento.addEventListener("submit", item => salvarFormulario(item, salvarEvento));
-        $id("formLoteMatrizes").addEventListener("submit", item => salvarFormulario(item,
-            campos => matrizesDados.cadastrarLote(campos.nome.value.trim())
-        ));
+        evento.addEventListener("submit", item => salvarFormulario(item, salvarEvento,
+            { erro: "Erro ao salvar o evento reprodutivo" }));
+        $id("formLoteMatrizes").addEventListener("submit", item => salvarFormulario(item, async campos => {
+            const nome = campos.nome.value.trim();
+            await matrizesDados.cadastrarLote(nome);
+            return { titulo: "Lote reprodutivo cadastrado", descricao: `“${nome}” está disponível para vincular matrizes.` };
+        }, { erro: "Erro ao cadastrar o lote reprodutivo" }));
         const vinculo = $id("formVinculoMatrizes");
         vinculo.elements.matriz.addEventListener("change", atualizarVinculo);
-        vinculo.addEventListener("submit", item => salvarFormulario(item,
-            campos => matrizesDados.vincularLote(campos.matriz.value, campos.lote.value || null)
-        ));
+        vinculo.addEventListener("submit", item => salvarFormulario(item, async campos => {
+            const matriz = campos.matriz.selectedOptions[0].textContent;
+            const loteId = campos.lote.value || null;
+            const lote = campos.lote.selectedOptions[0].textContent;
+            await matrizesDados.vincularLote(campos.matriz.value, loteId);
+            return {
+                titulo: loteId ? "Lote da matriz atualizado" : "Vínculo reprodutivo removido",
+                descricao: loteId ? `${matriz} está no lote “${lote}”.` : `${matriz} ficou sem lote reprodutivo.`
+            };
+        }, { erro: "Erro ao alterar o lote da matriz" }));
     }
 
     return { iniciar, renderizar };
