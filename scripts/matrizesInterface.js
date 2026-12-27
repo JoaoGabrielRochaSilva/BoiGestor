@@ -92,7 +92,7 @@ const matrizesInterface = (() => {
             const linha = document.createElement("tr");
             const matriz = document.createElement("td");
             matriz.append(botaoAnimal(animal));
-            const dadosFicha = [animal.identificacao, animal.raca].filter(Boolean).join(" · ");
+            const dadosFicha = [animal.identificacao, racaExibida(animal)].filter(Boolean).join(" · ");
             if (dadosFicha) matriz.append(elemento("small", dadosFicha));
 
             const situacao = document.createElement("td");

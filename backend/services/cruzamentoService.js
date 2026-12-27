@@ -1,9 +1,8 @@
-const { racas } = require("../utils/racas");
+const { racas, naoInformada } = require("../utils/racas");
 const { coeficiente } = require("./consanguinidadeService");
-const { sexoDoTipo } = require("./geneticaService");
 const boiDAO = require("../models/boiDAO");
 const geneticaDAO = require("../models/geneticaDAO");
-const { acompanhaReproducao, finalidadeAnimal } = require("../utils/tipoAnimal");
+const { acompanhaReproducao, finalidadeAnimal, sexoDoTipo } = require("../utils/tipoAnimal");
 
 const geracoes = 3;
 const escala = 10000;
@@ -78,6 +77,24 @@ function estimar(id, indice, calculados = new Map()) {
         pilha.pop();
     }
     return calculados.get(id) || [];
+}
+
+// Calcula apenas para exibição e consulta a outra coleção só quando faltar um ancestral.
+async function incluirRacasEstimadas(registros, carregarComplemento) {
+    const semRaca = registros.filter(animal => animal.raca === naoInformada && !animal.composicao &&
+        (animal.paiId || animal.maeId));
+    if (!semRaca.length) return;
+
+    const indice = new Map(registros.map(animal => [String(animal._id), animal]));
+    const falta = id => id && !indice.has(id);
+    if (semRaca.some(animal => falta(animal.paiId) || falta(animal.maeId))) {
+        for (const item of await carregarComplemento()) indice.set(String(item._id), item);
+    }
+    const cache = new Map();
+    for (const animal of semRaca) {
+        const racas = estimar(String(animal._id), indice, cache);
+        if (racas.length) animal.racaEstimada = racas.map(item => item.raca).join(" × ");
+    }
 }
 
 // A busca em largura guarda a menor distância até cada ancestral, mesmo em ramos repetidos.
@@ -172,4 +189,4 @@ async function simular(usuarioId, paiId, maeId) {
     };
 }
 
-module.exports = { validarComposicao, combinar, resumo, estimar, parentesco, carregarIndice, preverCria, composicao, simular };
+module.exports = { validarComposicao, combinar, resumo, estimar, incluirRacasEstimadas, parentesco, carregarIndice, preverCria, composicao, simular };

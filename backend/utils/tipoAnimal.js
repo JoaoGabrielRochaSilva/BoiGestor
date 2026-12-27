@@ -26,4 +26,10 @@ function acompanhaReproducao(animal) {
         (finalidadeAnimal(animal) === "leite" && animal.acompanhar_reproducao === true);
 }
 
-module.exports = { tipoDeCadastro, finalidadeAnimal, acompanhaReproducao };
+function sexoDoTipo(animal) {
+    if (finalidadeAnimal(animal) === "reprodutor") return "Macho";
+    if (acompanhaReproducao(animal) || finalidadeAnimal(animal) === "leite") return "Fêmea";
+    return null;
+}
+
+module.exports = { tipoDeCadastro, finalidadeAnimal, acompanhaReproducao, sexoDoTipo };

@@ -20,7 +20,7 @@ function diaAdiante(data, dias) {
 function ficha(animal) {
     return {
         id: animal._id.toString(), nome: animal.nome, identificacao: animal.ID, raca: animal.raca,
-        loteId: animal.lote_matrizes_id?.toString() ?? null
+        racaEstimada: animal.racaEstimada, loteId: animal.lote_matrizes_id?.toString() ?? null
     };
 }
 
@@ -99,11 +99,12 @@ function nomeDoador(animal) {
 async function carregarOpcoes(usuarioId, incluirDoadores = true) {
     const [animais, lotes, familiares] = await Promise.all([
         boiDAO.listar(usuarioId), relatorioDAO.listarLotes(usuarioId, "matriz"),
-        incluirDoadores ? geneticaDAO.listar(usuarioId) : []
+        incluirDoadores ? geneticaDAO.listar(usuarioId) : null
     ]);
+    await cruzamento.incluirRacasEstimadas(animais, () => familiares ?? geneticaDAO.listar(usuarioId));
     return {
         matrizes: animais.filter(acompanhaReproducao).map(ficha),
-        doadoresExternos: familiares.filter(item => item.origem === "externo" && item.sexo === "Macho")
+        doadoresExternos: (familiares ?? []).filter(item => item.origem === "externo" && item.sexo === "Macho")
             .map(item => ({ id: String(item._id), nome: nomeDoador(item) + " · Externo", identificacao: item.ID })),
         reprodutores: animais.filter(animal => finalidadeAnimal(animal) === "reprodutor").map(ficha),
         lotes: lotes.map(lote => ({ id: lote._id.toString(), nome: lote.nome }))
@@ -124,6 +125,7 @@ async function detalhe(usuarioId, id, ate) {
     const animal = await boiDAO.buscarPorId(id, usuarioId);
     if (!animal || !acompanhaReproducao(animal)) return matrizIndisponivel;
 
+    await cruzamento.incluirRacasEstimadas([animal], async () => (await cruzamento.carregarIndice(usuarioId)).values());
     const eventos = await matrizDAO.listar(usuarioId, [animal._id], ate);
     const situacao = situacaoDaMatriz(eventos);
     const linhaDoTempo = eventos.reverse().map(eventoPublico);
