@@ -13,7 +13,7 @@ const cliente = new MongoClient(uri, { directConnection: true, serverSelectionTi
 const banco = cliente.db(`boigestor_teste_${randomUUID().replaceAll("-", "")}`);
 const senha = "senha-local-de-teste";
 const data = "2025-01-15";
-const ficha = { ID: "1", raca: "Nelore", tipo: "Engorda", peso: 350 };
+const ficha = { ID: "1", raca: "Não informada", tipo: "Engorda", peso: 350 };
 let servidor;
 let api;
 let prepararBanco = false;
@@ -34,6 +34,7 @@ before(async () => {
     const vacinacaoDAO = require("../models/vacinacaoDAO");
     const relatorioDAO = require("../models/relatorioDAO");
     const matrizDAO = require("../models/matrizDAO");
+    const geneticaDAO = require("../models/geneticaDAO");
     prepararBanco = true;
     await banco.collection("usuarios").insertMany([
         { username: "legado-sem-email" },
@@ -46,6 +47,7 @@ before(async () => {
         sessaoDAO.prepararColecao(),
         vacinacaoDAO.prepararColecoes(),
         relatorioDAO.prepararColecoes(),
+        geneticaDAO.prepararColecao(),
         matrizDAO.prepararColecao()
     ]);
 
@@ -677,6 +679,205 @@ test("protege todas as rotas de matrizes e usa a conta da sessão para gravar e 
     assert.deepEqual((await consulta.json()).linhas.map(item => item.id), [propria]);
 });
 
+test("simula sem gravar, isola os pedigrees e exige confirmação na cobertura entre parentes", async () => {
+    const conta = primeiraConta;
+    const outra = segundaConta;
+    const pai = [{ raca: "Nelore", percentual: 100 }];
+    const mae = [{ raca: "Angus", percentual: 100 }];
+    const calculadora = "/bois/calculadora";
+    await requisitar("POST", calculadora, { dados: { pai, mae }, status: 401 });
+    await requisitar("POST", calculadora, { conta, dados: { pai: pai.concat(mae), mae }, status: 400 });
+    const esperado = await requisitar("POST", calculadora, { conta, dados: { pai, mae } });
+    assert.equal(esperado.desconhecido, 0);
+    assert.deepEqual(esperado.racas.map(item => item.percentual), [50, 50]);
+
+    const { boi: touro } = await requisitar("POST", "/bois", { conta, status: 201,
+        dados: { ...ficha, ID: "90201", nome: "Touro", tipo: "Reprodutor", composicao: pai } });
+    const { boi: filha } = await requisitar("POST", "/bois", { conta, status: 201,
+        dados: { ...ficha, ID: "90202", nome: "Filha", tipo: "Matriz", paiId: touro.id,
+            maeId: { nome: "Externa", composicao: mae } } });
+    const consulta = "/bois/genealogia/" + filha.id + "/composicao";
+    const simulacao = "/bois/cruzamento?paiId=" + touro.id + "&maeId=" + filha.id;
+    for (const rota of [consulta, simulacao]) {
+        await requisitar("GET", rota, { status: 401 });
+        await requisitar("GET", rota, { conta: outra, status: 404 });
+    }
+    assert.deepEqual(await requisitar("GET", consulta, { conta }), { ...esperado, informada: false, coeficiente: null, incompleto: true });
+    const dados = await requisitar("GET", simulacao, { conta });
+    assert.equal(dados.permiteCobertura, true);
+    assert.equal(dados.parentesco.relacao, "Pai e filha");
+    assert.equal(dados.parentesco.coeficiente, 0.25);
+    assert.deepEqual(dados.composicao.racas.map(item => item.percentual), [75, 25]);
+    const rota = "/relatorios/matrizes/" + filha.id + "/eventos";
+    const evento = { tipo: "cobertura", metodo: "cobertura", data, reprodutorId: touro.id };
+    for (const confirmarParentesco of [false, "true"]) {
+        const erro = await requisitar("POST", rota, { conta, dados: { ...evento, confirmarParentesco }, status: 409 });
+        assert.equal(erro.campo, "confirmarParentesco");
+    }
+    await requisitar("POST", rota, { conta, dados: { ...evento, confirmarParentesco: true }, status: 201 });
+    await requisitar("DELETE", "/bois/" + touro.id, { conta });
+    assert.deepEqual(await requisitar("GET", consulta, { conta }), { ...esperado, informada: false, coeficiente: null, incompleto: true });
+});
+
+test("desempenho dos descendentes restringe pesagens, partos e composição à conta da sessão", async () => {
+    const conta = primeiraConta;
+    const rota = "/bois/genealogia/desempenho";
+    await requisitar("GET", rota, { status: 401 });
+    for (const consulta of ["?ano=9999", "?ano=abc", "?fuso=invalido", "?ano=2024&ano=2025"]) {
+        await requisitar("GET", rota + consulta, { conta, status: 400 });
+    }
+    const { boi: matriz } = await requisitar("POST", "/bois", { conta, status: 201,
+        dados: { ...ficha, ID: "94701", tipo: "Matriz", nome: "Lua" } });
+    const { boi: cria } = await requisitar("POST", "/bois", { conta, status: 201,
+        dados: { ...ficha, ID: "94702", nome: "Estrela", maeId: matriz.id, nascimento: data,
+            paiId: { nome: "Externo", composicao: [{ raca: "Angus", percentual: 100 }] } } });
+    await requisitar("POST", "/relatorios/matrizes/" + matriz.id + "/eventos", { conta, status: 201,
+        dados: { tipo: "parto", data, crias: 1 } });
+    await requisitar("POST", "/historico", { conta, status: 201,
+        dados: { boi_id: cria.id, peso: 32, data_alteracao: data } });
+    const outra = segundaConta;
+    const alheio = await requisitar("GET", rota + "?usuario_id=" + conta.usuario.id, { conta: outra });
+    assert.ok(!alheio.matrizes.some(item => item.id === matriz.id));
+    const consulta = rota + "?ano=2025";
+    for (const remover of [false, true]) {
+        if (remover) await requisitar("DELETE", "/bois/" + cria.id, { conta });
+        const relatorio = await requisitar("GET", consulta, { conta });
+        const linha = relatorio.matrizes.find(item => item.id === matriz.id);
+        const detalhe = await requisitar("GET", "/relatorios/matrizes/" + matriz.id + "?ate=" + data, { conta });
+        assert.equal(detalhe.eventos[0].criasVinculadas, 1);
+        assert.equal(linha.partos, 1);
+        assert.deepEqual(linha.pesoInicial, { valor: 32, amostra: 1 });
+        assert.equal(linha.crias[0].origem, remover ? "arquivado" : "rebanho");
+        assert.ok(relatorio.reprodutores.some(item => item.id === cria.paiId));
+    }
+});
+
+test("a edição genética é parcial e não altera o manejo nem as pesagens", async () => {
+    const conta = primeiraConta;
+    const { boi } = await requisitar("POST", "/bois", { conta, status: 201,
+        dados: { ...ficha, ID: "96121", nome: "Dália", tipo: "Leiteira", acompanhar_reproducao: true } });
+    const rota = "/bois/" + boi.id + "/genealogia";
+    const dados = { nascimento: "2021-04-01", sexo: "Fêmea", paiId: { nome: "Touro" } };
+    await requisitar("PATCH", rota, { dados, status: 401 });
+    await requisitar("PATCH", rota, { conta: segundaConta, dados, status: 404 });
+    for (const extra of [{ peso: 1 }, { nome: "Outro" }, { ID: "346" }, { tipo: "Engorda" },
+        { acompanhar_reproducao: false }, { usuario_id: segundaConta.usuario.id }]) {
+        await requisitar("PATCH", rota, { conta, dados: { ...dados, ...extra }, status: 400 });
+    }
+    await requisitar("PATCH", rota, { conta, dados: { sexo: "Macho" }, status: 400 });
+    await requisitar("PATCH", rota, { conta, dados });
+    const composicao = [{ raca: "Gir", percentual: 50 }, { raca: "Holandês", percentual: 50 }];
+    await requisitar("PATCH", rota, { conta, dados: { composicao } });
+    const obter = async () => (await requisitar("GET", "/bois", { conta })).find(item => item.id === boi.id);
+    const atual = await obter();
+    assert.equal(atual.raca, "Gir × Holandês");
+    assert.deepEqual(atual.composicao, composicao);
+    assert.equal(atual.nascimento, dados.nascimento);
+    assert.ok(atual.paiId);
+    for (const campo of ["nome", "ID", "tipo", "peso", "acompanhar_reproducao"]) {
+        assert.equal(atual[campo], boi[campo]);
+    }
+    await requisitar("PATCH", rota, { conta, dados: { raca: "Angus" }, status: 400 });
+    await requisitar("PATCH", rota, { conta, dados: { raca: "Não informada", composicao: null, paiId: null } });
+    assert.equal((await obter()).composicao, null);
+    const historico = await requisitar("GET", "/historico/" + boi.id, { conta });
+    assert.deepEqual(historico.filter(item => item.peso_pesagem !== null).map(item => item.peso_pesagem), [boi.peso]);
+});
+
+test("registra desmama, procedência e classificações, com histórico de saída", async () => {
+    const conta = primeiraConta;
+    const dados = { ...ficha, ID: "96801", nome: "Sol", nascimento: data, precisaoNascimento: "estimado",
+        procedencia: "adquirido", desmama: { data: "2025-06-15", peso: 180 }, maeId: { nome: "Lua" }, filiacaoMae: "confirmada" };
+    for (const invalido of [{ procedencia: "outra" }, { filiacaoPai: "confirmada" }, { filiacaoMae: "talvez" },
+        { desmama: { data, peso: 0 } }, { desmama: { data: "2024-01-01", peso: 5 } },
+        { desmama: { data: "9999-01-01", peso: 5 } }, { nascimento: null }]) {
+        await requisitar("POST", "/bois", { conta, dados: { ...dados, ...invalido }, status: 400 });
+    }
+    const { boi } = await requisitar("POST", "/bois", { conta, dados, status: 201 });
+    const rota = "/bois/" + boi.id;
+    for (const alteracao of [{ nascimento: "2025-07-15" }, { procedencia: "nascido" }, { desmama: null }]) {
+        await requisitar("PATCH", rota + "/genealogia", { conta, dados: alteracao, status: 400 });
+    }
+    await requisitar("PATCH", rota + "/genealogia", { conta, dados: { maeId: { nome: "Outra" } } });
+    await requisitar("DELETE", rota, { conta, dados: { motivoSaida: "erro" }, status: 400 });
+    await requisitar("DELETE", rota, { conta, dados: { motivoSaida: "venda" } });
+    const arquivo = (await requisitar("GET", "/bois/genealogia", { conta })).find(item => item.id === boi.id);
+    assert.equal(arquivo.filiacaoMae, "informada");
+    assert.equal(arquivo.motivoSaida, "venda");
+    assert.equal(arquivo.procedencia, "adquirido");
+    assert.equal(arquivo.precisaoNascimento, "estimado");
+    const relatorio = await requisitar("GET", "/bois/genealogia/desempenho", { conta });
+    const linha = relatorio.matrizes.find(item => item.id === arquivo.maeId);
+    assert.deepEqual(linha.pesoDesmama, { valor: 180, amostra: 1 });
+    assert.deepEqual(linha.crias[0].desmama, dados.desmama);
+});
+
+test("a inseminação aceita doador externo, verifica parentesco e usa a árvore na prévia", async () => {
+    const conta = primeiraConta;
+    const { boi } = await requisitar("POST", "/bois", { conta, status: 201,
+        dados: { ...ficha, ID: "96802", tipo: "Matriz", nome: "Flor" } });
+    const rota = "/relatorios/matrizes/" + boi.id + "/eventos";
+    const base = { tipo: "cobertura", metodo: "inseminacao", data };
+    const doadorExterno = { nome: "Sol", central: "Central" };
+    const { evento } = await requisitar("POST", rota, { conta, status: 201, dados: { ...base, doadorExterno } });
+    const paiId = evento.reprodutorId;
+    const externos = "/bois/genealogia";
+    const familiar = async id => (await requisitar("GET", externos, { conta })).find(item => item.id === id);
+    assert.equal((await familiar(paiId)).central, "Central");
+    for (const campos of [{ origem: "arquivado" }, { usuario_id: segundaConta.usuario.id }, { peso: 200 },
+        { nascimento: data }, { sexo: "Fêmea" }]) {
+        await requisitar("PUT", externos + "/" + paiId, { conta, dados: { nome: "Outro", ...campos }, status: 400 });
+    }
+    await requisitar("PATCH", "/bois/" + boi.id + "/genealogia", { conta, dados: { nascimento: data }, status: 400 });
+    await requisitar("PUT", externos + "/" + paiId, { conta, dados: { nascimento: "2019-03-01" } });
+    await requisitar("POST", rota, { conta, dados: { ...base, data: "2018-05-01", reprodutorId: paiId }, status: 400 });
+    const ancestral = { composicao: [{ raca: "Gir", percentual: 100 }] };
+    await requisitar("PUT", externos + "/" + paiId, { conta, dados: { paiId: ancestral } });
+    assert.equal((await familiar(paiId)).central, "Central");
+    assert.equal((await familiar(paiId)).nome, "Sol");
+    const avo = (await familiar(paiId)).paiId;
+    await requisitar("PUT", externos + "/" + avo, { conta, status: 400, dados: { nome: "Ciclo", paiId } });
+    const previa = { paiId, maeId: boi.id, pai: null, mae: null };
+    await requisitar("POST", "/bois/calculadora", { conta: segundaConta, dados: previa, status: 404 });
+    const estimativa = await requisitar("POST", "/bois/calculadora", { conta, dados: previa });
+    assert.deepEqual(estimativa, { racas: [{ raca: "Gir", percentual: 25 }], desconhecido: 75 });
+    await requisitar("PATCH", "/bois/" + boi.id + "/genealogia", { conta, dados: { paiId, filiacaoPai: "presumida" } });
+    const dados = { ...base, reprodutorId: paiId, data: "2025-02-10" };
+    await requisitar("POST", rota, { conta, dados: { ...dados, metodo: "cobertura" }, status: 404 });
+    await requisitar("POST", rota, { conta, dados, status: 409 });
+    await requisitar("POST", rota, { conta, dados: { ...dados, confirmarParentesco: true }, status: 201 });
+    const opcoes = await requisitar("GET", "/relatorios/matrizes/opcoes", { conta: segundaConta });
+    assert.ok(!opcoes.doadoresExternos.some(item => item.id === paiId));
+});
+
+test("o catálogo protege a seleção de raças e permite manter identificações antigas", async () => {
+    const conta = primeiraConta;
+    await requisitar("GET", "/bois/racas", { status: 401 });
+    const { racas, naoInformada } = await requisitar("GET", "/bois/racas", { conta });
+    assert.ok(racas.includes("Nelore") && racas.includes("Angus"));
+    assert.equal(racas.length, new Set(racas).size);
+    const base = { ...ficha, nome: "Safira", ID: "97121", raca: "Nelore" };
+    const invalida = [{ raca: "Fora da lista", percentual: 20 }];
+    for (const extra of [{}, { composicao: invalida }, { composicao: [{ raca: "Nelore", percentual: 0 }] },
+        { raca: naoInformada, paiId: { raca: "Nelore" } }]) {
+        await requisitar("POST", "/bois", { conta, dados: { ...base, ...extra }, status: 400 });
+    }
+    const composicao = [{ raca: "Nelore", percentual: 62.5 }, { raca: "Angus", percentual: 37.5 }];
+    const { boi } = await requisitar("POST", "/bois", { conta, status: 201, dados: { ...base, composicao } });
+    assert.equal(boi.raca, "Nelore × Angus");
+    const rota = "/bois/" + boi.id;
+    await requisitar("PATCH", rota + "/genealogia", { conta, dados: { sexo: "Fêmea" } });
+    await requisitar("PATCH", rota + "/genealogia", { conta, dados: { composicao: invalida }, status: 400 });
+    await requisitar("POST", "/bois/calculadora", { conta, dados: { pai: invalida, mae: null }, status: 400 });
+    await banco.collection("bois").updateOne({ _id: new ObjectId(boi.id) },
+        { $set: { raca: "Identificação antiga", composicao: null } });
+    const legado = { ...base, nome: "Safira II", raca: "Identificação antiga" };
+    const atualizado = await requisitar("PUT", rota, { conta, dados: legado });
+    assert.equal(atualizado.boi.raca, legado.raca);
+    assert.equal(atualizado.boi.composicao, null);
+    await requisitar("PUT", rota, { conta, dados: { ...legado, raca: "Outra" }, status: 400 });
+});
+
 test("confirma a senha atual para alterar a conta e invalida as sessões anteriores", async () => {
     const conta = primeiraConta;
     const rota = "/usuarios/" + conta.usuario.id;
@@ -698,4 +899,60 @@ test("confirma a senha atual para alterar a conta e invalida as sessões anterio
         dados: { usuario: conta.usuario.username, senha: senhaNova }
     });
     await requisitar("GET", rota, { conta: sessaoNova });
+});
+
+test("genealogia isola contas, reutiliza familiares e mantém vínculos após remoção", async () => {
+    const conta = await criarConta("genealogia");
+    const rota = "/bois/genealogia";
+    const cadastrar = async (ID, dados = {}, status = 201) => (await requisitar("POST", "/bois", {
+        conta, dados: { ...ficha, nome: "Animal " + ID, ID, ...dados }, status
+    })).boi;
+    await requisitar("GET", rota, { status: 401 });
+    const matriz = await cadastrar("10", { tipo: "Matriz", nascimento: "2018-01-01" });
+    const primeira = await cadastrar("11", { maeId: matriz.id, paiId: { composicao: [{ raca: "Angus", percentual: 100 }] } });
+    const segunda = await cadastrar("12", { maeId: matriz.id, paiId: primeira.paiId });
+    assert.equal(segunda.paiId, primeira.paiId);
+    assert.equal((await requisitar("GET", "/bois", { conta })).length, 3);
+    assert.deepEqual(await requisitar("GET", rota, { conta: segundaConta }), []);
+    for (const paiId of [primeira.paiId, primeira.id]) {
+        await requisitar("POST", "/bois", {
+            conta: segundaConta, dados: { ...ficha, ID: "7782", nome: "Outra conta", paiId }, status: 400
+        });
+    }
+    await requisitar("PUT", rota + "/" + primeira.paiId, {
+        conta: segundaConta, dados: { nome: "Intruso" }, status: 404
+    });
+    await requisitar("PUT", rota + "/" + primeira.paiId, { conta, dados: { nome: "Touro" } });
+    await cadastrar("13", { paiId: { nome: "Não salvar" }, maeId: primeira.paiId }, 400);
+    const parentes = await requisitar("GET", rota, { conta });
+    assert.equal(parentes.length, 1);
+    assert.equal(parentes[0].nome, "Touro");
+    await requisitar("PUT", "/bois/" + matriz.id, {
+        conta, dados: { ...matriz, maeId: primeira.id }, status: 400
+    });
+    await requisitar("DELETE", "/bois/" + matriz.id, { conta });
+    const arquivo = (await requisitar("GET", rota, { conta })).find(item => item.id === matriz.id);
+    assert.equal(arquivo.origem, "arquivado");
+    const { boi } = await requisitar("PUT", "/bois/" + primeira.id, {
+        conta, dados: { ...ficha, ID: "11", nome: "Atualizado", sexo: "Fêmea" }
+    });
+    assert.equal(boi.maeId, matriz.id);
+    assert.equal(boi.paiId, primeira.paiId);
+});
+
+test("edições simultâneas não formam um ciclo na árvore", async () => {
+    const conta = segundaConta;
+    const animais = [];
+    for (const ID of ["890121", "890122"]) {
+        const { boi } = await requisitar("POST", "/bois", {
+            conta, dados: { ...ficha, nome: "Teste de ciclo", ID }, status: 201
+        });
+        animais.push(boi);
+    }
+    const respostas = await Promise.all(animais.map((animal, i) => fetch(api + "/bois/" + animal.id, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + conta.token },
+        body: JSON.stringify({ ...animal, paiId: animais[1 - i].id })
+    })));
+    assert.deepEqual(respostas.map(resposta => resposta.status).sort(), [200, 400]);
 });

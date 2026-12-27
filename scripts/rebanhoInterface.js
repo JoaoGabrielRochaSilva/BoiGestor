@@ -9,13 +9,37 @@ function atualizarCampoReproducao(sufixo = "") {
     document.getElementById("acompanharReproducao" + sufixo).disabled = !leiteira;
 }
 
+function prepararManejo(form, animal) {
+    const { procedencia, dataDesmama, pesoDesmama } = form.elements;
+    if (!procedencia) return;
+    procedencia.dataset.anterior = animal.id ? animal.procedencia || "" : "";
+    procedencia.value = animal.procedencia || "";
+    dataDesmama.max = vacinacaoDados.hoje();
+    dataDesmama.value = dataDesmama.dataset.anterior = animal.desmama?.data || "";
+    pesoDesmama.value = pesoDesmama.dataset.anterior = animal.desmama?.peso ?? "";
+    form.querySelector(".manejo-animal").open = Boolean(animal.procedencia || animal.desmama);
+}
+
+function lerManejo(form) {
+    const { procedencia, dataDesmama, pesoDesmama } = form.elements;
+    const dados = {};
+    if (procedencia.value !== procedencia.dataset.anterior) dados.procedencia = procedencia.value || null;
+    if (dataDesmama.value !== dataDesmama.dataset.anterior || pesoDesmama.value !== pesoDesmama.dataset.anterior) {
+        dados.desmama = dataDesmama.value || pesoDesmama.value
+            ? { data: dataDesmama.value, peso: pesoDesmama.valueAsNumber } : null;
+        dados.fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    }
+    return dados;
+}
+
 function lerFichaAnimal(sufixo = "") {
     const valor = id => document.getElementById(id + sufixo).value;
     const reproducao = document.getElementById("acompanharReproducao" + sufixo);
     return {
+        ...geneticaInterface.lerFicha(reproducao.form),
+        ...lerManejo(reproducao.form),
         nome: valor("nome").trim(),
         ID: valor("id").trim(),
-        raca: formatarTexto(valor("raça")),
         tipo: valor("tipo"),
         peso: Number(valor("peso")),
         acompanhar_reproducao: !reproducao.disabled && reproducao.checked
@@ -46,6 +70,14 @@ async function enviarFichaAnimal(dialog, botao, salvar, mensagens, aposSalvar) {
         resultado = await salvar();
         if (!resultado?.success) throw new Error("Não foi possível confirmar a alteração.");
     } catch (erro) {
+        if (["dataDesmama", "pesoDesmama", "procedencia"].includes(erro.campo)) {
+            const manejo = dialog.querySelector(".manejo-animal");
+            if (manejo) manejo.open = true;
+        }
+        if (["paiId", "maeId", "nascimento", "sexo"].includes(erro.campo)) {
+            const painel = dialog.querySelector("details.familia-animal");
+            if (painel) painel.open = true;
+        }
         if (botao.form) notificarErroFormulario(botao.form, mensagens.erro, erro, mensagens.campos);
         else notificarTexto(mensagens.erro, erro.message, "erro", dialog);
         return;
@@ -78,6 +110,14 @@ function descreverEdicaoAnimal(anterior, pesoAnterior, atual) {
         ["ID", anterior.ID, atual.ID],
         ["Raça", anterior.raca, atual.raca],
         ["Tipo", anterior.tipo, atual.tipo],
+        ["Sexo", anterior.sexo || "—", atual.sexo || "—"],
+        ["Nascimento", anterior.nascimento || "—", atual.nascimento || "—"],
+        ["Precisão do nascimento", anterior.precisaoNascimento || "—", atual.precisaoNascimento || "—"],
+        ["Procedência", anterior.procedencia || "—", atual.procedencia || "—"],
+        ["Filiação paterna", anterior.filiacaoPai || "—", atual.filiacaoPai || "—"],
+        ["Filiação materna", anterior.filiacaoMae || "—", atual.filiacaoMae || "—"],
+        ["Data da desmama", anterior.desmama?.data || "—", atual.desmama?.data || "—"],
+        ["Desmama", anterior.desmama?.peso || "—", atual.desmama?.peso || "—", " kg"],
         ["Peso", pesoAnterior, atual.peso, " kg"],
         ["Acompanhamento reprodutivo", anterior.acompanhar_reproducao === true ? "Ativo" : "Desativado",
             atual.acompanhar_reproducao === true ? "Ativo" : "Desativado"]
@@ -85,6 +125,11 @@ function descreverEdicaoAnimal(anterior, pesoAnterior, atual) {
     const alteracoes = campos
         .filter(([, antes, depois]) => String(antes) !== String(depois))
         .map(([rotulo, antes, depois, unidade = ""]) => `${rotulo}: ${antes}${unidade} → ${depois}${unidade}`);
+    if (JSON.stringify(anterior.composicao ?? null) !== JSON.stringify(atual.composicao ?? null)) {
+        alteracoes.push("Composição racial atualizada");
+    }
+    if ((anterior.paiId ?? null) !== (atual.paiId ?? null)) alteracoes.push("Pai atualizado");
+    if ((anterior.maeId ?? null) !== (atual.maeId ?? null)) alteracoes.push("Mãe atualizada");
     return `${identificarAnimal(atual)}. ${alteracoes.join(" · ") || "Os valores da ficha foram mantidos."}`;
 }
 
@@ -93,7 +138,6 @@ function adicionar() {
     const botao = document.getElementById("btnCadastrar");
     if (botao.disabled || !validarFichaAnimal(botao.form)) return;
     const ficha = lerFichaAnimal();
-    ficha.fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     return enviarFichaAnimal(dialog, botao, () => cadastrarAnimal(ficha), {
         sucesso: "Animal cadastrado", erro: "Erro ao cadastrar animal", campos: { ID: "id", raca: "raça" },
@@ -135,7 +179,9 @@ function removerAnimal(botao) {
         return;
     }
 
-    return enviarFichaAnimal(dialog, botao, () => excluirAnimal(animal.id), {
+    const motivo = document.getElementById("motivoSaida");
+    if (!motivo.reportValidity()) return;
+    return enviarFichaAnimal(dialog, botao, () => excluirAnimal(animal.id, motivo.value), {
         sucesso: "Animal removido", erro: "Erro ao remover animal",
         descricao: () => `${identificarAnimal(animal)} saiu da lista do rebanho.`
     }, () => {
@@ -156,7 +202,10 @@ document.addEventListener("DOMContentLoaded", () => {
         tipo.form.addEventListener("reset", () => queueMicrotask(() => atualizarCampoReproducao(sufixo)));
         atualizarCampoReproducao(sufixo);
     }
-    for (const id of ["adicionarModal", "editarModal", "removerModal", "modalNovoRegistroTempo"]) {
+    document.getElementById("removerModal").addEventListener("close", () => {
+        document.getElementById("motivoSaida").value = "";
+    });
+    for (const id of ["adicionarModal", "editarModal", "editarDadosGeneticos", "externoGenetica", "removerModal", "modalNovoRegistroTempo"]) {
         const dialog = document.getElementById(id);
         const impedirFechamento = evento => {
             if (dialog.hasAttribute("data-enviando")) evento.preventDefault();

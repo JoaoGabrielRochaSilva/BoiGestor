@@ -19,6 +19,7 @@ async function atualizarTabela() {
     if (sessaoValida !== true) return false;
 
     const aba = QualAba();
+    if (aba === "Genética") await geneticaInterface.abrir();
     if (aba === "Painel") {
         montarResumoGeral();
         montarGraficos();
@@ -158,7 +159,6 @@ async function editarTela() {
 
     document.getElementById("nomeEdite").value = animal.nome;
     document.getElementById("idEdite").value = animal.ID;
-    document.getElementById("raçaEdite").value = animal.raca;
     campoTipo.querySelector("[data-tipo-legado]")?.remove();
     if (![...campoTipo.options].some(opcao => opcao.value === animal.tipo)) {
         const opcao = new Option(animal.tipo, animal.tipo);
@@ -168,6 +168,7 @@ async function editarTela() {
     campoTipo.value = animal.tipo;
     document.getElementById("acompanharReproducaoEdite").checked = animal.acompanhar_reproducao === true;
     atualizarCampoReproducao("Edite");
+    geneticaInterface.prepararFicha(dialog, animal);
     campoPeso.value = "";
     orientacaoPeso.textContent = "";
     campoPeso.disabled = true;
@@ -360,21 +361,9 @@ async function iniciarSistema() {
         }
     });
 
-    const menuBtns = document.querySelectorAll(".menu-btn");
-    menuBtns.forEach(botao => {
-        botao.addEventListener("click", ()=> {
-            menuBtns.forEach(b => b.classList.remove("ativo"));
-            botao.classList.add("ativo");
-        });
+    nav.addEventListener("click", evento => {
+        if (evento.target.closest("button[data-aba]")) nav.hidePopover();
     });
 
-    const menuHamburguerBtns = document.querySelectorAll(".btn-menuHamburguer");
-    menuHamburguerBtns.forEach(botao => {
-        botao.addEventListener("click", ()=> {
-            menuHamburguerBtns.forEach(b => b.classList.remove("ativo"));
-            botao.classList.add("ativo");
-        })
-    });
-    
     redimensionarMenu();
 }

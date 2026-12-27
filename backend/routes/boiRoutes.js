@@ -4,7 +4,18 @@ const router = express.Router();
 const boiController = require("../controllers/boiController");
 const { exigirSessao } = require("../middlewares/sessao");
 
+const geneticaController = require("../controllers/geneticaController");
+const { executarAcao } = require("../middlewares/erros");
+
 router.use(exigirSessao);
+router.get("/racas", geneticaController.listarRacas);
+router.get("/genealogia/desempenho", executarAcao(geneticaController.desempenho));
+router.get("/genealogia/:id/composicao", executarAcao(geneticaController.composicao));
+router.get("/cruzamento", executarAcao(geneticaController.simular));
+router.post("/calculadora", executarAcao(geneticaController.calcular));
+router.get("/genealogia", executarAcao(geneticaController.listar));
+router.patch("/:id/genealogia", executarAcao(geneticaController.atualizarGenetica));
+router.put("/genealogia/:id", executarAcao(geneticaController.atualizarExterno));
 router.get("/", boiController.listar);
 router.post("/", boiController.cadastrar);
 router.put("/:id", boiController.atualizar);

@@ -22,6 +22,7 @@
     }
 
     header {
+        overflow-y: hidden;
         padding: 15px;
         padding-left: 0px;
         position: fixed;

@@ -25,6 +25,11 @@
     <script src="scripts/tabelasInterface.js"></script>
     <script src="scripts/painelInterface.js"></script>
     <script src="scripts/interface.js"></script>
+    <script src="scripts/geneticaDados.js"></script>
+    <script src="scripts/composicaoInterface.js"></script>
+    <script src="scripts/cruzamentoInterface.js"></script>
+    <script src="scripts/descendentesInterface.js"></script>
+    <script src="scripts/geneticaInterface.js"></script>
     <script src="scripts/rebanhoInterface.js"></script>
     <script src="scripts/vacinacaoDados.js"></script>
     <script src="scripts/vacinacaoInterface.js"></script>
@@ -59,6 +64,9 @@
             <button type="button" data-aba="Vacinação" class="menu-btn">
                <i class="fa-solid fa-syringe"></i> <span class="span-menu">Vacinação</span>
             </button>
+            <button type="button" data-aba="Genética" class="menu-btn" aria-label="Genética">
+               <i class="fa-solid fa-dna"></i> <span class="span-menu">Genética</span>
+            </button>
         </nav>
 
         <div id="footerMenu">
@@ -91,6 +99,9 @@
             </button>
             <button type="button" data-aba="Vacinação" class="btn-menuHamburguer">
                <i class="fa-solid fa-syringe"></i> <span >Vacinação</span>
+            </button>
+            <button type="button" data-aba="Genética" class="btn-menuHamburguer" aria-label="Genética">
+               <i class="fa-solid fa-dna"></i> <span>Genética</span>
             </button>
             <div>
                 
@@ -152,53 +163,52 @@
                     Cuidando do que Move o Brasil — Gerencie seu rebanho com precisão e eficiência.
                 </p>
             </div>
-            <button type="button" command="show-modal" commandfor="adicionarModal">
+            <button type="button" id="novoAnimal" command="show-modal" commandfor="adicionarModal">
                 <i class="fa-regular fa-square-plus"></i> Cadastrar Animal
             </button>
-
-            <dialog id="adicionarModal">
-                <button command="close" commandfor="adicionarModal"><i class="fa-solid fa-circle-xmark"></i></button>
-                <h2><i class="fa-regular fa-square-plus"></i> Adicionar Animal</h2>
-                <p>Preencha os dados do novo animal</p>
-                <form novalidate>
-                    <p>
-                        <label for="nome">Nome</label>
-                        <input type="text" name="nome" id="nome" required autocomplete="off" placeholder="Ex: Estrela">
-                    </p>
-                    <p>
-                        <label for="id">ID</label>
-                        <input type="number" name="id" id="id" step="any" required autocomplete="off" placeholder="Ex: 1234">
-                    </p>
-                    <p>
-                        <label for="raça">Raça</label>
-                        <input type="text" name="raça" id="raça" required autocomplete="off" placeholder="Ex: Nelore">
-                    </p>
-                    <p>
-                        <label for="tipo">Tipo</label>
-                        <select name="tipo" id="tipo" required>
-                            <option value="" disabled selected>Selecione o tipo</option>
-                            <option value="Engorda">Engorda</option>
-                            <option value="Leiteira">Leiteira</option>
-                            <option value="Reprodutor">Reprodutor</option>
-                            <option value="Matriz">Matriz</option>
-                        </select>
-                    </p>
-                    <p id="campoAcompanharReproducao" hidden>
-                        <label><input type="checkbox" id="acompanharReproducao"> Acompanhar reprodução no relatório de matrizes</label>
-                    </p>
-                    <p>
-                        <label for="peso">Peso (Kg)</label>
-                        <input type="number" name="peso" id="peso" required min="0" step="any" placeholder="Ex: 850">
-                    </p>
-
-                    <p class="acoes-formulario-animal">
-                        <button type="submit" id="btnCadastrar">
-                            <i class="fa-regular fa-square-plus"></i> Cadastrar Animal
-                        </button>
-                    </p>
-                </form>
-            </dialog>
         </div>
+
+        <dialog id="adicionarModal">
+            <button command="close" commandfor="adicionarModal"><i class="fa-solid fa-circle-xmark"></i></button>
+            <h2><i class="fa-regular fa-square-plus"></i> Adicionar Animal</h2>
+            <p>Preencha os dados do novo animal</p>
+            <form novalidate>
+                <p>
+                    <label for="nome">Nome</label>
+                    <input type="text" name="nome" id="nome" required autocomplete="off" placeholder="Ex: Estrela">
+                </p>
+                <p>
+                    <label for="id">ID</label>
+                    <input type="number" name="id" id="id" step="any" required autocomplete="off" placeholder="Ex: 1234">
+                </p>
+                <p>
+                    <label for="tipo">Tipo</label>
+                    <select name="tipo" id="tipo" required>
+                        <option value="" disabled selected>Selecione o tipo</option>
+                        <option value="Engorda">Engorda</option>
+                        <option value="Leiteira">Leiteira</option>
+                        <option value="Reprodutor">Reprodutor</option>
+                        <option value="Matriz">Matriz</option>
+                    </select>
+                </p>
+                <p id="campoAcompanharReproducao" hidden>
+                    <label><input type="checkbox" id="acompanharReproducao"> Acompanhar reprodução no relatório de matrizes</label>
+                </p>
+                <p>
+                    <label for="peso">Peso (Kg)</label>
+                    <input type="number" name="peso" id="peso" required min="0" step="any" placeholder="Ex: 850">
+                </p>
+
+                <details class="familia-animal">
+                    <summary><i class="fa-solid fa-dna"></i> Sexo, nascimento e filiação (opcional)</summary>
+                </details>
+                <p class="acoes-formulario-animal">
+                    <button type="submit" id="btnCadastrar">
+                        <i class="fa-regular fa-square-plus"></i> Cadastrar Animal
+                    </button>
+                </p>
+            </form>
+        </dialog>
         <dialog id="linhaDoTempo">
             <button type="button" command="close" commandfor="linhaDoTempo" aria-label="Fechar">
                 <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
@@ -238,10 +248,6 @@
                         <input type="number" name="idEdite" id="idEdite" step="any" required autocomplete="off" placeholder="Ex: 1234">
                     </p>
                     <p>
-                        <label for="raçaEdite">Raça</label>
-                        <input type="text" name="raçaEdite" id="raçaEdite" required autocomplete="off" placeholder="Ex: Nelore">
-                    </p>
-                    <p>
                         <label for="tipoEdite">Tipo</label>
                         <select name="tipoEdite" id="tipoEdite" required>
                             <option value="Engorda">Engorda</option>
@@ -259,6 +265,9 @@
                         <small id="orientacaoPesoEdite" class="ajuda-campo"></small>
                     </p>
 
+                    <details class="familia-animal">
+                        <summary><i class="fa-solid fa-dna"></i> Sexo, nascimento e filiação (opcional)</summary>
+                    </details>
                     <p class="acoes-formulario-animal">
                         <button type="submit" id="btnSalvarEdicao">
                             <i class="fa-regular fa-pen-to-square"></i> Salvar Alterações
@@ -271,10 +280,20 @@
             <button command="close" commandfor="removerModal"><i class="fa-solid fa-circle-xmark"></i></button>
             <h2><i class="fa-regular fa-trash-can"></i> Remover Animal</h2>
             <p>
-                Você tem certeza que deseja remover o animal do rebanho?
+                Você tem certeza que deseja remover o animal do rebanho? Os vínculos genealógicos serão preservados.
             </p>
+            <div class="campos-genetica">
+                <label>Motivo da saída
+                    <select id="motivoSaida" required>
+                        <option value="">Selecione o motivo</option>
+                        <option value="venda">Venda</option>
+                        <option value="morte">Morte</option>
+                        <option value="outra">Outra saída</option>
+                    </select>
+                </label>
+            </div>
             <p>
-                <button type="button" data-acao="removerAnimal"><i class="fa-solid fa-skull"></i> Sim</button>
+                <button type="button" data-acao="removerAnimal">Confirmar saída</button>
                 <button type="button" command="close" commandfor="removerModal"><i class="fa-solid fa-arrow-rotate-left"></i> Não</button>
             </p>
         </dialog>
@@ -298,6 +317,196 @@
                         <i class="fa-solid fa-floppy-disk"></i> Salvar pesagem
                     </button>
                 </p>
+            </form>
+        </dialog>
+
+        <template id="camposManejo">
+            <details class="familia-animal manejo-animal">
+                <summary>Procedência e desmama (opcional)</summary>
+                <div class="campos-genetica">
+                    <label>Procedência
+                        <select name="procedencia">
+                            <option value="">Não informada</option>
+                            <option value="nascido">Nascido na propriedade</option>
+                            <option value="adquirido">Adquirido</option>
+                        </select>
+                    </label>
+                    <label>Data da desmama <input type="date" name="dataDesmama"></label>
+                    <label>Peso na desmama (kg) <input type="number" name="pesoDesmama" min="0" step="any"></label>
+                </div>
+                <p class="ajuda-campo">Informe a data e o peso juntos. A desmama não altera a última pesagem.</p>
+            </details>
+        </template>
+
+        <template id="camposGenealogia">
+            <div class="campos-genetica">
+                <label>Sexo
+                    <select name="sexo">
+                        <option value="">Não informado</option>
+                        <option>Macho</option>
+                        <option>Fêmea</option>
+                    </select>
+                </label>
+                <label>Data de nascimento <input name="nascimento" type="date"></label>
+                <label>Precisão da data
+                    <select name="precisaoNascimento">
+                        <option value="">Sem classificação</option>
+                        <option value="conhecido">Conhecida</option>
+                        <option value="estimado">Estimada</option>
+                    </select>
+                </label>
+            </div>
+            <div class="campos-genetica">
+                <div>
+                    <label>Buscar pai <input type="search" name="buscaPai" placeholder="Nome ou brinco" autocomplete="off"></label>
+                    <label>Pai <select name="paiId"></select></label>
+                    <label>Filiação paterna
+                        <select name="filiacaoPai">
+                            <option value="">Sem classificação</option>
+                            <option value="informada">Informada</option>
+                            <option value="presumida">Presumida</option>
+                            <option value="confirmada">Confirmada</option>
+                        </select>
+                    </label>
+                </div>
+                <div>
+                    <label>Buscar mãe <input type="search" name="buscaMae" placeholder="Nome ou brinco" autocomplete="off"></label>
+                    <label>Mãe <select name="maeId"></select></label>
+                    <label>Filiação materna
+                        <select name="filiacaoMae">
+                            <option value="">Sem classificação</option>
+                            <option value="informada">Informada</option>
+                            <option value="presumida">Presumida</option>
+                            <option value="confirmada">Confirmada</option>
+                        </select>
+                    </label>
+                </div>
+            </div>
+            <p class="ajuda-campo" role="status"></p>
+            <button type="button" class="sugerir-pai relatorio-link" hidden></button>
+            <div class="previa-cria" aria-live="polite"></div>
+        </template>
+
+        <div id="Genética" class="divs">
+            <h1>Genética</h1>
+            <h2>Genealogia, cruzamentos e desempenho dos descendentes</h2>
+            <p id="cabecalhoGeneticaPDF"></p>
+            <div class="genetica-secoes" role="group" aria-label="Consultas de genética">
+                <button type="button" aria-controls="genealogia" aria-pressed="true">Genealogia</button>
+                <button type="button" aria-controls="simulador" aria-pressed="false">Simular cruzamento</button>
+                <button type="button" aria-controls="desempenhoGenetica" aria-pressed="false">Desempenho</button>
+                <button type="button" aria-controls="calculadora" aria-pressed="false">Calculadora racial</button>
+            </div>
+            <section id="genealogia" class="genetica-painel" aria-label="Consultar genealogia">
+                <div class="campos-genetica">
+                    <label>Buscar por nome ou ID
+                        <input type="search" id="buscaGenetica" placeholder="Ex. Estrela ou 1234">
+                    </label>
+                    <label>Animal
+                        <select id="animalGenetica"></select>
+                    </label>
+                </div>
+                <p id="estadoGenetica" role="status"></p>
+                <div id="familiaGenetica" hidden>
+                    <div class="genetica-acoes">
+                        <h3>Árvore genealógica</h3>
+                        <button type="button" id="geracoesGenetica" class="relatorio-link" aria-expanded="true">Ocultar avós</button>
+                        <button type="button" class="imprimir-genetica" id="pdfGenealogia" disabled>Imprimir / Salvar PDF</button>
+                        <button type="button" id="editarGenetica">Editar genética</button>
+                    </div>
+                    <div id="arvoreGenetica"></div>
+                    <div id="composicaoAnimal" aria-live="polite"></div>
+                    <h3>Descendentes</h3>
+                    <div id="descendentesGenetica"></div>
+                </div>
+            </section>
+            <section id="simulador" class="genetica-painel" hidden>
+                <h3>Simular cruzamento</h3>
+                <p>Escolha dois animais para conferir o parentesco e estimar a composição racial da cria.</p>
+                <form id="formSimulador" novalidate>
+                    <div class="campos-genetica">
+                        <label>Reprodutor <select name="paiId" required></select></label>
+                        <label>Matriz <select name="maeId" required></select></label>
+                    </div>
+                    <p id="orientacaoSimulador"></p>
+                    <button type="submit" class="genetica-primario">Simular cruzamento</button>
+                </form>
+                <div id="resultadoSimulador" aria-live="polite"></div>
+                <button type="button" class="genetica-primario" id="registrarCobertura" hidden>Registrar cobertura</button>
+            </section>
+            <section id="desempenhoGenetica" class="genetica-painel" hidden>
+                <h3>Desempenho dos descendentes</h3>
+                <form id="filtroDescendentes" novalidate>
+                    <label>Comparar por
+                        <select name="grupo">
+                            <option value="reprodutores">Reprodutores</option>
+                            <option value="matrizes">Matrizes</option>
+                        </select>
+                    </label>
+                    <label>Ano de nascimento das crias
+                        <input type="number" min="1" name="ano" placeholder="Todos os anos">
+                    </label>
+                    <button type="submit" class="genetica-primario">Aplicar</button>
+                    <button type="button" class="imprimir-genetica" id="pdfDesempenho" disabled>Imprimir / Salvar PDF</button>
+                </form>
+                <p id="estadoDescendentes" role="status"></p>
+                <div id="relatorioDescendentes" hidden>
+                    <h4 id="tituloComparativo"></h4>
+                    <div id="comparativoGenetica"></div>
+                    <p>A desmama usa a data e o peso registrados na ficha. Nascimentos estimados ficam fora das médias ao nascer e aos 205 dias.</p>
+                    <p>As médias mostram quantas crias têm dados válidos. O peso ao nascer exige pesagem na data de nascimento.
+                        O peso aos 205 dias usa a pesagem do dia ou uma interpolação entre duas pesagens, uma de cada lado,
+                        a até 30 dias da referência.</p>
+                    <p>O ganho médio diário (GMD) usa a primeira e a última pesagem em dias distintos de cada cria.
+                        Idade, alimentação e manejo influenciam os resultados. As médias não medem mérito genético.</p>
+                    <div id="detalheDescendentes" hidden></div>
+                    <h4>Evolução racial por ano de nascimento</h4>
+                    <p id="notaEvolucao"></p>
+                    <div id="evolucaoGenetica"></div>
+                </div>
+            </section>
+            <section id="calculadora" class="genetica-painel" hidden>
+                <h3>Calculadora racial</h3>
+                <p>Informe os percentuais conhecidos de cada animal. O cálculo é independente do cadastro do rebanho.</p>
+                <form id="formCalculadora" novalidate>
+                    <div class="campos-genetica"></div>
+                    <button type="submit" class="genetica-primario">Calcular composição</button>
+                </form>
+                <div id="resultadoCalculadora" aria-live="polite"></div>
+            </section>
+        </div>
+        <dialog id="editarDadosGeneticos" aria-labelledby="tituloDadosGeneticos">
+            <button type="button" command="close" commandfor="editarDadosGeneticos" aria-label="Fechar">
+                <i class="fa-solid fa-circle-xmark"></i>
+            </button>
+            <h2 id="tituloDadosGeneticos">Editar genética</h2>
+            <p id="identificacaoGenetica"></p>
+            <form novalidate>
+                <div class="familia-animal"></div>
+                <p class="acoes-formulario-animal"><button type="submit">Salvar dados genéticos</button></p>
+            </form>
+        </dialog>
+
+        <dialog id="consultaGenetica" aria-labelledby="tituloConsultaGenetica">
+            <button type="button" command="close" commandfor="consultaGenetica" aria-label="Fechar">
+                <i class="fa-solid fa-circle-xmark"></i>
+            </button>
+            <h2 id="tituloConsultaGenetica">Ficha do animal</h2>
+            <dl></dl>
+            <div aria-live="polite"></div>
+        </dialog>
+
+        <dialog id="externoGenetica">
+            <button type="button" command="close" commandfor="externoGenetica" aria-label="Fechar">
+                <i class="fa-solid fa-circle-xmark"></i>
+            </button>
+            <h2>Editar animal externo</h2>
+            <p>A alteração será exibida em todas as árvores deste animal.</p>
+            <form novalidate>
+                <details class="familia-animal">
+                    <summary>Nascimento e filiação (opcional)</summary>
+                </details>
+                <p class="acoes-formulario-animal"><button type="submit">Salvar alterações</button></p>
             </form>
         </dialog>
 
@@ -475,7 +684,19 @@
                             <option value="inseminacao">Inseminação</option>
                         </select>
                     </label>
-                    <label id="campoReprodutorMatrizes">Reprodutor (opcional) <select name="reprodutor"></select></label>
+                    <label id="campoReprodutorMatrizes"><span>Reprodutor (opcional)</span> <select name="reprodutor"></select></label>
+                    <fieldset id="novoDoadorMatrizes" class="campos-genetica" hidden disabled>
+                        <legend>Novo doador externo</legend>
+                        <label>Nome ou código <input name="nomeDoador" required maxlength="100"></label>
+                        <label>Central de sêmen <input name="centralDoador" maxlength="100"></label>
+                        <label>Registro <input name="registroDoador" maxlength="100"></label>
+                        <small>Complete a árvore e a composição do doador na aba Genética.</small>
+                    </fieldset>
+                    <div id="alertaCruzamento" aria-live="polite" hidden></div>
+                    <label id="confirmacaoCruzamento" hidden>
+                        <input type="checkbox" name="confirmarParentesco" disabled>
+                        Conferi o parentesco e quero registrar este evento.
+                    </label>
                     <label id="campoResultadoMatrizes" hidden>Resultado
                         <select name="resultado">
                             <option value="confirmada">Prenhez confirmada</option>

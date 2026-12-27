@@ -1,0 +1,204 @@
+.coeficiente-genetica {
+    margin: var(--espaco-12) 0 var(--espaco-20);
+    border-left: 3px solid var(--cor-marca);
+    padding: var(--espaco-8) var(--espaco-12);
+    font-size: .9rem;
+    color: var(--cor-texto-relatorio);
+}
+
+.coeficiente-genetica p, .genetica-painel .coeficiente-genetica p {
+    margin-top: var(--espaco-5);
+    font-size: .85rem;
+    line-height: 1.4;
+    color: var(--cor-texto-secundario);
+}
+
+#filtroDescendentes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--espaco-12);
+}
+
+#filtroDescendentes label {
+    flex: 1 1 180px;
+    min-width: 0;
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+#filtroDescendentes :is(input, select) {
+    display: block;
+    width: 100%;
+    height: 42px;
+    margin: var(--espaco-6) 0 0;
+    padding: 0 var(--espaco-10);
+    border-radius: var(--raio-10);
+    border: 1px solid var(--cor-borda-controle);
+    background: var(--cor-superficie);
+    font-size: .95rem;
+}
+
+.imprimir-genetica {
+    padding: var(--espaco-10) var(--espaco-12);
+    background: var(--cor-fundo-relatorio-positivo);
+    color: var(--cor-marca);
+    font-weight: bold;
+    border-radius: var(--raio-10);
+    border: 0;
+    cursor: pointer;
+}
+
+.imprimir-genetica:disabled {
+    opacity: .6;
+    cursor: default;
+}
+
+#relatorioDescendentes h4 {
+    margin: var(--espaco-24) 0 var(--espaco-12);
+}
+
+#relatorioDescendentes p {
+    line-height: 1.5;
+}
+
+.descendentes-tabela {
+    overflow-x: auto;
+    border-radius: var(--raio-10);
+    margin-top: var(--espaco-10);
+}
+
+.descendentes-tabela th {
+    font-size: .85rem;
+    color: var(--cor-marca);
+    font-weight: 600;
+}
+
+.descendentes-tabela td {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.descendentes-tabela small {
+    display: block;
+    margin-top: var(--espaco-4);
+    color: var(--cor-texto-secundario);
+}
+
+.descendentes-tabela tr:hover {
+    cursor: default;
+}
+
+.descendentes-link {
+    font: inherit;
+    font-weight: 600;
+    background: transparent;
+    color: var(--cor-marca);
+    text-align: left;
+    border: 0;
+    overflow-wrap: anywhere;
+}
+
+button.descendentes-link {
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+#evolucaoGenetica {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: var(--espaco-12);
+    margin-top: var(--espaco-12);
+}
+
+#evolucaoGenetica .composicao-resumo {
+    margin: 0;
+}
+
+#cabecalhoGeneticaPDF {
+    display: none;
+}
+
+@media print {
+    body.imprimindo-genetica {
+        display: block;
+        height: auto;
+        overflow: visible;
+        font-size: 10pt;
+        print-color-adjust: exact;
+    }
+
+    .imprimindo-genetica main, .imprimindo-genetica .genetica-painel {
+        background: white;
+        padding: 0;
+        margin: 0;
+        box-shadow: none;
+    }
+
+    .imprimindo-genetica :is(header, .mensagem, #menu-EditaRemove, .genetica-secoes, .imprimir-genetica,
+        #editarGenetica, #geracoesGenetica, #estadoGenetica, #estadoDescendentes, #filtroDescendentes,
+        #genealogia > .campos-genetica, #detalheDescendentes > button, .genetica-cartao button, #Genética > h1, #Genética > h2) {
+        display: none !important;
+    }
+
+    .imprimindo-genetica #cabecalhoGeneticaPDF {
+        display: block;
+        margin-bottom: 12pt;
+        font-size: 14pt;
+        font-weight: bold;
+        color: var(--cor-marca);
+    }
+
+    .imprimindo-genetica #desempenhoGenetica > h3 {
+        display: none;
+    }
+
+    .imprimindo-genetica #relatorioDescendentes p {
+        margin-top: 6pt;
+        font-size: 9pt;
+        line-height: 1.3;
+    }
+
+    .imprimindo-genetica #relatorioDescendentes h4 {
+        margin: 10pt 0 5pt;
+    }
+
+    .imprimindo-genetica #evolucaoGenetica .composicao-resumo {
+        padding: 7pt;
+        margin-top: 5pt;
+    }
+
+    .imprimindo-genetica #evolucaoGenetica .composicao-barra {
+        margin-top: 4pt;
+        font-size: 9pt;
+    }
+
+    .imprimindo-genetica :is(.descendentes-tabela, #evolucaoGenetica) {
+        display: block;
+        overflow: visible;
+    }
+
+    .imprimindo-genetica table {
+        min-width: 0;
+        table-layout: fixed;
+    }
+
+    .imprimindo-genetica table :is(th, td) {
+        font-size: 9pt;
+        padding: 6pt 4pt !important;
+        overflow-wrap: anywhere;
+    }
+
+    .imprimindo-genetica :is(tr, .genetica-cartao, #arvoreGenetica, .composicao-resumo, .coeficiente-genetica) {
+        break-inside: avoid;
+    }
+
+    .imprimindo-genetica :is(h3, h4) {
+        break-after: avoid;
+    }
+
+    .imprimindo-genetica .descendentes-link {
+        text-decoration: none;
+    }
+}

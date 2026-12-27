@@ -31,8 +31,11 @@ $(window).ready(function() {
 });
 
 // Principal função de navegação do site
-function clicou(botao) {
+function clicou(botao, cobertura) {
     mostraDiv(botao);
+    sincronizarMenus();
+
+    if (botao === "Genética") return geneticaInterface.abrir();
 
     if (botao == "Painel") {
         montarResumoGeral();
@@ -47,7 +50,7 @@ function clicou(botao) {
         return;
 
     } else if (botao == "Relatório") {
-        relatorioInterface.abrir();
+        relatorioInterface.abrir(cobertura);
         return;
 
     } else if (botao == "Vacinação") {
@@ -74,36 +77,10 @@ window.addEventListener('resize', () => {
 
 //Função que sincroniza a opção selecionada dos menus
 function sincronizarMenus() {
-    const menuBtns = document.querySelectorAll(".menu-btn");
-    const menuHamburguerBtns = document.querySelectorAll(".btn-menuHamburguer");
     const aba = QualAba();
-
-    menuBtns.forEach(botao => {
-        botao.classList.remove("ativo");
-    });
-
-    menuHamburguerBtns.forEach(botao =>{
-        botao.classList.remove("ativo");
-    });
-
-    if (aba == "Estatistica") {
-        menuBtns[0].classList.add("ativo");
-        menuHamburguerBtns[0].classList.add("ativo");
-    }   else if (aba == "Painel") {
-        menuBtns[1].classList.add("ativo");
-        menuHamburguerBtns[1].classList.add("ativo");
-    } else if (aba == "Animais") {
-        menuBtns[2].classList.add("ativo");
-        menuHamburguerBtns[2].classList.add("ativo");
-    } else if (aba == "Relatório") {
-        menuBtns[3].classList.add("ativo");
-        menuHamburguerBtns[3].classList.add("ativo");
-    } else if (aba == "Vacinação") {
-        menuBtns[4].classList.add("ativo");
-        menuHamburguerBtns[4].classList.add("ativo");
+    for (const botao of document.querySelectorAll("button[data-aba]")) {
+        botao.classList.toggle("ativo", botao.dataset.aba === aba);
     }
-
-
 }
 
 // Redimensiona o Menu para melhor responsividade
