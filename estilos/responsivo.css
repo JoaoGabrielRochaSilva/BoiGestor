@@ -21,6 +21,11 @@
         grid-template-rows: 50px 1fr;
     }
 
+    /* A notificação não pode interceptar os cliques na barra superior fixa. */
+    main > div.mensagem {
+        top: calc(45px + var(--espaco-12));
+    }
+
     header {
         overflow-y: hidden;
         padding: 15px;

@@ -291,13 +291,13 @@ const geneticaInterface = (() => {
         linha("Tipo", animal.tipo);
         linha("Sexo", animal.sexo);
         linha("Nascimento", [dataExibida(animal.nascimento), animal.precisaoNascimento].filter(Boolean).join(" · "));
-        linha("Raça", animal.raca);
+        linha("Raça", racaExibida(animal));
         for (const [rotulo, id, classe] of [["Pai", animal.paiId, animal.filiacaoPai], ["Mãe", animal.maeId, animal.filiacaoMae]]) {
             const familiar = animais.get(id);
             linha(rotulo, familiar ? [nome(familiar), classe && "filiação " + classe].filter(Boolean).join(" · ") : "Sem informação");
         }
-        if (animal.peso) linha("Último peso", animal.peso + " kg");
-        if (animal.desmama) linha("Desmama", animal.desmama.peso + " kg em " + dataExibida(animal.desmama.data));
+        if (animal.peso) linha("Último peso", relatorioDados.medida(animal.peso, "kg"));
+        if (animal.desmama) linha("Desmama", relatorioDados.medida(animal.desmama.peso, "kg") + " em " + dataExibida(animal.desmama.data));
         if (animal.tipo === "Leiteira") linha("Acompanhar reprodução", animal.acompanhar_reproducao ? "Sim" : "Não");
         for (const chave of ["fazenda", "registro", "central", "observacao"]) linha(camposExternos[chave], animal[chave]);
         const destino = dialog.querySelector("div");
@@ -329,7 +329,7 @@ const geneticaInterface = (() => {
         const data = animal.nascimento && dataExibida(animal.nascimento) +
             (animal.precisaoNascimento === "estimado" ? " (estimado)" : "");
         const idade = !animal.origem && geneticaDados.idade(animal.nascimento, vacinacaoDados.hoje());
-        const dados = [animal.raca, animal.sexo, data, idade, origem(animal), motivos[animal.motivoSaida]].filter(Boolean);
+        const dados = [racaExibida(animal), animal.sexo, data, idade, origem(animal), motivos[animal.motivoSaida]].filter(Boolean);
         item.append(elemento("span", dados.join(" · ")));
         if (botao) {
             item.type = "button";

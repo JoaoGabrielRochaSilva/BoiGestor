@@ -23,15 +23,20 @@ $(window).ready(function() {
     if (!obterTokenSessao()) {
         window.location.href = "Login/login.html";
     } else {
-        // Abre direto na parte painel e inicia o sistema
-        $(document).ready(function() {
-            iniciarSistema();
+        iniciarSistema().catch(() => {
+            const aviso = document.getElementById("carregamentoInicial");
+            aviso.hidden = false;
+            aviso.textContent = "Não foi possível abrir o painel. Recarregue a página para tentar novamente.";
+        }).finally(() => {
+            document.querySelector("header").inert = false;
         });
     }
 });
 
 // Principal função de navegação do site
 function clicou(botao, cobertura) {
+    document.getElementById("carregamentoInicial").hidden = true;
+    fecharMenuAnimal();
     mostraDiv(botao);
     sincronizarMenus();
 

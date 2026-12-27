@@ -4,6 +4,10 @@
 
 var bois = [];
 
+function racaExibida(animal) {
+    return animal.racaEstimada ? animal.racaEstimada + " (estimada)" : animal.raca;
+}
+
 //Conta algum campo do objeto boi (Raça, tipo ,etc...)
 function contarPorCampo(campo) {
 
@@ -11,7 +15,8 @@ function contarPorCampo(campo) {
 
     for (const boi of bois) {
 
-        const valor = typeof boi[campo] === "string" ? boi[campo].trim().toLowerCase() : "";
+        const dado = campo === "raca" ? racaExibida(boi) : boi[campo];
+        const valor = typeof dado === "string" ? dado.trim().toLowerCase() : "";
         if (!valor) continue;
 
         contagem[valor] = (contagem[valor] || 0) + 1;
@@ -68,7 +73,7 @@ function calcPesoMédio() {
         Total += bois[i].peso;
     }
 
-    return bois.length > 0 ? Math.trunc(Total / bois.length) : 0;
+    return bois.length > 0 ? Total / bois.length : 0;
 }
 
 // verifica se o id já esta sendo usando por outro boi
@@ -126,7 +131,7 @@ function Filtrar(animais = bois, filtro = lerFiltroAnimais()) {
     return animais.filter(boi => {
         if (filtro.nome && !boi.nome.toLowerCase().includes(filtro.nome)) return false;
         if (filtro.id && !String(boi.ID).includes(filtro.id)) return false;
-        if (filtro.raca && !boi.raca?.toLowerCase().includes(filtro.raca)) return false;
+        if (filtro.raca && !racaExibida(boi)?.toLowerCase().includes(filtro.raca)) return false;
         if (filtro.tipo && !boi.tipo?.toLowerCase().includes(filtro.tipo)) return false;
         if (filtro.peso > 0 && !(boi.peso >= filtro.peso)) return false;
         return filtro.statusVacina === "Todos" || Boolean(contagens?.get(boi.id)?.[filtro.statusVacina]);

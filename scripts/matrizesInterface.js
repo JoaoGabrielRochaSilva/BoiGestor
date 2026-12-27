@@ -30,6 +30,10 @@ const matrizesInterface = (() => {
         return data ? data.split("-").reverse().join("/") : "—";
     }
 
+    function previsaoExibida(animal) {
+        return dataExibida(animal.partoPrevisto) + (animal.previsaoEstimada ? " (estimativa)" : "");
+    }
+
     function nomeEvento(evento) {
         if (evento.tipo === "parto") return "Parto";
         if (evento.tipo === "diagnostico") return "Diagnóstico";
@@ -68,7 +72,7 @@ const matrizesInterface = (() => {
         $id("vazioAgendaMatrizes").hidden = partosPrevistos.length > 0;
         $id("agendaMatrizes").replaceChildren(...partosPrevistos.map(animal => {
             const item = document.createElement("li");
-            const data = elemento("time", dataExibida(animal.partoPrevisto));
+            const data = elemento("time", previsaoExibida(animal));
             data.dateTime = animal.partoPrevisto;
             item.append(data, botaoAnimal(animal));
             if (animal.identificacao) item.append(elemento("small", animal.identificacao));
@@ -99,7 +103,7 @@ const matrizesInterface = (() => {
             const ultimo = animal.ultimoEvento;
             const evento = elemento("td", ultimo ? nomeEvento(ultimo) : "—", "relatorio-coluna-secundaria");
             if (ultimo) evento.append(elemento("small", dataExibida(ultimo.data)));
-            linha.append(matriz, situacao, evento, elemento("td", dataExibida(animal.partoPrevisto)));
+            linha.append(matriz, situacao, evento, elemento("td", previsaoExibida(animal)));
             return linha;
         });
         atualizarTabelaPaginada("tabelaSituacaoMatrizes", tabela => {
@@ -152,6 +156,7 @@ const matrizesInterface = (() => {
             if (controle.signal.aborted) return;
             descricao.textContent = situacoes[detalhe.situacao] + " em " + dataExibida(ate) +
                 (detalhe.eventos.length ? "." : ". Nenhum evento até essa data.");
+            if (detalhe.partoPrevisto) descricao.textContent += " Parto previsto para " + previsaoExibida(detalhe) + ".";
             historico.replaceChildren(...detalhe.eventos.map(evento => {
                 const item = document.createElement("li");
                 item.append(elemento("strong", nomeEvento(evento) + " · " + dataExibida(evento.data)));

@@ -122,9 +122,11 @@ function descreverEdicaoAnimal(anterior, pesoAnterior, atual) {
         ["Acompanhamento reprodutivo", anterior.acompanhar_reproducao === true ? "Ativo" : "Desativado",
             atual.acompanhar_reproducao === true ? "Ativo" : "Desativado"]
     ];
+    const exibir = (valor, unidade) => unidade && Number.isFinite(valor)
+        ? relatorioDados.medida(valor, unidade.trim()) : valor;
     const alteracoes = campos
         .filter(([, antes, depois]) => String(antes) !== String(depois))
-        .map(([rotulo, antes, depois, unidade = ""]) => `${rotulo}: ${antes}${unidade} → ${depois}${unidade}`);
+        .map(([rotulo, antes, depois, unidade = ""]) => `${rotulo}: ${exibir(antes, unidade)} → ${exibir(depois, unidade)}`);
     if (JSON.stringify(anterior.composicao ?? null) !== JSON.stringify(atual.composicao ?? null)) {
         alteracoes.push("Composição racial atualizada");
     }
@@ -141,7 +143,7 @@ function adicionar() {
 
     return enviarFichaAnimal(dialog, botao, () => cadastrarAnimal(ficha), {
         sucesso: "Animal cadastrado", erro: "Erro ao cadastrar animal", campos: { ID: "id", raca: "raça" },
-        descricao: ({ boi }) => `${identificarAnimal(boi)} entrou no rebanho com peso inicial de ${boi.peso} kg.`
+        descricao: ({ boi }) => `${identificarAnimal(boi)} entrou no rebanho com peso inicial de ${relatorioDados.medida(boi.peso, "kg")}.`
     }, () => dialog.querySelector("form").reset());
 }
 
@@ -237,7 +239,7 @@ document.addEventListener("DOMContentLoaded", () => {
             sucesso: "Pesagem registrada", erro: "Erro ao salvar pesagem", destino: document.getElementById("linhaDoTempo"),
             campos: { peso: "pesoRegistro", data_alteracao: "dataRegistro" },
             descricao: ({ historico }) =>
-                `${identificarAnimal(animal)} · ${historico.peso_pesagem} kg em ${formatarDataHistorico(historico)}.`
+                `${identificarAnimal(animal)} · ${relatorioDados.medida(historico.peso_pesagem, "kg")} em ${formatarDataHistorico(historico)}.`
         }, () => form.reset());
 
         if (!dialog.open && animalSelecionado?.id === animalId) {

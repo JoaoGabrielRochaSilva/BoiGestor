@@ -696,6 +696,14 @@ test("simula sem gravar, isola os pedigrees e exige confirmação na cobertura e
     const { boi: filha } = await requisitar("POST", "/bois", { conta, status: 201,
         dados: { ...ficha, ID: "90202", nome: "Filha", tipo: "Matriz", paiId: touro.id,
             maeId: { nome: "Externa", composicao: mae } } });
+    const rebanho = await requisitar("GET", "/bois", { conta });
+    const vacinacao = await requisitar("GET", "/vacinacao", { conta });
+    for (const animais of [rebanho, vacinacao.animais]) {
+        const cria = animais.find(item => item.id === filha.id);
+        assert.equal(cria.raca, "Não informada");
+        assert.equal(cria.racaEstimada, "Nelore × Angus");
+        assert.equal(animais.find(item => item.id === touro.id).racaEstimada, undefined);
+    }
     const consulta = "/bois/genealogia/" + filha.id + "/composicao";
     const simulacao = "/bois/cruzamento?paiId=" + touro.id + "&maeId=" + filha.id;
     for (const rota of [consulta, simulacao]) {

@@ -8,14 +8,16 @@ const iconesNotificacao = {
 };
 let temporizadorMensagem;
 
+function fecharNotificacao(mensagem) {
+    clearTimeout(temporizadorMensagem);
+    if (mensagem.matches(":popover-open")) mensagem.hidePopover();
+}
+
 function notificarTexto(titulo, texto, tipo, dialog) {
     const mensagem = document.querySelector("div.mensagem");
     if (!mensagem) return;
 
-    const fechar = () => {
-        clearTimeout(temporizadorMensagem);
-        if (mensagem.matches(":popover-open")) mensagem.hidePopover();
-    };
+    const fechar = () => fecharNotificacao(mensagem);
     fechar();
 
     const icone = document.createElement("i");
@@ -58,6 +60,8 @@ function notificarErroFormulario(form, titulo, erro, nomesCampos = {}) {
 
 // Usa a ordem dos campos no formulário também para as regras de negócio.
 function validarFormulario(form, regras = {}) {
+    const anterior = form.closest("dialog")?.querySelector(".mensagem:popover-open");
+    if (anterior) fecharNotificacao(anterior);
     for (const campo of form.elements) {
         if (!campo.willValidate) continue;
         const secao = campo.closest("details:not([open])");

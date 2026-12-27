@@ -11,36 +11,36 @@
     <link rel="stylesheet" href="estilos/relatorios.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous">
 
-    <script src="scripts/config.js"></script>
+    <script defer src="scripts/config.js"></script>
     
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/simple-datatables@10.4.0/dist/style.css" integrity="sha384-CinX6s1UC1GpaQwL9eKshF7JhtC8H2xchDD0dWqlCgZ8t+GCCcjluxCgmsbVpdEh" crossorigin="anonymous">
-    <script src="https://cdn.jsdelivr.net/npm/simple-datatables@10.4.0/dist/umd/simple-datatables.js" integrity="sha384-F5d3rGYO2vNbTW7SOOl6Wr+3cBRilNvqRzamDTBFNoPoxcELsy7oWRzlJCxTU1nY" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/simple-datatables@10.4.0/dist/umd/simple-datatables.js" integrity="sha384-F5d3rGYO2vNbTW7SOOl6Wr+3cBRilNvqRzamDTBFNoPoxcELsy7oWRzlJCxTU1nY" crossorigin="anonymous"></script>
 
-    <script src="lib/jquerry.js"></script>
-    <script src="scripts/notificacoes.js"></script>
-    <script src="scripts/login.js"></script>
-    <script src="scripts/dados.js"></script>
-    <script src="scripts/tabelasInterface.js"></script>
-    <script src="scripts/painelInterface.js"></script>
-    <script src="scripts/interface.js"></script>
-    <script src="scripts/geneticaDados.js"></script>
-    <script src="scripts/composicaoInterface.js"></script>
-    <script src="scripts/cruzamentoInterface.js"></script>
-    <script src="scripts/descendentesInterface.js"></script>
-    <script src="scripts/geneticaInterface.js"></script>
-    <script src="scripts/rebanhoInterface.js"></script>
-    <script src="scripts/vacinacaoDados.js"></script>
-    <script src="scripts/vacinacaoInterface.js"></script>
-    <script src="scripts/relatorioDados.js"></script>
-    <script src="scripts/matrizesDados.js"></script>
-    <script src="scripts/matrizesInterface.js"></script>
-    <script src="scripts/relatorioInterface.js"></script>
-    <script src="scripts/navegacao.js"></script>
+    <script defer src="lib/jquerry.js"></script>
+    <script defer src="scripts/notificacoes.js"></script>
+    <script defer src="scripts/login.js"></script>
+    <script defer src="scripts/dados.js"></script>
+    <script defer src="scripts/tabelasInterface.js"></script>
+    <script defer src="scripts/painelInterface.js"></script>
+    <script defer src="scripts/interface.js"></script>
+    <script defer src="scripts/geneticaDados.js"></script>
+    <script defer src="scripts/composicaoInterface.js"></script>
+    <script defer src="scripts/cruzamentoInterface.js"></script>
+    <script defer src="scripts/descendentesInterface.js"></script>
+    <script defer src="scripts/geneticaInterface.js"></script>
+    <script defer src="scripts/rebanhoInterface.js"></script>
+    <script defer src="scripts/vacinacaoDados.js"></script>
+    <script defer src="scripts/vacinacaoInterface.js"></script>
+    <script defer src="scripts/relatorioDados.js"></script>
+    <script defer src="scripts/matrizesDados.js"></script>
+    <script defer src="scripts/matrizesInterface.js"></script>
+    <script defer src="scripts/relatorioInterface.js"></script>
+    <script defer src="scripts/navegacao.js"></script>
 </head>
 <body>
-    <header>
+    <header inert>
         <div id="cabeçalho">
             <img src="imagens/Logo de Boi Gestor__.png" alt="">
             <div id="titulo">
@@ -113,6 +113,7 @@
     </header>
 
     <main>
+        <p id="carregamentoInicial" role="status">Carregando o rebanho…</p>
         <div id="Estatistica" class="divs dashboard-container">
            <iframe title="BoiGestor" width="600" height="373.5" frameborder="0" allowFullScreen="true"></iframe>
         </div>
@@ -703,7 +704,10 @@
                             <option value="negativa">Não prenha</option>
                         </select>
                     </label>
-                    <label id="campoPrevisaoMatrizes" hidden>Parto previsto (opcional) <input name="partoPrevisto" type="date"></label>
+                    <label id="campoPrevisaoMatrizes" hidden>Parto previsto (opcional)
+                        <input name="partoPrevisto" type="date" aria-describedby="ajudaPrevisaoMatrizes">
+                        <small id="ajudaPrevisaoMatrizes">Sem data informada, a estimativa considera 283 dias a partir da última cobertura ou inseminação do ciclo.</small>
+                    </label>
                     <label id="campoCriasMatrizes" hidden>Quantidade de crias (opcional) <input name="crias" type="number" min="0" step="1"></label>
                     <label>Observação (opcional) <input name="observacao" maxlength="300"></label>
                     <p class="relatorio-mensagem" role="status"></p>
@@ -807,7 +811,7 @@
             <button type="button" id="recarregarVacinacao" hidden>Tentar novamente</button>
             <a id="entrarVacinacao" href="Login/login.html" hidden>Entrar novamente</a>
 
-            <div id="resumoVacinação" aria-label="Resumo das aplicações"></div>
+            <div id="resumoVacinação" aria-label="Resumo das aplicações do rebanho ativo"></div>
 
             <button type="button" id="abrirCadastroVacina" disabled>
                 <i class="fa-regular fa-square-plus" aria-hidden="true"></i> Cadastrar Vacina
@@ -837,7 +841,7 @@
                 <div>
                     <table id="tabelaLotesVacinacao" aria-label="Lotes de vacinação">
                         <thead>
-                            <tr><th>Lote</th><th>Vacina</th><th>Animais</th><th>Doses por animal</th><th>Intervalo</th><th>Aplicadas</th></tr>
+                            <tr><th>Lote</th><th>Vacina</th><th>Animais</th><th>Doses por animal</th><th>Intervalo</th><th>Aplicadas / previstas</th></tr>
                         </thead>
                         <tbody></tbody>
                     </table>

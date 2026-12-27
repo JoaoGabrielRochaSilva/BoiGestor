@@ -43,3 +43,29 @@ main {
     background-color: var(--cor-marca-hover);
     box-shadow: var(--sombra-botao-destaque-hover);
 }
+
+#carregamentoInicial:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--espaco-12);
+    min-height: 40vh;
+    color: var(--cor-marca);
+    font-weight: bold;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    header[inert] + main #carregamentoInicial::before {
+        content: "";
+        width: 1.2em;
+        height: 1.2em;
+        border: 3px solid var(--cor-borda-suave);
+        border-top-color: currentColor;
+        border-radius: 50%;
+        animation: girar-carregamento 1s linear infinite;
+    }
+
+    @keyframes girar-carregamento {
+        to { transform: rotate(1turn); }
+    }
+}
