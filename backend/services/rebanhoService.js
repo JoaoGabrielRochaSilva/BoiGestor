@@ -7,26 +7,11 @@ const usuarioDAO = require("../models/usuarioDAO");
 const vacinacaoDAO = require("../models/vacinacaoDAO");
 const { tipoDeCadastro, finalidadeAnimal } = require("../utils/tipoAnimal");
 const { pesoDaPesagem } = require("../utils/pesagens");
-const { estimar } = require("./cruzamentoService");
-const { naoInformada } = require("../utils/racas");
+const { incluirRacasEstimadas } = require("./cruzamentoService");
 
-// A estimativa serve apenas para consulta. Não substitui a raça declarada na ficha.
 async function listar(usuarioId) {
     const animais = await boiDAO.listar(usuarioId);
-    const semRaca = animais.filter(animal => animal.raca === naoInformada && !animal.composicao &&
-        (animal.paiId || animal.maeId));
-    if (!semRaca.length) return animais;
-
-    const indice = new Map(animais.map(animal => [String(animal._id), animal]));
-    const faltaFamiliar = id => id && !indice.has(id);
-    if (semRaca.some(animal => faltaFamiliar(animal.paiId) || faltaFamiliar(animal.maeId))) {
-        for (const familiar of await geneticaDAO.listar(usuarioId)) indice.set(String(familiar._id), familiar);
-    }
-    const cache = new Map();
-    for (const animal of semRaca) {
-        const racas = estimar(String(animal._id), indice, cache);
-        if (racas.length) animal.racaEstimada = racas.map(item => item.raca).join(" × ");
-    }
+    await incluirRacasEstimadas(animais, () => geneticaDAO.listar(usuarioId));
     return animais;
 }
 

@@ -5,10 +5,12 @@ const usuarioDAO = require("../models/usuarioDAO");
 const matrizDAO = require("../models/matrizDAO");
 const boiDAO = require("../models/boiDAO");
 const geneticaDAO = require("../models/geneticaDAO");
-const { finalidadeAnimal, acompanhaReproducao } = require("../utils/tipoAnimal");
+const { sexoDoTipo } = require("../utils/tipoAnimal");
+const { incluirRacasEstimadas } = require("./cruzamentoService");
 
 async function listar(usuarioId) {
     const familiares = await geneticaDAO.listar(usuarioId);
+    await incluirRacasEstimadas(familiares, () => boiDAO.listarGenealogia(usuarioId));
     return familiares.map(({ _id, ...dados }) => ({ id: _id.toString(), ...dados }));
 }
 
@@ -32,12 +34,6 @@ function sincronizarRaca(dados, original) {
     if (dados.composicao === null && dados.raca === undefined) {
         dados.raca = original?.origem === "externo" ? "" : naoInformada;
     }
-}
-
-function sexoDoTipo(animal) {
-    if (finalidadeAnimal(animal) === "reprodutor") return "Macho";
-    if (acompanhaReproducao(animal) || finalidadeAnimal(animal) === "leite") return "Fêmea";
-    return null;
 }
 
 function invalido(campo, mensagem) {
@@ -184,4 +180,4 @@ async function preservar(animal, usuarioId, session, motivoSaida) {
     }, usuarioId, session);
 }
 
-module.exports = { listar, sincronizarRaca, preparar, preservar, sexoDoTipo, validarArvore, atualizarExterno };
+module.exports = { listar, sincronizarRaca, preparar, preservar, validarArvore, atualizarExterno };

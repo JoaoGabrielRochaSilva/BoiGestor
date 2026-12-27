@@ -886,6 +886,33 @@ test("o catálogo protege a seleção de raças e permite manter identificaçõe
     await requisitar("PUT", rota, { conta, dados: { ...legado, raca: "Outra" }, status: 400 });
 });
 
+test("preserva a estimativa da matriz no relatório e na genealogia após a saída", async () => {
+    const conta = primeiraConta;
+    const cadastrar = async (ID, tipo, dados) => (await requisitar("POST", "/bois", {
+        conta, status: 201, dados: { ...ficha, ID, nome: ID, tipo, ...dados }
+    })).boi;
+    const pai = await cadastrar("QA-Pai", "Reprodutor", { composicao: [{ raca: "Angus", percentual: 100 }] });
+    const mae = await cadastrar("QA-Mãe", "Matriz", { composicao: [{ raca: "Nelore", percentual: 100 }] });
+    const filha = await cadastrar("QA-Filha", "Matriz", { paiId: pai.id, maeId: mae.id });
+    const arquivar = animal => requisitar("DELETE", "/bois/" + animal.id, { conta, dados: { motivoSaida: "outra" } });
+    const conferir = animal => {
+        assert.equal(animal.raca, "Não informada");
+        assert.equal(animal.racaEstimada, "Angus × Nelore");
+    };
+    await arquivar(mae);
+    const rota = "/relatorios/matrizes";
+    const relatorio = await requisitar("GET", rota + "?inicio=" + data + "&fim=" + data, { conta });
+    conferir(relatorio.linhas.find(item => item.id === filha.id));
+    conferir((await requisitar("GET", rota + "/" + filha.id + "?ate=" + data, { conta })).animal);
+    await arquivar(filha);
+    const arquivo = async () => (await requisitar("GET", "/bois/genealogia", { conta })).find(item => item.id === filha.id);
+    conferir(await arquivo());
+    await arquivar(pai);
+    conferir(await arquivo());
+    const outraConta = await requisitar("GET", "/bois/genealogia", { conta: segundaConta });
+    assert.ok(!outraConta.some(item => item.id === filha.id));
+});
+
 test("confirma a senha atual para alterar a conta e invalida as sessões anteriores", async () => {
     const conta = primeiraConta;
     const rota = "/usuarios/" + conta.usuario.id;
