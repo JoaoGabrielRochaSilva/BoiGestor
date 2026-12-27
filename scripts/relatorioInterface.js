@@ -643,9 +643,9 @@ const relatorioInterface = (() => {
             };
             const titulos = { trato: "Trato registrado", leite: "Produção de leite registrada", reprodutor: "Coberturas registradas" };
             const detalhe = modo === "trato"
-                ? [dados.planejado === null ? "" : `Planejado: ${dados.planejado} kg`,
-                    dados.fornecido === null ? "" : `Fornecido: ${dados.fornecido} kg`].filter(Boolean).join(" · ")
-                : `${dados.valor} ${modo === "leite" ? "L" : "coberturas"}`;
+                ? [dados.planejado === null ? "" : `Planejado: ${medida(dados.planejado, "kg")}`,
+                    dados.fornecido === null ? "" : `Fornecido: ${medida(dados.fornecido, "kg")}`].filter(Boolean).join(" · ")
+                : medida(dados.valor, modo === "leite" ? "L" : "coberturas");
             await requisitar("/registros", { dados });
             return { titulo: titulos[modo], descricao: `${alvo} · ${dataExibida(dados.data)} · ${detalhe}.` };
         }, {
@@ -660,9 +660,13 @@ const relatorioInterface = (() => {
         });
     }
 
-    function descreverMetaDieta({ finalidade, meta, dieta }) {
-        const valor = meta === null ? "Sem meta" : `Meta: ${medida(meta, finalidades[finalidade].meta)}`;
-        return `${valor} · ${dieta ? "Dieta: " + dieta : "Sem dieta cadastrada"}`;
+    function descreverMetaDieta({ finalidade, meta, dieta }, lote) {
+        const valor = meta ?? lote?.meta;
+        const alimento = dieta || lote?.dieta;
+        const metaExibida = valor == null ? "Sem meta"
+            : `Meta${meta == null ? " do lote" : ""}: ${medida(valor, finalidades[finalidade].meta)}`;
+        const dietaExibida = alimento ? `Dieta${dieta ? "" : " do lote"}: ${alimento}` : "Sem dieta cadastrada";
+        return `${metaExibida} · ${dietaExibida}`;
     }
 
     function iniciar() {
@@ -716,12 +720,12 @@ const relatorioInterface = (() => {
         perfil.elements.animal.addEventListener("change", atualizarPerfil);
         perfil.addEventListener("submit", evento => salvarFormulario(evento, async campos => {
             const animal = opcoes.animais.find(item => item.id === campos.animal.value);
-            const lote = campos.lote.value ? campos.lote.selectedOptions[0].textContent : "Sem lote";
+            const lote = opcoes.lotes.find(item => item.id === campos.lote.value);
             const dados = { loteId: campos.lote.value || null, meta: numeroOpcional(campos.meta), dieta: campos.dieta.value.trim() };
             await requisitar("/animais/" + encodeURIComponent(animal.id), { dados });
             return {
                 titulo: "Perfil de desempenho atualizado",
-                descricao: `${animal.nome} (#${animal.identificacao}) · ${lote} · ${descreverMetaDieta({ ...dados, finalidade: animal.finalidade })}.`
+                descricao: `${animal.nome} (#${animal.identificacao}) · ${lote?.nome ?? "Sem lote"} · ${descreverMetaDieta({ ...dados, finalidade: animal.finalidade }, lote)}.`
             };
         }, { erro: "Erro ao atualizar o perfil de desempenho" }));
 

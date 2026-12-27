@@ -10,6 +10,7 @@ const { DIA_MS, dataCivil } = require("./relatorioService");
 
 const matrizIndisponivel = { status: 404, mensagem: "Matriz não encontrada ou sem acompanhamento reprodutivo." };
 const loteInvalido = { status: 404, mensagem: "Lote de matrizes não encontrado." };
+const diasGestacaoEstimada = 283;
 const tipos = ["cobertura", "diagnostico", "parto"];
 
 function diaAdiante(data, dias) {
@@ -35,20 +36,29 @@ function eventoPublico(doc) {
 function situacaoDaMatriz(eventos) {
     let situacao = "semRegistros";
     let partoPrevisto = null;
+    let cobertura = null;
     for (const evento of eventos) {
         if (evento.tipo === "parto") {
+            cobertura = null;
             situacao = "partoRegistrado";
             partoPrevisto = null;
         } else if (evento.tipo === "cobertura") {
+            cobertura = evento.data;
             situacao = "aguardandoDiagnostico";
             partoPrevisto = null;
         } else if (evento.resultado === "negativa") {
+            cobertura = null;
             situacao = "naoPrenha";
             partoPrevisto = null;
         } else {
             situacao = "prenhezConfirmada";
             partoPrevisto = evento.parto_previsto ?? partoPrevisto;
         }
+    }
+    // Derivar na leitura permite corrigir a cobertura sem alterar o diagnóstico gravado.
+    if (situacao === "prenhezConfirmada" && !partoPrevisto && cobertura) {
+        const estimativa = diaAdiante(cobertura, diasGestacaoEstimada);
+        if (estimativa >= eventos.at(-1).data) return { situacao, partoPrevisto: estimativa, previsaoEstimada: true };
     }
     return { situacao, partoPrevisto };
 }
@@ -75,7 +85,9 @@ function montarRelatorio(animais, eventos, inicio, fim) {
     const agenda = { inicio: diaAdiante(fim, 1), fim: diaAdiante(fim, 30) };
     const partosPrevistos = linhas.filter(linha =>
         linha.partoPrevisto && linha.partoPrevisto >= agenda.inicio && linha.partoPrevisto <= agenda.fim
-    ).map(({ id, nome, identificacao, partoPrevisto }) => ({ id, nome, identificacao, partoPrevisto }))
+    ).map(({ id, nome, identificacao, partoPrevisto, previsaoEstimada }) => ({
+        id, nome, identificacao, partoPrevisto, ...(previsaoEstimada && { previsaoEstimada })
+    }))
         .sort((a, b) => a.partoPrevisto.localeCompare(b.partoPrevisto) || a.nome.localeCompare(b.nome, "pt-BR"));
     return { linhas, totais, agenda, partosPrevistos };
 }

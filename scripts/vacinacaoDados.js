@@ -10,6 +10,7 @@ const vacinacaoDados = (() => {
     };
     const fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
     let aplicacoesCarregadas;
+    let animaisAtivos;
     let resumo;
 
     // Mantém as datas como dias civis no fuso do navegador.
@@ -50,6 +51,17 @@ const vacinacaoDados = (() => {
         return totais;
     }
 
+    // Só a primeira dose e as sucessoras de doses aplicadas já têm data na agenda.
+    function resumoLote(lote, aplicacoes) {
+        const previstas = lote.animais_ids.length * lote.quantidade_doses;
+        const aplicadas = aplicacoes.filter(dose => dose.data_aplicacao).length;
+        const disponiveis = aplicacoes.filter(estaEmAberto);
+        const aguardando = disponiveis.reduce((total, dose) =>
+            total + Math.max(0, lote.quantidade_doses - dose.numero_dose), 0);
+        const canceladas = previstas - aplicadas - disponiveis.length - aguardando;
+        return { previstas, aplicadas, abertas: disponiveis.length, aguardando, canceladas };
+    }
+
     // Indexa as aplicações para que tabelas, filtros e cards usem a mesma contagem.
     function obterResumo() {
         if (!aplicacoesCarregadas) return null;
@@ -63,7 +75,8 @@ const vacinacaoDados = (() => {
             if (situacao === "Cancelada") continue;
             if (!porAnimal.has(aplicacao.boi_id)) porAnimal.set(aplicacao.boi_id, contarStatus([], data));
             porAnimal.get(aplicacao.boi_id)[situacao]++;
-            totais[situacao]++;
+            // O histórico individual inclui saídas, mas os indicadores representam o rebanho atual.
+            if (animaisAtivos.has(aplicacao.boi_id)) totais[situacao]++;
         }
         resumo = { data, totais, porAnimal };
         return resumo;
@@ -90,6 +103,7 @@ const vacinacaoDados = (() => {
             throw new Error("O servidor retornou dados de vacinação incompletos.");
         }
         aplicacoesCarregadas = aplicacoes;
+        animaisAtivos = new Set(animais.map(animal => animal.id));
         resumo = null;
         return dados;
     }
@@ -114,5 +128,5 @@ const vacinacaoDados = (() => {
         return requisitar(`/aplicacoes/${encodeURIComponent(id)}`, "PATCH", { [campo]: data, fuso });
     }
 
-    return { status, hoje, formatarData, statusDaAplicacao, estaEmAberto, contarStatus, obterResumo, gerarIdCadastro, carregar, cadastrar, editar, excluir, atualizarAplicacao };
+    return { status, hoje, formatarData, statusDaAplicacao, estaEmAberto, contarStatus, resumoLote, obterResumo, gerarIdCadastro, carregar, cadastrar, editar, excluir, atualizarAplicacao };
 })();

@@ -1,0 +1,36 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const { runInNewContext } = require("node:vm");
+
+const script = readFileSync(join(__dirname, "../scripts/vacinacaoDados.js"), "utf8");
+const vacinacao = runInNewContext(script + "\nvacinacaoDados", { requisitarJson: () => dados });
+const lote = { animais_ids: ["lua", "sol"], quantidade_doses: 3 };
+const aplicada = { boi_id: "lua", numero_dose: 1, data_aplicacao: "2026-01-01" };
+const abertas = ["lua", "sol"].map((boi_id, i) => ({
+    boi_id, numero_dose: 2 - i, data_prevista: vacinacao.hoje()
+}));
+const dados = {
+    vacinas: [], lotes: [lote],
+    animais: lote.animais_ids.map(id => ({ id })),
+    aplicacoes: [aplicada, ...abertas]
+};
+
+test("a saída zera os indicadores do rebanho sem apagar o histórico de vacinação", async () => {
+    await vacinacao.carregar();
+    assert.equal(vacinacao.obterResumo().totais["Em dia"], 1);
+    assert.equal(vacinacao.obterResumo().totais["Aplicar hoje"], 2);
+    dados.animais = [];
+    dados.aplicacoes = [aplicada, ...abertas.map(dose => ({ ...dose, cancelada: true }))];
+    await vacinacao.carregar();
+    const { totais, porAnimal } = vacinacao.obterResumo();
+    assert.deepEqual(Object.values(totais), [0, 0, 0, 0]);
+    assert.equal(porAnimal.get("lua")["Em dia"], 1);
+    assert.equal(vacinacao.resumoLote(lote, dados.aplicacoes).canceladas, 5);
+});
+
+test("a agenda distingue doses geradas das que aguardam a anterior", () => {
+    const resumo = vacinacao.resumoLote(lote, [aplicada, ...abertas]);
+    assert.deepEqual({ ...resumo }, { previstas: 6, aplicadas: 1, abertas: 2, aguardando: 3, canceladas: 0 });
+});

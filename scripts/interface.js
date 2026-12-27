@@ -49,13 +49,15 @@ function montarTabelaAnimais(animais) {
         nome.className = "link-vacinacao";
         nome.textContent = animal.nome;
         linha.insertCell().append(nome);
-        linha.insertCell().textContent = animal.raca;
+        linha.insertCell().textContent = racaExibida(animal);
 
         const tipo = document.createElement("span");
         tipo.className = "span-cinza";
         tipo.textContent = animal.tipo;
         linha.insertCell().append(tipo);
-        linha.insertCell().textContent = `${animal.peso} Kg`;
+        const peso = linha.insertCell();
+        peso.textContent = relatorioDados.medida(animal.peso, "kg");
+        peso.dataset.order = animal.peso;
 
         const celula = linha.insertCell();
         if (!resumo) {
@@ -87,7 +89,9 @@ function montarTabelaRebanho(animais) {
         <button type="button" command="show-modal" commandfor="filterAnimais">
             <i class="fa-solid fa-filter"></i> Filtrar
         </button>`;
-    secao.querySelector("p").textContent = `${animais.length} animais no rebanho`;
+    const total = bois.length === 1 ? "1 animal" : `${bois.length} animais`;
+    secao.querySelector("p").textContent = animais.length === bois.length
+        ? total + " no rebanho" : `Exibindo ${animais.length} de ${total}`;
 
     conteudo.append(montarTabelaAnimais(animais));
     // A biblioteca recria as linhas ao ordenar ou paginar a tabela.
@@ -134,11 +138,11 @@ function EditaRemove(id, event) {
     menu.style.top = (event.detail ? event.pageY : origem.bottom + window.scrollY) + "px";
 
     menu.classList.remove("oculto");
+    document.addEventListener("click", fecharMenuAnimal, { capture: true, once: true });
+}
 
-    event.stopPropagation();
-
-
-    document.addEventListener("click", () => menu.classList.add("oculto"), { once: true });
+function fecharMenuAnimal() {
+    document.getElementById("menu-EditaRemove").classList.add("oculto");
 }
 
 let pesoEmEdicao;
@@ -344,12 +348,7 @@ function acompanharDataVacinacao() {
 }
 
 async function iniciarSistema() {
-    const [sessaoValida] = await Promise.all([carregarBois(), carregarResumoVacinacao()]);
-    if (sessaoValida === false) return;
-
-    clicou("Painel");
-    acompanharDataVacinacao();
-
+    redimensionarMenu();
     const nav = document.getElementById('menu-hamburguer');
     const btn = document.getElementById('btnHamburguer');
 
@@ -365,5 +364,9 @@ async function iniciarSistema() {
         if (evento.target.closest("button[data-aba]")) nav.hidePopover();
     });
 
-    redimensionarMenu();
+    const [sessaoValida] = await Promise.all([carregarBois(), carregarResumoVacinacao()]);
+    if (sessaoValida === false) return;
+    if (sessaoValida !== true) throw new Error("Rebanho indisponível");
+    clicou("Painel");
+    acompanharDataVacinacao();
 }

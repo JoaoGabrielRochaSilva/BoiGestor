@@ -1,5 +1,6 @@
 const { ErroAplicacao } = require("../utils/ErroAplicacao");
 const { ObjectId } = require("mongodb");
+const rebanhoService = require("./rebanhoService");
 const boiDAO = require("../models/boiDAO");
 const vacinacaoDAO = require("../models/vacinacaoDAO");
 
@@ -42,11 +43,11 @@ function obterHoje(fuso) {
 async function listar(usuarioId) {
     const [dados, bois] = await Promise.all([
         vacinacaoDAO.listar(usuarioId),
-        boiDAO.listar(usuarioId)
+        rebanhoService.listar(usuarioId)
     ]);
 
-    const animais = bois.map(({ _id, nome, ID, raca, tipo, peso, producao, alimentacao }) => ({
-        id: _id.toString(), nome, ID, raca, tipo, peso, producao, alimentacao
+    const animais = bois.map(({ _id, nome, ID, raca, racaEstimada, tipo, peso, producao, alimentacao }) => ({
+        id: _id.toString(), nome, ID, raca, racaEstimada, tipo, peso, producao, alimentacao
     }));
     const animaisAtivos = new Set(animais.map(boi => boi.id));
     // Inclui pendências antigas de animais que foram removidos antes do cancelamento ser registrado.

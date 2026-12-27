@@ -19,7 +19,7 @@ function montarResumoGeral() {
     const resumo = document.getElementById("visaoGeral");
     const indicadores = [
         ["Total de Animais", "rebanho", "fa-cow", bois.length],
-        ["Peso Médio", "peso", "fa-arrow-trend-up", `${calcPesoMédio()} Kg`],
+        ["Peso Médio", "peso", "fa-arrow-trend-up", relatorioDados.medida(calcPesoMédio(), "kg", 1)],
         ["Vacinas em Dia", "vacina", "fa-syringe", contVacinacao("Em dia") ?? "—"],
         ["Alertas", "alerta", "fa-triangle-exclamation", contVacinaAlerta() ?? "—"]
     ];

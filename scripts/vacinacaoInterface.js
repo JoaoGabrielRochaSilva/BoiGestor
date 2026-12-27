@@ -73,7 +73,7 @@ const vacinacaoInterface = (() => {
 
     // Reaproveita o efeito dos cards originais ao abrir a aba.
     function mostrarCards(animar) {
-        const totais = vacinacaoDados.contarStatus(dados.aplicacoes, dataExibida);
+        const totais = vacinacaoDados.obterResumo().totais;
         const cards = Object.entries(vacinacaoDados.status).map(([status, estilo]) => {
             const card = criarElemento("div");
             const simbolo = criarElemento("p");
@@ -117,8 +117,7 @@ const vacinacaoInterface = (() => {
         const grupos = agruparAplicacoes("lote_vacinacao_id");
         const linhas = dados.lotes.filter(lote => lote.ativo !== false).map(lote => {
             const aplicacoes = grupos.get(lote._id) || [];
-            const aplicadas = aplicacoes.filter(aplicacao => aplicacao.data_aplicacao).length;
-            const total = lote.animais_ids.length * lote.quantidade_doses;
+            const { aplicadas, previstas } = vacinacaoDados.resumoLote(lote, aplicacoes);
             const botao = criarBotaoCadastro(lote.nome);
 
             const linha = criarLinha(
@@ -127,7 +126,7 @@ const vacinacaoInterface = (() => {
                 lote.animais_ids.length.toString(),
                 lote.quantidade_doses.toString(),
                 lote.intervalo_dias ? `${lote.intervalo_dias} dias` : "—",
-                `${aplicadas} de ${total}`
+                `${aplicadas} de ${previstas}`
             );
             linha.dataset.loteId = lote._id;
             return linha;
@@ -171,7 +170,7 @@ const vacinacaoInterface = (() => {
                 filtros.append(botao);
             }
 
-            const linha = criarLinha(nome, boi.raca || "—", boi.tipo || "—", filtros, vacinacaoDados.formatarData(proxima?.data_prevista));
+            const linha = criarLinha(nome, racaExibida(boi) || "—", boi.tipo || "—", filtros, vacinacaoDados.formatarData(proxima?.data_prevista));
             linha.dataset.boiId = boi.id;
             linha.lastElementChild.dataset.order = proxima?.data_prevista || "";
             return linha;
@@ -237,7 +236,17 @@ const vacinacaoInterface = (() => {
 
         elemento("tituloDetalhesVacinacao").textContent = titulo ? `Aplicações de ${titulo}` : "Aplicações";
         const quantidade = `${aplicacoes.length} ${aplicacoes.length === 1 ? "aplicação" : "aplicações"}`;
-        elemento("resumoDetalhesVacinacao").textContent = detalhes.status ? `${detalhes.status} · ${quantidade}` : quantidade;
+        const resumo = elemento("resumoDetalhesVacinacao");
+        if (detalhes.loteId) {
+            const doses = vacinacaoDados.resumoLote(lotes.get(detalhes.loteId), aplicacoes);
+            resumo.textContent = [
+                `Previstas: ${doses.previstas}`, `Aplicadas: ${doses.aplicadas}`,
+                `Em aberto: ${doses.abertas}`, `Aguardando dose anterior: ${doses.aguardando}`,
+                doses.canceladas ? `Canceladas: ${doses.canceladas}` : ""
+            ].filter(Boolean).join(" · ") + ". A próxima dose entra na tabela após a confirmação da anterior.";
+        } else {
+            resumo.textContent = detalhes.status ? `${detalhes.status} · ${quantidade}` : quantidade;
+        }
         preencherTabela("tabelaDetalhesVacinacao", linhas, "Nenhuma aplicação encontrada.", manterPagina);
     }
 
@@ -451,9 +460,11 @@ const vacinacaoInterface = (() => {
                 for (const id of paineis) elemento(id).hidden = false;
                 renderizar(animar);
                 leituraDisponivel = true;
-                orientacao.textContent = !dados.vacinas.some(vacina => vacina.ativo !== false) || !dados.animais.length
-                    ? "Cadastre uma vacina e tenha pelo menos um animal para criar um lote."
-                    : "";
+                orientacao.textContent = !dados.animais.length
+                    ? "Sem animais ativos. O histórico de vacinação permanece disponível."
+                    : !dados.vacinas.some(vacina => vacina.ativo !== false)
+                        ? "Cadastre uma vacina para criar um lote."
+                        : "Os totais consideram apenas os animais ativos.";
             } catch (erro) {
                 orientacao.textContent = "";
                 if (erro.status === 401) {
@@ -594,7 +605,9 @@ const vacinacaoInterface = (() => {
 
             const quantidade = animaisIds.length === 1 ? "1 animal" : `${animaisIds.length} animais`;
             const vacina = formulario.elements.vacina_id.selectedOptions[0].textContent;
-            const agendamento = `${vacina} · ${quantidade} · ${campos.quantidade_doses} dose(s) · primeira dose em ${vacinacaoDados.formatarData(campos.data_primeira_dose)}.`;
+            const doses = campos.quantidade_doses === 1 ? "1 dose" : `${campos.quantidade_doses} doses`;
+            const primeira = vacinacaoDados.formatarData(campos.data_primeira_dose);
+            const agendamento = `${vacina} · ${quantidade} · ${doses} por animal · primeira dose em ${primeira}.`;
             if (edicaoId) {
                 await vacinacaoDados.editar("lotes", edicaoId, campos);
                 return {
