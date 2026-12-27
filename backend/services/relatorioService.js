@@ -201,4 +201,4 @@ function montarRelatorio({ animais, lotes, finalidade, pesagens, registros, deta
     };
 }
 
-module.exports = { FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas, incluirCoberturas };
+module.exports = { calcularIndicador, FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas, incluirCoberturas };

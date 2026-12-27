@@ -17,6 +17,18 @@ function listar(usuarioId, matrizes, ate, session) {
     return eventos().find(filtro, { session }).sort({ data: 1, _id: 1 }).toArray();
 }
 
+function temEvento(id, usuarioId, session, ate) {
+    const filtro = { usuario_id: usuarioId, $or: [{ matriz_id: id }, { reprodutor_id: id }] };
+    if (ate) filtro.data = { $lte: ate };
+    return eventos().findOne(filtro,
+        { session, projection: { _id: 1 } });
+}
+
+function listarPartos(usuarioId, ate) {
+    return eventos().find({ usuario_id: usuarioId, tipo: "parto", data: { $lte: ate } },
+        { projection: { matriz_id: 1, data: 1 } }).sort({ data: 1 }).toArray();
+}
+
 function listarCoberturas(usuarioId, reprodutores, inicio, fim) {
     return eventos().aggregate([
         { $match: {
@@ -33,4 +45,4 @@ function salvar(registro, id, session) {
     return eventos().updateOne({ _id: id, usuario_id, matriz_id }, { $set: campos }, { session });
 }
 
-module.exports = { prepararColecao, listar, listarCoberturas, salvar };
+module.exports = { prepararColecao, listar, temEvento, listarPartos, listarCoberturas, salvar };

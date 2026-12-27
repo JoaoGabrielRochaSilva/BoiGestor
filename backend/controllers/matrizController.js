@@ -2,6 +2,7 @@ const { ObjectId } = require("mongodb");
 const { responderErro } = require("../middlewares/erros");
 const { dataCivilNoFuso } = require("../utils/pesagens");
 const { dataCivil, DIA_MS } = require("../services/relatorioService");
+const { validarExterno } = require("../services/validacaoGenealogia");
 const matrizService = require("../services/matrizService");
 
 function idValido(id) {
@@ -84,10 +85,17 @@ function validarEvento(corpo, hoje) {
         tipo, data, metodo: null, resultado: null, parto_previsto: null, crias: null,
         reprodutor_id: null, observacao: observacao.trim()
     };
+    let doador;
+    if (corpo.doadorExterno != null) {
+        doador = validarExterno(corpo.doadorExterno);
+        if (tipo !== "cobertura" || metodo !== "inseminacao" || reprodutorId != null || !doador || doador.erro) {
+            return { erro: doador?.erro || "Confira os dados do doador externo.", campo: "reprodutor" };
+        }
+    }
     if (tipo === "cobertura") {
         if (!["cobertura", "inseminacao"].includes(metodo)) return { erro: "Selecione cobertura ou inseminação.", campo: "metodo" };
-        if (reprodutorId != null && (metodo !== "cobertura" || !idValido(reprodutorId))) {
-            return { erro: "Selecione um reprodutor válido para a cobertura.", campo: "reprodutorId" };
+        if (reprodutorId != null && !idValido(reprodutorId)) {
+            return { erro: "Selecione um reprodutor ou doador válido.", campo: "reprodutorId" };
         }
         campos.metodo = metodo;
         if (reprodutorId != null) campos.reprodutor_id = new ObjectId(reprodutorId);
@@ -104,7 +112,7 @@ function validarEvento(corpo, hoje) {
         }
         campos.crias = crias ?? null;
     }
-    return { campos };
+    return { campos, doador };
 }
 
 async function salvarEvento(req, res) {
@@ -113,10 +121,11 @@ async function salvarEvento(req, res) {
         return responderErro(res, 400, "Confira a identificação da matriz e do lançamento.");
     }
     const corpo = req.body ?? {};
-    const { campos, erro, campo } = validarEvento(corpo, hojeNoFuso(corpo.fuso));
+    const { campos, erro, campo, doador } = validarEvento(corpo, hojeNoFuso(corpo.fuso));
     if (erro) return responderErro(res, 400, erro, campo);
 
-    const resultado = await matrizService.salvarEvento(req.usuarioId, id, campos, eventoId && new ObjectId(eventoId));
+    const resultado = await matrizService.salvarEvento(req.usuarioId, id, campos,
+        eventoId && new ObjectId(eventoId), corpo.confirmarParentesco === true, doador);
     if (resultado.mensagem) return responder(res, resultado);
     return res.status(eventoId ? 200 : 201).json({
         success: true, message: "Lançamento reprodutivo salvo com sucesso.", evento: resultado.evento
