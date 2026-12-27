@@ -10,6 +10,26 @@ async function listar(usuarioId) {
     return getDB().collection("bois").find(filtroUsuario(usuarioId)).toArray();
 }
 
+function listarGenealogia(usuarioId, session) {
+    const projection = {
+        tipo: 1, sexo: 1, nascimento: 1, paiId: 1, maeId: 1, nome: 1, ID: 1,
+        acompanhar_reproducao: 1, composicao: 1, precisaoNascimento: 1, desmama: 1
+    };
+    return getDB().collection("bois").find(filtroUsuario(usuarioId), { session, projection }).toArray();
+}
+
+function nascimentosPorMae(maeId, usuarioId) {
+    return getDB().collection("bois").find({ ...filtroUsuario(usuarioId), maeId },
+        { projection: { nascimento: 1 } }).toArray();
+}
+
+function temFilhos(id, usuarioId, session) {
+    return getDB().collection("bois").findOne(
+        { ...filtroUsuario(usuarioId), $or: [{ paiId: id }, { maeId: id }] },
+        { session, projection: { _id: 1 } }
+    );
+}
+
 async function buscarPorId(id, usuarioId, session) {
     return getDB().collection("bois").findOne(
         { _id: new ObjectId(id), ...filtroUsuario(usuarioId) },
@@ -75,6 +95,9 @@ async function remover(id, usuarioId, session) {
 
 module.exports = {
     listar,
+    listarGenealogia,
+    nascimentosPorMae,
+    temFilhos,
     buscarPorId,
     buscarPorIds,
     buscarPorIDAnimal,

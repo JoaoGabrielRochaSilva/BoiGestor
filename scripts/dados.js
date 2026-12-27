@@ -80,16 +80,6 @@ function validarID(id) {
     return false;
 }
 
-//Formata o texto dos inputs (Raça e Tipo)
-function formatarTexto(texto) {
-    return texto
-        .trim()
-        .toLowerCase()
-        .split(/\s+/)
-        .map(palavra => palavra.charAt(0).toUpperCase() + palavra.slice(1))
-        .join(" ");
-}
-
 function cadastrarAnimal(dados) {
     return requisitarJson("/bois", { metodo: "POST", dados, mensagem: "Não foi possível salvar o animal." });
 }
@@ -100,9 +90,9 @@ function atualizarAnimal(id, dados) {
     });
 }
 
-function excluirAnimal(id) {
+function excluirAnimal(id, motivoSaida) {
     return requisitarJson("/bois/" + encodeURIComponent(id), {
-        metodo: "DELETE", mensagem: "Não foi possível remover o animal."
+        metodo: "DELETE", dados: { motivoSaida }, mensagem: "Não foi possível remover o animal."
     });
 }
 

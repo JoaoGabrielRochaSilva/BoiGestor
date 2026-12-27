@@ -1,6 +1,7 @@
 const { responderErro, registrarFalha } = require("../middlewares/erros");
 const { ObjectId } = require("mongodb");
 
+const { validarGenealogia, dataAteHoje } = require("../services/validacaoGenealogia");
 const rebanhoService = require("../services/rebanhoService");
 const { tipoDeCadastro, finalidadeAnimal } = require("../utils/tipoAnimal");
 const { dataCivilNoFuso } = require("../utils/pesagens");
@@ -30,8 +31,27 @@ function validarAnimal(corpo, { exigirPeso = true } = {}) {
         return { erro: "Habilite o acompanhamento reprodutivo na ficha de uma leiteira." };
     }
 
+    const genealogia = {};
+    const falha = validarGenealogia(corpo, genealogia);
+    if (falha) return falha;
+    const { procedencia, desmama } = corpo;
+    if (procedencia !== undefined && ![null, "nascido", "adquirido"].includes(procedencia)) {
+        return { erro: "Selecione uma procedência válida.", campo: "procedencia" };
+    }
+    if (desmama != null) {
+        if (!dataAteHoje(desmama.data, corpo.fuso)) {
+            return { erro: "Informe uma data de desmama válida até hoje.", campo: "dataDesmama" };
+        }
+        if (!Number.isFinite(desmama.peso) || desmama.peso <= 0) {
+            return { erro: "Informe o peso na desmama em kg, maior que zero.", campo: "pesoDesmama" };
+        }
+    }
+
     return {
         campos: {
+            ...genealogia,
+            ...(procedencia !== undefined ? { procedencia } : {}),
+            ...(desmama !== undefined ? { desmama: desmama && { data: desmama.data, peso: desmama.peso } } : {}),
             nome: nome.trim(),
             ID: String(ID).trim(),
             raca: raca.trim(),
@@ -121,7 +141,11 @@ async function remover(req, res) {
         const { id } = req.params;
         if (!ObjectId.isValid(id)) return responderErro(res, 400, "ID do animal inválido.");
 
-        const removido = await rebanhoService.remover(new ObjectId(id), req.usuarioId);
+        const motivo = req.body?.motivoSaida;
+        if (motivo !== undefined && !["venda", "morte", "outra"].includes(motivo)) {
+            return responderErro(res, 400, "Selecione o motivo da saída.", "motivoSaida");
+        }
+        const removido = await rebanhoService.remover(new ObjectId(id), req.usuarioId, motivo);
         if (!removido) return responderErro(res, 404, "Animal não encontrado.");
         return res.status(200).json({ success: true, message: "Animal removido com sucesso!" });
     } catch (erro) {

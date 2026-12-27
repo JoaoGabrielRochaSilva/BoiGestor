@@ -1,4 +1,6 @@
 const { executarTransacao } = require("../config/database");
+const geneticaService = require("./geneticaService");
+const geneticaDAO = require("../models/geneticaDAO");
 const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
 const usuarioDAO = require("../models/usuarioDAO");
@@ -20,7 +22,12 @@ function cadastrar(campos, data, usuarioId) {
         const existente = await boiDAO.buscarPorIDAnimal(campos.ID, usuarioId, session);
         if (existente) return identificacaoDuplicada(campos.ID);
 
-        const boi = await boiDAO.cadastrar({ ...campos, usuario_id: usuarioId }, session);
+        const familia = await geneticaService.preparar(campos, null, usuarioId, session);
+        if (familia.mensagem) return familia;
+        const erroRaca = geneticaService.sincronizarRaca(familia.dados);
+        if (erroRaca) return erroRaca;
+        for (const externo of familia.externos) await geneticaDAO.cadastrar(externo, usuarioId, session);
+        const boi = await boiDAO.cadastrar({ ...familia.dados, usuario_id: usuarioId }, session);
         await historicoDAO.registrar({
             boi_id: boi._id.toString(),
             usuario_id: usuarioId,
@@ -54,20 +61,39 @@ function atualizar(id, campos, referenciaPeso, usuarioId) {
         const original = await boiDAO.buscarPorId(id, usuarioId, session);
         if (!original) return animalIndisponivel;
 
-        // Um cadastro legado pode manter o tipo até o usuário escolher outro.
-        const tipo = campos.tipo === original.tipo ? original.tipo : tipoDeCadastro(campos.tipo);
-        if (!tipo) return { status: 400, mensagem: "Selecione Engorda, Leiteira, Reprodutor ou Matriz.", campo: "tipo" };
-        const dados = { ...campos, tipo };
-        if (finalidadeAnimal(original) !== finalidadeAnimal(dados)) dados.relatorio = null;
-        if (original.acompanhar_reproducao === true && finalidadeAnimal(dados) !== "leite") {
-            dados.acompanhar_reproducao = false;
+        const dados = { ...campos };
+        const erroRaca = geneticaService.sincronizarRaca(dados, original);
+        if (erroRaca) return erroRaca;
+        // A edição genética não envia nem regrava os campos de manejo da ficha.
+        if (campos.tipo !== undefined) {
+            const tipo = campos.tipo === original.tipo ? original.tipo : tipoDeCadastro(campos.tipo);
+            if (!tipo) return { status: 400, mensagem: "Selecione Engorda, Leiteira, Reprodutor ou Matriz.", campo: "tipo" };
+            dados.tipo = tipo;
+            if (finalidadeAnimal(original) !== finalidadeAnimal(dados)) dados.relatorio = null;
+            if (original.acompanhar_reproducao === true && finalidadeAnimal(dados) !== "leite") {
+                dados.acompanhar_reproducao = false;
+            }
         }
 
-        if (String(original.ID) !== dados.ID) {
+        const mudouGenealogia = ["sexo", "nascimento", "paiId", "maeId", "tipo", "precisaoNascimento",
+            "filiacaoPai", "filiacaoMae", "desmama"].some(campo =>
+            campo in dados && (dados[campo] ?? null) !== (original[campo] ?? null));
+        const mudouId = dados.ID !== undefined && String(original.ID) !== dados.ID;
+        if (mudouId || mudouGenealogia) {
             const conta = await usuarioDAO.reservarEdicaoDoRebanho(usuarioId, session);
             if (!conta.matchedCount) return contaIndisponivel;
+        }
+        if (mudouId) {
             const existente = await boiDAO.buscarPorIDAnimal(dados.ID, usuarioId, session);
             if (existente) return identificacaoDuplicada(dados.ID);
+        }
+
+        let externos = [];
+        if (mudouGenealogia) {
+            const familia = await geneticaService.preparar(dados, original, usuarioId, session);
+            if (familia.mensagem) return familia;
+            Object.assign(dados, familia.dados);
+            externos = familia.externos;
         }
 
         if (dados.peso !== undefined) {
@@ -75,6 +101,7 @@ function atualizar(id, campos, referenciaPeso, usuarioId) {
             if (erro) return erro;
         }
 
+        for (const externo of externos) await geneticaDAO.cadastrar(externo, usuarioId, session);
         const alteracao = await boiDAO.atualizar(original._id, usuarioId, dados, session);
         if (!alteracao.matchedCount) return animalIndisponivel;
         const boi = { ...original, ...dados };
@@ -94,8 +121,13 @@ function atualizar(id, campos, referenciaPeso, usuarioId) {
     });
 }
 
-function remover(id, usuarioId) {
+function remover(id, usuarioId, motivo) {
     return executarTransacao(async session => {
+        const conta = await usuarioDAO.reservarEdicaoDoRebanho(usuarioId, session);
+        if (!conta.matchedCount) return false;
+        const animal = await boiDAO.buscarPorId(id, usuarioId, session);
+        if (!animal) return false;
+        await geneticaService.preservar(animal, usuarioId, session, motivo);
         const resultado = await boiDAO.remover(id, usuarioId, session);
         if (!resultado.deletedCount) return false;
 

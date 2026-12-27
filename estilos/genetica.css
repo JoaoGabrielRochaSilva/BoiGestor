@@ -1,0 +1,479 @@
+.familia-animal {
+    width: 100%;
+    margin: var(--espaco-12) 0 var(--espaco-20);
+    padding: var(--espaco-12);
+    background: var(--cor-fundo);
+    border-radius: var(--raio-12);
+}
+
+.campos-genetica > div > label {
+    display: block;
+    margin-bottom: var(--espaco-12);
+}
+
+#novoDoadorMatrizes {
+    margin-top: var(--espaco-16);
+    grid-column: 1 / -1;
+}
+
+#consultaGenetica dl {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--espaco-12);
+    margin-block: var(--espaco-16);
+    overflow-wrap: anywhere;
+    font-size: .95rem;
+}
+
+#consultaGenetica dt {
+    font-weight: bold;
+    color: var(--cor-marca);
+}
+
+#consultaGenetica dd {
+    margin: 0;
+}
+
+.previa-cria .composicao-resumo {
+    background: var(--cor-superficie);
+    font-size: .9rem;
+}
+
+.familia-animal summary {
+    cursor: pointer;
+    font-size: .95rem;
+    font-weight: bold;
+    color: var(--cor-marca);
+}
+
+.campos-genetica:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--espaco-12);
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    color: var(--cor-texto-relatorio);
+    font-size: .9rem;
+    font-weight: 550;
+}
+
+.familia-animal .campos-genetica {
+    margin-top: var(--espaco-16);
+}
+
+fieldset.campos-genetica,
+.campos-genetica legend {
+    margin-bottom: var(--espaco-12);
+}
+
+.campos-genetica :is(input, select) {
+    display: block;
+    min-width: 0;
+    width: 100%;
+    height: 42px;
+    margin: var(--espaco-6) 0 0;
+    padding: 0 var(--espaco-10);
+    border: 1px solid var(--cor-borda-controle);
+    border-radius: var(--raio-10);
+    background: var(--cor-superficie);
+    font: 400 .95rem Arial, sans-serif;
+}
+
+.campos-genetica :is(input, select):focus {
+    outline: 2px solid var(--cor-marca);
+}
+
+.genetica-painel {
+    margin-top: var(--espaco-24);
+    padding: var(--espaco-24);
+    border-radius: var(--raio-16);
+    box-shadow: var(--sombra-card);
+    color: var(--cor-texto-relatorio);
+    background: var(--cor-superficie);
+}
+
+.genetica-painel p {
+    margin-top: var(--espaco-12);
+    color: var(--cor-texto-secundario);
+    font-size: .9rem;
+}
+
+.genetica-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espaco-12);
+    align-items: center;
+    margin-top: var(--espaco-20);
+    padding-top: var(--espaco-16);
+    border-top: 1px solid var(--cor-borda-relatorio);
+}
+
+.genetica-painel h3 {
+    margin-right: auto;
+    font-size: 1.05rem;
+}
+
+#editarGenetica, #geracoesGenetica, .sugerir-pai {
+    padding: var(--espaco-10) var(--espaco-12);
+    background: var(--cor-fundo-relatorio-positivo);
+    color: var(--cor-marca);
+    font-weight: bold;
+    border: 0;
+    border-radius: var(--raio-10);
+    cursor: pointer;
+}
+
+#editarGenetica {
+    color: var(--cor-superficie);
+    background: var(--cor-marca);
+}
+
+#arvoreGenetica {
+    padding: var(--espaco-20) 0 var(--espaco-24);
+}
+
+.genetica-ramos, .genetica-avos, .genetica-crias {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--espaco-12);
+}
+
+.genetica-cartao {
+    display: grid;
+    align-content: center;
+    gap: var(--espaco-5);
+    padding: var(--espaco-12);
+    width: 100%;
+    min-width: 0;
+    text-align: center;
+    font: inherit;
+    font-size: .95rem;
+    overflow-wrap: anywhere;
+    background: var(--cor-superficie);
+    border: 1px solid var(--cor-polegar-rolagem);
+    border-radius: var(--raio-12);
+    color: var(--cor-texto-relatorio);
+}
+
+.genetica-cartao small {
+    font-weight: bold;
+    color: var(--cor-marca);
+}
+
+.genetica-cartao span {
+    font-size: .85rem;
+    color: var(--cor-texto-secundario);
+}
+
+.genetica-cartao.desconhecido {
+    border: 1px dashed var(--cor-borda-controle);
+    background: var(--cor-fundo);
+}
+
+button.genetica-cartao:hover, button.genetica-cartao:focus-visible {
+    cursor: pointer;
+    background: var(--cor-fundo-relatorio-positivo);
+    border-color: var(--cor-marca);
+}
+
+.genetica-ramo > .genetica-cartao, .genetica-cartao.principal {
+    max-width: 320px;
+    margin: auto;
+}
+
+.genetica-cartao.principal {
+    background: var(--cor-fundo-relatorio-positivo);
+    border: 2px solid var(--cor-marca);
+}
+
+/* Une cada par ao centro do cartão da geração seguinte. */
+.genetica-ramos, .genetica-avos {
+    position: relative;
+    padding-bottom: 32px;
+}
+
+:is(.genetica-ramos, .genetica-avos)::before,
+:is(.genetica-ramos, .genetica-avos)::after {
+    content: "";
+    position: absolute;
+    bottom: 16px;
+    left: calc(25% - 3px);
+    right: calc(25% - 3px);
+    height: 15px;
+    border: 1px solid var(--cor-polegar-rolagem);
+    border-top: none;
+}
+
+:is(.genetica-ramos, .genetica-avos)::after {
+    left: 50%;
+    right: auto;
+    bottom: 0;
+    height: 16px;
+    border-width: 0 0 0 1px;
+}
+
+.genetica-ramo {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+
+.genetica-ramo > .genetica-cartao {
+    flex: 1;
+}
+
+.genetica-crias {
+    margin-top: var(--espaco-12);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+
+@media (max-width: 700px) {
+    .genetica-painel {
+        padding: var(--espaco-12);
+    }
+
+    .campos-genetica:not([hidden]), .genetica-avos {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .genetica-avos {
+        padding-bottom: 16px;
+    }
+
+    .genetica-avos::before {
+        display: none;
+    }
+
+    .genetica-cartao {
+        padding: var(--espaco-8);
+    }
+
+    .genetica-acoes h3 {
+        width: 100%;
+    }
+}
+
+/* Planejamento de cruzamentos e edição da composição racial. */
+.genetica-secoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espaco-8);
+    margin-top: var(--espaco-20);
+}
+
+.genetica-secoes button, .genetica-primario, .composicao-editor button {
+    padding: var(--espaco-10) var(--espaco-12);
+    font-size: .875rem;
+    font-weight: 600;
+    border: 1px solid var(--cor-borda-relatorio);
+    border-radius: var(--raio-10);
+    color: var(--cor-marca);
+    background: var(--cor-superficie);
+    cursor: pointer;
+}
+
+.genetica-secoes button[aria-pressed="true"], .genetica-primario {
+    background: var(--cor-marca);
+    border-color: var(--cor-marca);
+    color: var(--cor-superficie);
+}
+
+.genetica-primario, .genetica-painel form {
+    margin-top: var(--espaco-16);
+}
+
+.genetica-primario:disabled, .composicao-editor button:disabled {
+    opacity: .55;
+    cursor: default;
+}
+
+.genetica-primario:hover:not(:disabled) {
+    background: var(--cor-acao-formulario-hover);
+}
+
+.genetica-secoes button[aria-pressed="false"]:hover, .composicao-editor button:hover:not(:disabled) {
+    background: var(--cor-fundo-relatorio-positivo);
+}
+
+.composicao-editor {
+    grid-column: 1 / -1;
+    margin-top: var(--espaco-12);
+    padding: var(--espaco-12);
+    min-width: 0;
+    border: 1px solid var(--cor-borda-relatorio);
+    border-radius: var(--raio-10);
+    color: var(--cor-texto-relatorio);
+}
+
+#formCalculadora .composicao-editor {
+    grid-column: auto;
+}
+
+.composicao-editor legend {
+    font-size: .9rem;
+    font-weight: 600;
+    padding: 0 var(--espaco-5);
+}
+
+.composicao-editor small {
+    display: block;
+    margin-top: var(--espaco-8);
+    font-size: .8rem;
+    color: var(--cor-texto-secundario);
+    font-weight: 400;
+}
+
+.composicao-linha {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(82px, 32%) auto;
+    gap: var(--espaco-6);
+    margin-bottom: var(--espaco-8);
+}
+
+.composicao-linha :is(input, select) {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    margin: 0;
+    border: 1px solid var(--cor-borda-controle);
+    border-radius: var(--raio-8);
+    padding: var(--espaco-8);
+    background: var(--cor-superficie);
+    font-size: .9rem;
+}
+
+.composicao-linha button {
+    color: var(--cor-perigo-vacinacao);
+    font-size: 1.2rem;
+    padding: 0 var(--espaco-12);
+}
+
+.composicao-resumo {
+    padding: var(--espaco-16);
+    margin: var(--espaco-16) 0;
+    border-radius: var(--raio-12);
+    background: var(--cor-fundo);
+}
+
+.composicao-barra {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(72px, auto);
+    align-items: center;
+    gap: var(--espaco-12);
+    margin-top: var(--espaco-12);
+    font-size: .9rem;
+    overflow-wrap: anywhere;
+}
+
+.composicao-barra progress {
+    width: 100%;
+    accent-color: var(--cor-marca);
+}
+
+.composicao-barra progress.incerta {
+    accent-color: var(--cor-rotulo-campo);
+}
+
+.composicao-barra strong {
+    text-align: right;
+}
+
+.genetica-alerta {
+    margin-top: var(--espaco-12);
+    border-radius: var(--raio-10);
+    padding: var(--espaco-12);
+    font-size: .9rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    background: var(--cor-fundo-reproducao-atencao);
+    color: var(--cor-texto-reproducao-atencao);
+}
+
+.genetica-alerta[data-situacao="parentes"] {
+    background: var(--cor-fundo-reproducao-negativo);
+    color: var(--cor-texto-reproducao-negativo);
+}
+
+.genetica-alerta[data-situacao="semVinculo"] {
+    background: var(--cor-fundo-relatorio-positivo);
+    color: var(--cor-texto-reproducao-positivo);
+}
+
+#Relatório #confirmacaoCruzamento {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+}
+
+#Relatório #confirmacaoCruzamento input {
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    accent-color: var(--cor-marca);
+}
+
+@media (max-width: 550px) {
+    .composicao-barra {
+        grid-template-columns: 1fr auto;
+        gap: var(--espaco-4);
+    }
+
+    .composicao-barra progress {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
+}
+
+/* Uma única entrada de raça, compartilhada pelas fichas e pela edição genética. */
+dialog form > .composicao-editor {
+    width: 100%;
+    margin-top: var(--espaco-12);
+}
+
+.composicao-editor small[hidden] {
+    display: none;
+}
+
+.composicao-editor small:not(:last-child) {
+    margin: 0 0 var(--espaco-8);
+}
+
+.composicao-linha:has(button[hidden]) {
+    grid-template-columns: minmax(0, 1fr) minmax(82px, 30%);
+}
+
+.composicao-linha input[type="number"] {
+    padding-inline: var(--espaco-6);
+}
+
+#editarDadosGeneticos .familia-animal > .campos-genetica:first-child {
+    margin-top: 0;
+}
+
+#editarDadosGeneticos > p {
+    color: var(--cor-texto-secundario);
+    overflow-wrap: anywhere;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+    #Genética > :is(h1, h2, .genetica-secoes, .genetica-painel:not([hidden])),
+    #Genética :is(.genetica-ramos, .genetica-cartao.principal, .genetica-crias,
+        .genetica-alerta, .composicao-resumo, .coeficiente-genetica, .descendentes-tabela),
+    .composicao-editor .composicao-linha {
+        animation: aparecer-conteudo var(--transicao-300) ease-out backwards;
+    }
+
+    #Genética > .genetica-secoes,
+    #Genética :is(.genetica-cartao.principal, .coeficiente-genetica) {
+        animation-delay: 55ms;
+    }
+
+    #Genética > .genetica-painel:not([hidden]),
+    #Genética .genetica-crias {
+        animation-delay: 110ms;
+    }
+
+    .genetica-secoes button, button.genetica-cartao {
+        transition: background-color var(--transicao-200), color var(--transicao-200), border-color var(--transicao-200);
+    }
+}

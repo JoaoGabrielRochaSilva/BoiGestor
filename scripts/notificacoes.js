@@ -59,11 +59,14 @@ function notificarErroFormulario(form, titulo, erro, nomesCampos = {}) {
 // Usa a ordem dos campos no formulário também para as regras de negócio.
 function validarFormulario(form, regras = {}) {
     for (const campo of form.elements) {
-        if (!campo.willValidate || !campo.getClientRects().length) continue;
+        if (!campo.willValidate) continue;
+        const secao = campo.closest("details:not([open])");
+        if (!campo.getClientRects().length && (!secao || campo.closest("[hidden]"))) continue;
         const regra = Object.hasOwn(regras, campo.name) ? regras[campo.name] : undefined;
         const mensagem = campo.validationMessage ||
             (campo.required && !campo.value.trim() ? "Preencha este campo." : regra?.(campo));
         if (!mensagem) continue;
+        if (secao) secao.open = true;
         notificarErroFormulario(form, "Confira os dados", { message: mensagem, campo: campo.name });
         return false;
     }

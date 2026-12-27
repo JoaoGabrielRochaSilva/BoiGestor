@@ -118,7 +118,7 @@ const relatorioInterface = (() => {
                 if (controle.signal.aborted) return;
                 matrizesInterface.renderizar(resultado, filtros, dados);
                 mensagem.textContent = "";
-                return;
+                return true;
             }
 
             if (atualizarOpcoes || !opcoesCarregadas) {
@@ -597,7 +597,12 @@ const relatorioInterface = (() => {
             dialog.close();
             notificarTexto(confirmacao.titulo, confirmacao.descricao, "sucesso");
             await carregar({ atualizarOpcoes: true, alteracaoSalva: confirmacao });
+            if (QualAba() === "Relatório" && !document.querySelector("dialog[open]")) confirmacao.aposSalvar?.();
         } catch (erro) {
+            if (erro.campo === "confirmarParentesco") {
+                cruzamentoInterface.limparAlerta();
+                cruzamentoInterface.conferirCobertura(form);
+            }
             sinalizarErro(tituloErro, erro, dialog);
         } finally {
             mensagem.textContent = "";
@@ -744,12 +749,21 @@ const relatorioInterface = (() => {
         atualizarAcoes();
     }
 
-    function abrir() {
+    async function abrir(cobertura) {
         if (!iniciado) {
             iniciar();
             iniciado = true;
         }
-        return carregar({ atualizarOpcoes: true });
+        if (!cobertura) return carregar({ atualizarOpcoes: true });
+        const { finalidade, lote, inicio, fim } = $id("filtrosRelatorio").elements;
+        finalidade.value = "matriz";
+        lote.value = "";
+        fim.value = vacinacaoDados.hoje();
+        inicio.value = new Date(Date.parse(fim.value) - 29 * 86400000).toISOString().slice(0, 10);
+        atualizarAcoes();
+        if (await carregar() && QualAba() === "Relatório" && !document.querySelector("dialog[open]")) {
+            matrizesInterface.abrirEvento(cobertura.maeId, null, cobertura.paiId);
+        }
     }
 
     return { abrir };

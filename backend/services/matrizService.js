@@ -1,6 +1,8 @@
 const { ObjectId } = require("mongodb");
 const { executarTransacao } = require("../config/database");
 const boiDAO = require("../models/boiDAO");
+const cruzamento = require("./cruzamentoService");
+const geneticaDAO = require("../models/geneticaDAO");
 const matrizDAO = require("../models/matrizDAO");
 const relatorioDAO = require("../models/relatorioDAO");
 const { acompanhaReproducao, finalidadeAnimal } = require("../utils/tipoAnimal");
@@ -78,17 +80,26 @@ function montarRelatorio(animais, eventos, inicio, fim) {
     return { linhas, totais, agenda, partosPrevistos };
 }
 
-async function carregarOpcoes(usuarioId) {
-    const [animais, lotes] = await Promise.all([boiDAO.listar(usuarioId), relatorioDAO.listarLotes(usuarioId, "matriz")]);
+function nomeDoador(animal) {
+    return animal.nome || animal.registro || animal.ID || animal.raca || "Doador " + String(animal._id).slice(-6);
+}
+
+async function carregarOpcoes(usuarioId, incluirDoadores = true) {
+    const [animais, lotes, familiares] = await Promise.all([
+        boiDAO.listar(usuarioId), relatorioDAO.listarLotes(usuarioId, "matriz"),
+        incluirDoadores ? geneticaDAO.listar(usuarioId) : []
+    ]);
     return {
         matrizes: animais.filter(acompanhaReproducao).map(ficha),
+        doadoresExternos: familiares.filter(item => item.origem === "externo" && item.sexo === "Macho")
+            .map(item => ({ id: String(item._id), nome: nomeDoador(item) + " · Externo", identificacao: item.ID })),
         reprodutores: animais.filter(animal => finalidadeAnimal(animal) === "reprodutor").map(ficha),
         lotes: lotes.map(lote => ({ id: lote._id.toString(), nome: lote.nome }))
     };
 }
 
 async function listar(usuarioId, inicio, fim, loteId) {
-    const { matrizes, lotes } = await carregarOpcoes(usuarioId);
+    const { matrizes, lotes } = await carregarOpcoes(usuarioId, false);
     if (loteId && !lotes.some(lote => lote.id === loteId)) return loteInvalido;
 
     const animais = loteId ? matrizes.filter(animal => animal.loteId === loteId) : matrizes;
@@ -102,7 +113,22 @@ async function detalhe(usuarioId, id, ate) {
     if (!animal || !acompanhaReproducao(animal)) return matrizIndisponivel;
 
     const eventos = await matrizDAO.listar(usuarioId, [animal._id], ate);
-    return { animal: ficha(animal), ...situacaoDaMatriz(eventos), eventos: eventos.reverse().map(eventoPublico) };
+    const situacao = situacaoDaMatriz(eventos);
+    const linhaDoTempo = eventos.reverse().map(eventoPublico);
+    const partos = linhaDoTempo.filter(evento => evento.tipo === "parto");
+    if (partos.length) {
+        // A saída da cria do rebanho não libera uma nova vaga no mesmo parto.
+        const maeId = String(animal._id);
+        const [ativas, arquivadas] = await Promise.all([
+            boiDAO.nascimentosPorMae(maeId, usuarioId), geneticaDAO.nascimentosPorMae(maeId, usuarioId)
+        ]);
+        const datas = new Map();
+        for (const { nascimento } of ativas.concat(arquivadas)) {
+            datas.set(nascimento, (datas.get(nascimento) || 0) + 1);
+        }
+        for (const parto of partos) parto.criasVinculadas = datas.get(parto.data) || 0;
+    }
+    return { animal: ficha(animal), ...situacao, eventos: linhaDoTempo };
 }
 
 async function cadastrarLote(usuarioId, nome) {
@@ -134,33 +160,53 @@ function cicloValido(eventos) {
     return true;
 }
 
-async function salvarEvento(usuarioId, id, dados, eventoId) {
+async function salvarEvento(usuarioId, id, dados, eventoId, confirmarParentesco = false, doador) {
     const identificador = eventoId ?? new ObjectId();
     try {
         return await executarTransacao(async session => {
             const matriz = await boiDAO.buscarPorId(id, usuarioId, session);
             if (!matriz || !acompanhaReproducao(matriz)) return matrizIndisponivel;
 
+            if (matriz.nascimento && dados.data <= matriz.nascimento) {
+                return { status: 400, mensagem: "O evento deve ocorrer após o nascimento da matriz.", campo: "data" };
+            }
             const historico = await matrizDAO.listar(usuarioId, [matriz._id], null, session);
             const anterior = eventoId && historico.find(item => item._id.equals(eventoId));
             if (eventoId && !anterior) return { status: 404, mensagem: "Lançamento reprodutivo não encontrado." };
 
             let nomeReprodutor = null;
             const animaisVinculados = [matriz._id];
-            if (dados.reprodutor_id) {
-                const reprodutor = await boiDAO.buscarPorId(dados.reprodutor_id, usuarioId, session);
-                if (reprodutor && finalidadeAnimal(reprodutor) === "reprodutor") {
-                    nomeReprodutor = reprodutor.nome;
-                    animaisVinculados.push(reprodutor._id);
-                } else if (anterior?.reprodutor_id?.equals(dados.reprodutor_id)) {
+            const novoDoador = doador && { ...doador, _id: new ObjectId(), sexo: "Macho", origem: "externo" };
+            if (novoDoador) {
+                nomeReprodutor = nomeDoador(novoDoador);
+            } else if (dados.reprodutor_id) {
+                const indice = await cruzamento.carregarIndice(usuarioId, session);
+                const reprodutor = indice.get(String(dados.reprodutor_id));
+                if (reprodutor?.nascimento && dados.data <= reprodutor.nascimento) {
+                    return { status: 400, mensagem: "O evento deve ocorrer após o nascimento do reprodutor ou doador.", campo: "data" };
+                }
+                const doadorExterno = dados.metodo === "inseminacao" && reprodutor?.origem === "externo" &&
+                    reprodutor.sexo === "Macho";
+                if (doadorExterno || (reprodutor && !reprodutor.origem && finalidadeAnimal(reprodutor) === "reprodutor")) {
+                    nomeReprodutor = nomeDoador(reprodutor);
+                    if (!doadorExterno) animaisVinculados.push(reprodutor._id);
+                    const alerta = cruzamento.parentesco(String(reprodutor._id), String(matriz._id), indice);
+                    if (alerta.relacao && !confirmarParentesco) {
+                        return {
+                            status: 409, campo: "confirmarParentesco",
+                            mensagem: alerta.relacao + ". Confira o parentesco e confirme para registrar o evento."
+                        };
+                    }
+                } else if (anterior?.metodo === dados.metodo && anterior.reprodutor_id?.equals(dados.reprodutor_id)) {
                     nomeReprodutor = anterior.reprodutor_nome;
                 } else {
-                    return { status: 404, mensagem: "Reprodutor não encontrado no seu rebanho." };
+                    return { status: 404, mensagem: "Reprodutor ou doador indisponível para este método." };
                 }
             }
 
             const registro = {
-                ...dados, _id: identificador, usuario_id: usuarioId, matriz_id: matriz._id, reprodutor_nome: nomeReprodutor
+                ...dados, reprodutor_id: novoDoador?._id ?? dados.reprodutor_id,
+                _id: identificador, usuario_id: usuarioId, matriz_id: matriz._id, reprodutor_nome: nomeReprodutor
             };
             const outros = historico.filter(item => !item._id.equals(identificador));
             if (outros.some(item => item.data === dados.data && item.tipo === dados.tipo)) {
@@ -176,6 +222,7 @@ async function salvarEvento(usuarioId, id, dados, eventoId) {
                 };
             }
 
+            if (novoDoador) await geneticaDAO.cadastrar(novoDoador, usuarioId, session);
             await boiDAO.registrarVinculos(animaisVinculados, usuarioId, session);
             const { _id, ...campos } = registro;
             await matrizDAO.salvar(eventoId ? campos : registro, eventoId, session);
