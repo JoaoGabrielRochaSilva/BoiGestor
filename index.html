@@ -284,9 +284,9 @@
                 </form>
         </dialog>
 
-        <dialog id="removerModal">
-            <button command="close" commandfor="removerModal"><i class="fa-solid fa-circle-xmark"></i></button>
-            <h2><i class="fa-regular fa-trash-can"></i> Remover Animal</h2>
+        <dialog id="removerModal" class="dialog-remocao" aria-labelledby="tituloRemocaoAnimal">
+            <button command="close" commandfor="removerModal" aria-label="Cancelar saída"><i class="fa-solid fa-circle-xmark"></i></button>
+            <h2 id="tituloRemocaoAnimal"><i class="fa-regular fa-trash-can" aria-hidden="true"></i> Remover Animal</h2>
             <p>
                 Você tem certeza que deseja remover o animal do rebanho? Os vínculos genealógicos serão preservados.
             </p>
@@ -300,8 +300,8 @@
                     </select>
                 </label>
             </div>
-            <p>
-                <button type="button" data-acao="removerAnimal">Confirmar saída</button>
+            <p class="acoes-remocao">
+                <button type="button" data-acao="removerAnimal" data-texto-envio="Removendo…">Confirmar saída</button>
                 <button type="button" command="close" commandfor="removerModal"><i class="fa-solid fa-arrow-rotate-left"></i> Não</button>
             </p>
         </dialog>
@@ -934,12 +934,13 @@
                 </form>
             </dialog>
 
-            <dialog id="confirmarExclusaoVacinacao" class="dialog-vacinacao" aria-labelledby="tituloExclusaoVacinacao">
+            <dialog id="confirmarExclusaoVacinacao" class="dialog-remocao" aria-labelledby="tituloExclusaoVacinacao">
                 <button type="button" data-fechar-vacinacao aria-label="Cancelar exclusão"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
-                <h2 id="tituloExclusaoVacinacao"></h2>
+                <h2><i class="fa-regular fa-trash-can" aria-hidden="true"></i> <span id="tituloExclusaoVacinacao"></span></h2>
                 <p id="descricaoExclusaoVacinacao"></p>
-                <form id="formExclusaoVacinacao" novalidate>
-                    <p class="campo-vacinacao-inteiro"><button type="submit" data-texto-envio="Excluindo…">Confirmar exclusão</button></p>
+                <form id="formExclusaoVacinacao" class="acoes-remocao" novalidate>
+                    <button type="submit" data-texto-envio="Excluindo…">Confirmar exclusão</button>
+                    <button type="button" data-fechar-vacinacao><i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i> Não</button>
                 </form>
             </dialog>
 

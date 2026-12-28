@@ -489,7 +489,7 @@ const vacinacaoInterface = (() => {
         const formulario = elemento(idFormulario);
         const dialog = formulario.closest("dialog");
         const enviar = formulario.querySelector("[type=submit]");
-        const fechar = dialog.querySelector("[data-fechar-vacinacao]");
+        const botoesFechar = dialog.querySelectorAll("[data-fechar-vacinacao]");
 
         dialog.addEventListener("cancel", evento => {
             if (enviar.disabled) evento.preventDefault();
@@ -500,12 +500,8 @@ const vacinacaoInterface = (() => {
             if (enviando || !leituraDisponivel || !validarFormulario(formulario, regras)) return;
 
             enviando = true;
-            const rotuloOriginal = enviar.textContent;
-            const icone = criarElemento("i", undefined, "fa-solid fa-rotate");
-            icone.setAttribute("aria-hidden", "true");
-            enviar.replaceChildren(icone, ` ${enviar.dataset.textoEnvio}`);
-            enviar.disabled = true;
-            fechar.disabled = true;
+            const restaurar = iniciarAcaoBotao(enviar, enviar.dataset.textoEnvio);
+            for (const fechar of botoesFechar) fechar.disabled = true;
             formulario.setAttribute("aria-busy", "true");
             atualizarBotoes();
             try {
@@ -519,9 +515,8 @@ const vacinacaoInterface = (() => {
                     { animais_ids: "buscarAnimal", data_aplicacao: "data", data_prevista: "data" });
             } finally {
                 enviando = false;
-                enviar.textContent = rotuloOriginal;
-                enviar.disabled = false;
-                fechar.disabled = false;
+                restaurar();
+                for (const fechar of botoesFechar) fechar.disabled = false;
                 formulario.removeAttribute("aria-busy");
                 atualizarBotoes();
             }

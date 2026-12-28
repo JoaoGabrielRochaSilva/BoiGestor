@@ -82,3 +82,26 @@ function mostrarErroAutenticacao(texto) {
     mensagem.textContent = texto;
     $(mensagem).stop(true, true).hide().fadeIn(250);
 }
+
+// Mantém os nós originais (inclusive ícones) para restaurá-los ao fim da ação.
+function iniciarAcaoBotao(botao, texto, sinal) {
+    const original = [...botao.childNodes];
+    const icone = document.createElement("i");
+    icone.className = "fa-solid fa-rotate fa-spin";
+    icone.setAttribute("aria-hidden", "true");
+    botao.replaceChildren(icone, " " + texto);
+    botao.disabled = true;
+    botao.setAttribute("aria-busy", "true");
+
+    function restaurar() {
+        sinal?.removeEventListener("abort", restaurar);
+        // Uma consulta cancelada pode terminar depois da próxima.
+        if (botao.firstChild !== icone) return;
+        botao.replaceChildren(...original);
+        botao.disabled = false;
+        botao.removeAttribute("aria-busy");
+    }
+
+    sinal?.addEventListener("abort", restaurar);
+    return restaurar;
+}
