@@ -125,7 +125,7 @@ const cruzamentoInterface = (() => {
         const destino = $id("resultadoSimulador");
         const registrar = $id("registrarCobertura");
         const botao = form.querySelector("button");
-        botao.disabled = true;
+        const restaurar = iniciarAcaoBotao(botao, "Simulando…", controle.signal);
         destino.textContent = "Analisando cruzamento…";
         try {
             const dados = await geneticaDados.simular(paiId, maeId, controle.signal);
@@ -145,7 +145,7 @@ const cruzamentoInterface = (() => {
             destino.replaceChildren();
             notificarErroFormulario(form, "Erro ao simular cruzamento", erro);
         } finally {
-            if (!controle.signal.aborted) botao.disabled = false;
+            restaurar();
         }
     }
 
@@ -156,6 +156,7 @@ const cruzamentoInterface = (() => {
         calculo?.abort();
         const controle = new AbortController();
         calculo = controle;
+        const restaurar = iniciarAcaoBotao(form.querySelector('[type="submit"]'), "Calculando…", controle.signal);
         const destino = $id("resultadoCalculadora");
         destino.textContent = "Calculando…";
         try {
@@ -169,6 +170,8 @@ const cruzamentoInterface = (() => {
             if (controle.signal.aborted) return;
             destino.replaceChildren();
             notificarErroFormulario(form, "Confira os percentuais", erro);
+        } finally {
+            restaurar();
         }
     }
 

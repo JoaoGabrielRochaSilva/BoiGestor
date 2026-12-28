@@ -21,14 +21,12 @@ function atualizarAvisoVacinacao(aba) {
 
 async function tentarResumoVacinacao() {
     const botao = document.getElementById("recarregarResumoVacinacao");
-    botao.disabled = true;
-    botao.textContent = "Atualizando…";
+    const restaurar = iniciarAcaoBotao(botao, "Atualizando…");
     try {
         await carregarResumoVacinacao();
         atualizarExibicaoRebanho();
     } finally {
-        botao.disabled = false;
-        botao.textContent = "Tentar novamente";
+        restaurar();
     }
 }
 

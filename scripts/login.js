@@ -15,7 +15,7 @@ async function login() {
     if (botao.disabled) return;
 
     $(mensagem).stop(true, true).hide();
-    botao.disabled = true;
+    const restaurar = iniciarAcaoBotao(botao, "Entrando…");
 
     const mensagemPadrao = "Não foi possível realizar o login.";
 
@@ -33,7 +33,7 @@ async function login() {
     } catch (erro) {
         mostrarErroAutenticacao(erro.message);
     } finally {
-        botao.disabled = false;
+        restaurar();
     }
 }
 

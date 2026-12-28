@@ -132,6 +132,7 @@ const descendentesInterface = (() => {
         consulta?.abort();
         const controle = new AbortController();
         consulta = controle;
+        const restaurar = iniciarAcaoBotao(form.querySelector('[type="submit"]'), "Aplicando…", controle.signal);
         const ano = campo.value ? String(campo.valueAsNumber).padStart(4, "0") : "";
         const estado = $id("estadoDescendentes");
         estado.textContent = "Consultando pesagens, partos e genealogia…";
@@ -150,6 +151,8 @@ const descendentesInterface = (() => {
             if (controle.signal.aborted) return;
             estado.textContent = "Use Aplicar para tentar novamente.";
             notificarErroFormulario(form, "Erro ao carregar desempenho", erro);
+        } finally {
+            restaurar();
         }
     }
 

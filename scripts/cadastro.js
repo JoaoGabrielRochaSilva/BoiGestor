@@ -27,10 +27,7 @@ formCadastro.addEventListener("submit", async (evento) => {
         return;
     }
 
-    const rotulo = botao.querySelector("span");
-    const rotuloOriginal = rotulo.textContent;
-    botao.disabled = true;
-    rotulo.textContent = "Cadastrando...";
+    const restaurar = iniciarAcaoBotao(botao, "Cadastrando…");
 
     try {
         const mensagemPadrao = "Não foi possível cadastrar o usuário.";
@@ -44,7 +41,6 @@ formCadastro.addEventListener("submit", async (evento) => {
     } catch (erro) {
         mostrarErroAutenticacao(erro.message);
     } finally {
-        botao.disabled = false;
-        rotulo.textContent = rotuloOriginal;
+        restaurar();
     }
 });

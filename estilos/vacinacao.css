@@ -103,10 +103,6 @@ div#resumoVacinação > div > p > span {
     width: 100%;
 }
 
-#formExclusaoVacinacao button[type="submit"] {
-    background-color: var(--cor-perigo-vacinacao);
-}
-
 .status-vacinacao-animal,
 .acoes-dose-vacinacao {
     display: flex;

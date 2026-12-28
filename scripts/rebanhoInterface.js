@@ -60,10 +60,8 @@ function validarFichaAnimal(form, sufixo = "", animal) {
 async function enviarFichaAnimal(dialog, botao, salvar, mensagens, aposSalvar) {
     if (botao.disabled) return;
 
-    const conteudoOriginal = [...botao.childNodes];
-    botao.disabled = true;
+    const restaurar = iniciarAcaoBotao(botao, botao.dataset.textoEnvio || "Salvando…");
     dialog.dataset.enviando = "";
-    botao.textContent = "Salvando…";
 
     let resultado;
     try {
@@ -83,8 +81,7 @@ async function enviarFichaAnimal(dialog, botao, salvar, mensagens, aposSalvar) {
         return;
     } finally {
         delete dialog.dataset.enviando;
-        botao.disabled = false;
-        botao.replaceChildren(...conteudoOriginal);
+        restaurar();
     }
 
     const descricao = mensagens.descricao(resultado);

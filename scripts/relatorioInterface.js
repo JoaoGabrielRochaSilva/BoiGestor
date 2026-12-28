@@ -99,6 +99,7 @@ const relatorioInterface = (() => {
 
         const controle = new AbortController();
         consulta = controle;
+        const restaurar = iniciarAcaoBotao($id("filtrosRelatorio").querySelector('[type="submit"]'), "Aplicando…", controle.signal);
         const mensagem = $id("mensagemRelatorio");
         $id("entrarRelatorio").hidden = true;
         $id("recarregarRelatorio").hidden = true;
@@ -154,6 +155,8 @@ const relatorioInterface = (() => {
                 const titulo = alteracaoSalva ? alteracaoSalva.titulo : "Erro ao carregar o relatório";
                 sinalizarErro(titulo, erro);
             }
+        } finally {
+            restaurar();
         }
     }
 
@@ -588,7 +591,7 @@ const relatorioInterface = (() => {
         const dialog = form.closest("dialog");
         const botao = form.querySelector('button[type="submit"]');
         if (botao.disabled || !validarFormulario(form, regras)) return;
-        botao.disabled = true;
+        const restaurar = iniciarAcaoBotao(botao, "Salvando…");
         dialog.dataset.enviando = "";
         const mensagem = form.querySelector('[role="status"]');
         mensagem.textContent = "Salvando…";
@@ -607,7 +610,7 @@ const relatorioInterface = (() => {
         } finally {
             mensagem.textContent = "";
             delete dialog.dataset.enviando;
-            botao.disabled = false;
+            restaurar();
         }
     }
 
