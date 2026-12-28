@@ -913,6 +913,24 @@ test("preserva a estimativa da matriz no relatório e na genealogia após a saí
     assert.ok(!outraConta.some(item => item.id === filha.id));
 });
 
+test("desempenho inclui a estimativa racial mesmo com um ancestral arquivado e isola as contas", async () => {
+    const conta = primeiraConta;
+    const cadastrar = async (ID, dados) => (await requisitar("POST", "/bois", {
+        conta, status: 201, dados: { ...ficha, ID, nome: ID, ...dados }
+    })).boi;
+    const pai = await cadastrar("Pai desempenho", { tipo: "Reprodutor", composicao: [{ raca: "Angus", percentual: 100 }] });
+    const mae = await cadastrar("Mãe desempenho", { tipo: "Matriz", composicao: [{ raca: "Nelore", percentual: 100 }] });
+    const cria = await cadastrar("Cria desempenho", { paiId: pai.id, maeId: mae.id });
+    await requisitar("DELETE", "/bois/" + pai.id, { conta, dados: { motivoSaida: "outra" } });
+    const rota = "/relatorios?finalidade=engorda&inicio=" + data + "&fim=" + data;
+    const { linhas } = await requisitar("GET", rota, { conta });
+    const animal = linhas.find(item => item.id === cria.id);
+    assert.equal(animal.raca, "Não informada");
+    assert.equal(animal.racaEstimada, "Angus × Nelore");
+    const outra = await requisitar("GET", rota, { conta: segundaConta });
+    assert.ok(!outra.linhas.some(item => item.id === cria.id));
+});
+
 test("confirma a senha atual para alterar a conta e invalida as sessões anteriores", async () => {
     const conta = primeiraConta;
     const rota = "/usuarios/" + conta.usuario.id;

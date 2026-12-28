@@ -34,3 +34,22 @@ test("a agenda distingue doses geradas das que aguardam a anterior", () => {
     const resumo = vacinacao.resumoLote(lote, [aplicada, ...abertas]);
     assert.deepEqual({ ...resumo }, { previstas: 6, aplicadas: 1, abertas: 2, aguardando: 3, canceladas: 0 });
 });
+
+test("falha na sincronização invalida as contagens até uma nova leitura válida", async () => {
+    let resposta = { vacinas: [], lotes: [lote], animais: [{ id: "lua" }], aplicacoes: [aplicada] };
+    const api = runInNewContext(script + "\nvacinacaoDados", {
+        requisitarJson: async () => {
+            if (!resposta) throw new Error("Sem conexão");
+            return resposta;
+        }
+    });
+    await api.carregar();
+    assert.equal(api.obterResumo().totais["Em dia"], 1);
+    resposta = null;
+    await assert.rejects(api.carregar(), /Sem conexão/);
+    assert.equal(api.obterResumo(), null);
+    resposta = { vacinas: [], lotes: [lote], animais: [], aplicacoes: [aplicada] };
+    await api.carregar();
+    assert.equal(api.obterResumo().totais["Em dia"], 0);
+    assert.equal(api.obterResumo().porAnimal.get("lua")["Em dia"], 1);
+});

@@ -278,7 +278,7 @@ const relatorioInterface = (() => {
         return linhas.filter(animal => {
             if (!animal.nome.toLowerCase().includes(nome)) return false;
             if (!String(animal.identificacao ?? "").toLowerCase().includes(identificacao)) return false;
-            if (!String(animal.raca ?? "").toLowerCase().includes(raca)) return false;
+            if (!String(racaExibida(animal) ?? "").toLowerCase().includes(raca)) return false;
             if (situacao === "Dados insuficientes") {
                 return animal.indicador === null;
             }

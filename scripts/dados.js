@@ -2,7 +2,8 @@
     Aqui ficam as funções que mexem com os dados do usuário e seu rebanho
 */
 
-var bois = [];
+// Uma lista vazia só representa um rebanho consultado com sucesso.
+var bois = null;
 
 function racaExibida(animal) {
     return animal.racaEstimada ? animal.racaEstimada + " (estimada)" : animal.raca;
@@ -36,9 +37,7 @@ async function carregarResumoVacinacao() {
     try {
         await vacinacaoDados.carregar();
     } catch (erro) {
-        if (erro.status !== 401) {
-            notificarTexto("Erro ao carregar o resumo de vacinação", erro.message, "erro");
-        }
+        if (erro.status === 401) limparSessaoLocal();
     }
 }
 
@@ -54,7 +53,7 @@ async function carregarBois() {
             return false;
         }
 
-        notificarTexto("Erro ao carregar o rebanho", erro.message, "erro");
+        if (bois) notificarTexto("Erro ao carregar o rebanho", erro.message, "erro");
         return null;
     }
 }
@@ -111,29 +110,21 @@ function registrarPesagem(dados) {
     return requisitarJson("/historico", { metodo: "POST", dados, mensagem: "Não foi possível salvar o registro." });
 }
 
-//Filtra os bois com base no formulário de filtro
-function lerFiltroAnimais() {
-    const valor = id => document.getElementById(id).value;
-
-    return {
-        nome: valor("nomeFiltroAnimais").trim().toLowerCase(),
-        id: valor("idFiltroAnimais").trim().toLowerCase(),
-        raca: valor("racaFiltroAnimais").trim().toLowerCase(),
-        tipo: valor("tipoFiltroAnimais").trim().toLowerCase(),
-        peso: Number(valor("pesoFiltroAnimais").trim()),
-        statusVacina: valor("statusVacina")
-    };
-}
-
-// Seleciona os animais que têm pelo menos uma aplicação no status escolhido.
-function Filtrar(animais = bois, filtro = lerFiltroAnimais()) {
+// Filtra a partir dos valores aplicados, sem depender do formulário aberto.
+function Filtrar(animais, campos) {
+    if (!campos) return animais;
+    const nome = campos.nomeFiltroAnimais.trim().toLowerCase();
+    const id = campos.idFiltroAnimais;
+    const raca = campos.racaFiltroAnimais.trim().toLowerCase();
+    const tipo = campos.tipoFiltroAnimais.trim().toLowerCase();
+    const peso = Number(campos.pesoFiltroAnimais);
     const contagens = vacinacaoDados.obterResumo()?.porAnimal;
     return animais.filter(boi => {
-        if (filtro.nome && !boi.nome.toLowerCase().includes(filtro.nome)) return false;
-        if (filtro.id && !String(boi.ID).includes(filtro.id)) return false;
-        if (filtro.raca && !racaExibida(boi)?.toLowerCase().includes(filtro.raca)) return false;
-        if (filtro.tipo && !boi.tipo?.toLowerCase().includes(filtro.tipo)) return false;
-        if (filtro.peso > 0 && !(boi.peso >= filtro.peso)) return false;
-        return filtro.statusVacina === "Todos" || Boolean(contagens?.get(boi.id)?.[filtro.statusVacina]);
+        if (nome && !boi.nome.toLowerCase().includes(nome)) return false;
+        if (id && !String(boi.ID).includes(id)) return false;
+        if (raca && !racaExibida(boi)?.toLowerCase().includes(raca)) return false;
+        if (tipo && !boi.tipo?.toLowerCase().includes(tipo)) return false;
+        if (peso > 0 && !(boi.peso >= peso)) return false;
+        return campos.statusVacina === "Todos" || Boolean(contagens?.get(boi.id)?.[campos.statusVacina]);
     });
 }
