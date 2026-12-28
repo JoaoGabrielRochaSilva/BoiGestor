@@ -1,11 +1,42 @@
 /* Listagem do rebanho, seleção do animal e histórico de pesagens. */
 
-let filtroRebanho;
+// Cada aba compartilha o diálogo, mas só guarda valores confirmados em Aplicar.
+const filtrosPorAba = new Map();
+
+function abrirFiltroAnimais() {
+    const form = document.getElementById("formFiltroAnimais");
+    form.reset();
+    for (const [campo, valor] of Object.entries(filtrosPorAba.get(QualAba()) ?? {})) {
+        form.elements.namedItem(campo).value = valor;
+    }
+    form.elements.statusVacina.disabled = !vacinacaoDados.obterResumo();
+    form.closest("dialog").showModal();
+}
+
+function atualizarAvisoVacinacao(aba) {
+    const disponivel = Boolean(vacinacaoDados.obterResumo());
+    document.getElementById("avisoResumoVacinacao").hidden =
+        disponivel || (aba !== "Painel" && aba !== "Animais");
+}
+
+async function tentarResumoVacinacao() {
+    const botao = document.getElementById("recarregarResumoVacinacao");
+    botao.disabled = true;
+    botao.textContent = "Atualizando…";
+    try {
+        await carregarResumoVacinacao();
+        atualizarExibicaoRebanho();
+    } finally {
+        botao.disabled = false;
+        botao.textContent = "Tentar novamente";
+    }
+}
 
 // Renderiza a tabela compartilhada por Painel e Animais com o filtro atual.
-function mostrarTabelaRebanho(aba, filtro = null) {
-    filtroRebanho = filtro;
-    const animais = filtro ? Filtrar(bois, filtro) : bois;
+function mostrarTabelaRebanho(aba) {
+    const filtro = filtrosPorAba.get(aba);
+    if (filtro && !vacinacaoDados.obterResumo()) filtro.statusVacina = "Todos";
+    const animais = Filtrar(bois, filtro);
     const divtab = montarTabelaRebanho(animais);
 
     $("#Painel, #Animais").children(".divtable").remove();
@@ -18,14 +49,19 @@ async function atualizarTabela() {
     const [sessaoValida] = await Promise.all([carregarBois(), carregarResumoVacinacao()]);
     if (sessaoValida !== true) return false;
 
+    if (QualAba() === "Genética") await geneticaInterface.abrir();
+    atualizarExibicaoRebanho();
+    return true;
+}
+
+function atualizarExibicaoRebanho() {
     const aba = QualAba();
-    if (aba === "Genética") await geneticaInterface.abrir();
+    atualizarAvisoVacinacao(aba);
     if (aba === "Painel") {
         montarResumoGeral();
         montarGraficos();
     }
-    if (aba === "Painel" || aba === "Animais") mostrarTabelaRebanho(aba, filtroRebanho);
-    return true;
+    if (aba === "Painel" || aba === "Animais") mostrarTabelaRebanho(aba);
 }
 
 // Monta as contagens de aplicações e preserva o menu de edição do animal.
@@ -86,9 +122,10 @@ function montarTabelaRebanho(animais) {
     const secao = document.createElement("div");
     secao.innerHTML = `<h1>Animais Cadastrados</h1>
         <p></p>
-        <button type="button" command="show-modal" commandfor="filterAnimais">
+        <button type="button" aria-haspopup="dialog">
             <i class="fa-solid fa-filter"></i> Filtrar
         </button>`;
+    secao.querySelector("button").addEventListener("click", abrirFiltroAnimais);
     const total = bois.length === 1 ? "1 animal" : `${bois.length} animais`;
     secao.querySelector("p").textContent = animais.length === bois.length
         ? total + " no rebanho" : `Exibindo ${animais.length} de ${total}`;
@@ -105,24 +142,19 @@ function montarTabelaRebanho(animais) {
     return secao;
 }
 
-//Retorna a aba amostra
 function aplicarFiltro() {
-    if (!validarFormulario(document.getElementById("formFiltroAnimais"))) return;
-    const Aba = QualAba();
-    document.getElementById("filterAnimais").close();
-    if (Aba == "Vacinação") {
-        vacinacaoInterface.aplicarFiltro();
-        return;
-    }
-
-    if (Aba === "Painel" || Aba === "Animais") {
-        mostrarTabelaRebanho(Aba, lerFiltroAnimais());
-    }
+    const form = document.getElementById("formFiltroAnimais");
+    if (!validarFormulario(form)) return;
+    const aba = QualAba();
+    filtrosPorAba.set(aba, { statusVacina: "Todos", ...Object.fromEntries(new FormData(form)) });
+    form.closest("dialog").close();
+    if (aba === "Vacinação") vacinacaoInterface.aplicarFiltro();
+    else mostrarTabelaRebanho(aba);
 }
 
 //Limpa os filtros na tabela
 function limparFiltro() {
-    document.querySelector("#filterAnimais form").reset();
+    document.getElementById("formFiltroAnimais").reset();
     aplicarFiltro();
 }
 
@@ -335,19 +367,14 @@ function acompanharDataVacinacao() {
         if (hoje === dataExibida) return;
         dataExibida = hoje;
 
-        const aba = QualAba();
-        if (aba === "Painel") {
-            montarResumoGeral();
-            montarGraficos();
-        }
-        if (aba === "Painel" || aba === "Animais") mostrarTabelaRebanho(aba, filtroRebanho);
+        atualizarExibicaoRebanho();
     }
 
     document.addEventListener("visibilitychange", atualizar);
     setInterval(atualizar, 30000);
 }
 
-async function iniciarSistema() {
+function iniciarSistema() {
     redimensionarMenu();
     const nav = document.getElementById('menu-hamburguer');
     const btn = document.getElementById('btnHamburguer');
@@ -364,9 +391,28 @@ async function iniciarSistema() {
         if (evento.target.closest("button[data-aba]")) nav.hidePopover();
     });
 
-    const [sessaoValida] = await Promise.all([carregarBois(), carregarResumoVacinacao()]);
-    if (sessaoValida === false) return;
-    if (sessaoValida !== true) throw new Error("Rebanho indisponível");
-    clicou("Painel");
-    acompanharDataVacinacao();
+    document.getElementById("recarregarResumoVacinacao").addEventListener("click", tentarResumoVacinacao);
+    document.getElementById("recarregarRebanho").addEventListener("click", carregarPainelInicial);
+    carregarPainelInicial();
+}
+
+// Uma nova tentativa não deve repetir os eventos do menu nem o temporizador diário.
+async function carregarPainelInicial() {
+    const aviso = document.getElementById("carregamentoInicial");
+    const botao = document.getElementById("recarregarRebanho");
+    botao.hidden = true;
+    aviso.querySelector("span").textContent = "Carregando o rebanho…";
+    try {
+        const [sessaoValida] = await Promise.all([carregarBois(), carregarResumoVacinacao()]);
+        if (sessaoValida === false) return;
+        if (sessaoValida !== true) throw new Error("Rebanho indisponível");
+        clicou("Painel");
+        acompanharDataVacinacao();
+        aviso.hidden = true;
+        document.querySelector("header").inert = false;
+    } catch {
+        mostraDiv(null);
+        aviso.querySelector("span").textContent = "Não foi possível abrir o painel.";
+        botao.hidden = false;
+    }
 }

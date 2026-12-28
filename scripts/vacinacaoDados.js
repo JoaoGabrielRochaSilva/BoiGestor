@@ -96,16 +96,21 @@ const vacinacaoDados = (() => {
 
     // Valida a resposta antes de preencher as tabelas com o catálogo e o histórico.
     async function carregar() {
-        const dados = await requisitar();
-        const { vacinas, lotes, aplicacoes, animais } = dados;
-
-        if (![vacinas, lotes, aplicacoes, animais].every(Array.isArray)) {
-            throw new Error("O servidor retornou dados de vacinação incompletos.");
+        try {
+            const dados = await requisitar();
+            const { vacinas, lotes, aplicacoes, animais } = dados;
+            if (![vacinas, lotes, aplicacoes, animais].every(Array.isArray)) {
+                throw new Error("O servidor retornou dados de vacinação incompletos.");
+            }
+            aplicacoesCarregadas = aplicacoes;
+            animaisAtivos = new Set(animais.map(animal => animal.id));
+            resumo = null;
+            return dados;
+        } catch (erro) {
+            // Uma saída já pode ter sido gravada. As contagens anteriores perderam a validade.
+            aplicacoesCarregadas = animaisAtivos = resumo = null;
+            throw erro;
         }
-        aplicacoesCarregadas = aplicacoes;
-        animaisAtivos = new Set(animais.map(animal => animal.id));
-        resumo = null;
-        return dados;
     }
 
     // Envia o formulário de cadastro para a rota correspondente.

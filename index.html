@@ -113,7 +113,14 @@
     </header>
 
     <main>
-        <p id="carregamentoInicial" role="status">Carregando o rebanho…</p>
+        <div id="carregamentoInicial" class="aviso-consulta" role="status">
+            <span>Carregando o rebanho…</span>
+            <button type="button" id="recarregarRebanho" hidden>Tentar novamente</button>
+        </div>
+        <div id="avisoResumoVacinacao" class="aviso-consulta" role="status" hidden>
+            Resumo de vacinação indisponível.
+            <button type="button" id="recarregarResumoVacinacao">Tentar novamente</button>
+        </div>
         <div id="Estatistica" class="divs dashboard-container">
            <iframe title="BoiGestor" width="600" height="373.5" frameborder="0" allowFullScreen="true"></iframe>
         </div>

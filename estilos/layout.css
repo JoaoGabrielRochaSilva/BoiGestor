@@ -44,18 +44,33 @@ main {
     box-shadow: var(--sombra-botao-destaque-hover);
 }
 
-#carregamentoInicial:not([hidden]) {
+.aviso-consulta:not([hidden]) {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    align-content: center;
     justify-content: center;
     gap: var(--espaco-12);
-    min-height: 40vh;
+    padding: var(--espaco-12);
     color: var(--cor-marca);
     font-weight: bold;
 }
 
+.aviso-consulta button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+#carregamentoInicial {
+    min-height: 40vh;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-    header[inert] + main #carregamentoInicial::before {
+    #carregamentoInicial:has(button[hidden])::before {
         content: "";
         width: 1.2em;
         height: 1.2em;

@@ -7,7 +7,6 @@ const vacinacaoInterface = (() => {
     let dados;
     let detalhes;
     let registroSelecionado;
-    let filtroAnimais;
     let dataExibida;
     let carregamento;
     let leituraDisponivel = false;
@@ -154,7 +153,7 @@ const vacinacaoInterface = (() => {
     function mostrarAnimais(manterPagina = true) {
         const grupos = agruparAplicacoes("boi_id");
         const animais = [...listarAnimaisComHistorico().values()];
-        const animaisExibidos = filtroAnimais ? Filtrar(animais, filtroAnimais) : animais;
+        const animaisExibidos = Filtrar(animais, filtrosPorAba.get(aba));
 
         const linhas = animaisExibidos.map(boi => {
             const aplicacoes = grupos.get(boi.id) || [];
@@ -467,10 +466,9 @@ const vacinacaoInterface = (() => {
                         : "Os totais consideram apenas os animais ativos.";
             } catch (erro) {
                 orientacao.textContent = "";
-                if (erro.status === 401) {
-                    for (const id of paineis) elemento(id).hidden = true;
-                    dados = null;
-                }
+                elemento("detalhesVacinacao").close();
+                for (const id of paineis) elemento(id).hidden = true;
+                dados = null;
                 mostrarRecuperacao(erro);
                 if (confirmacao && erro.status !== 401) {
                     notificar(confirmacao.titulo,
@@ -535,9 +533,8 @@ const vacinacaoInterface = (() => {
         if (dados && QualAba() === aba && dataExibida !== vacinacaoDados.hoje()) renderizar();
     }
 
-    // Guarda os filtros aplicados para que os novos registros respeitem a seleção atual.
+    // Volta à primeira página ao aplicar o filtro da aba.
     function aplicarFiltro() {
-        filtroAnimais = lerFiltroAnimais();
         if (dados) mostrarAnimais(false);
     }
 
@@ -562,7 +559,7 @@ const vacinacaoInterface = (() => {
         });
         elemento("abrirCadastroVacina").addEventListener("click", () => abrirCadastroVacina());
         elemento("abrirCadastroLote").addEventListener("click", () => abrirCadastroLote());
-        elemento("abrirFiltroVacinacao").addEventListener("click", () => elemento("filterAnimais").showModal());
+        elemento("abrirFiltroVacinacao").addEventListener("click", abrirFiltroAnimais);
         elemento("recarregarVacinacao").addEventListener("click", () => carregarAba(false));
         elemento("dosesLoteVacinacao").addEventListener("input", atualizarIntervalo);
         elemento("buscarAnimalLote").addEventListener("input", buscarAnimaisLote);

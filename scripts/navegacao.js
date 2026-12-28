@@ -23,38 +23,21 @@ $(window).ready(function() {
     if (!obterTokenSessao()) {
         window.location.href = "Login/login.html";
     } else {
-        iniciarSistema().catch(() => {
-            const aviso = document.getElementById("carregamentoInicial");
-            aviso.hidden = false;
-            aviso.textContent = "Não foi possível abrir o painel. Recarregue a página para tentar novamente.";
-        }).finally(() => {
-            document.querySelector("header").inert = false;
-        });
+        iniciarSistema();
     }
 });
 
 // Principal função de navegação do site
 function clicou(botao, cobertura) {
-    document.getElementById("carregamentoInicial").hidden = true;
+    if (!Array.isArray(bois)) return;
     fecharMenuAnimal();
     mostraDiv(botao);
     sincronizarMenus();
+    atualizarExibicaoRebanho();
 
     if (botao === "Genética") return geneticaInterface.abrir();
 
-    if (botao == "Painel") {
-        montarResumoGeral();
-
-        montarGraficos();
-
-        mostrarTabelaRebanho(botao);
-        return;
-
-    } else if (botao == "Animais") {
-        mostrarTabelaRebanho(botao);
-        return;
-
-    } else if (botao == "Relatório") {
+    if (botao == "Relatório") {
         relatorioInterface.abrir(cobertura);
         return;
 

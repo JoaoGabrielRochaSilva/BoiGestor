@@ -2,6 +2,7 @@ const { ObjectId } = require("mongodb");
 const { ErroAplicacao } = require("../utils/ErroAplicacao");
 const { executarTransacao } = require("../config/database");
 const boiDAO = require("../models/boiDAO");
+const rebanhoService = require("./rebanhoService");
 const historicoDAO = require("../models/historicoDAO");
 const relatorioDAO = require("../models/relatorioDAO");
 const matrizDAO = require("../models/matrizDAO");
@@ -29,6 +30,7 @@ function formatarAnimal(animal) {
         identificacao: animal.ID,
         nome: animal.nome,
         raca: animal.raca,
+        racaEstimada: animal.racaEstimada,
         tipo: animal.tipo,
         finalidade,
         loteId: perfil?.lote_id?.toString() ?? null,
@@ -43,7 +45,7 @@ function formatarLote(lote) {
 }
 
 async function opcoes(usuarioId) {
-    const [animais, lotes] = await Promise.all([boiDAO.listar(usuarioId), relatorioDAO.listarLotes(usuarioId)]);
+    const [animais, lotes] = await Promise.all([rebanhoService.listar(usuarioId), relatorioDAO.listarLotes(usuarioId)]);
     return { animais: animais.map(formatarAnimal), lotes: lotes.filter(lote => FINALIDADES.includes(lote.finalidade)).map(formatarLote) };
 }
 
