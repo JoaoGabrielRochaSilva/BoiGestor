@@ -35,5 +35,9 @@ const relatorioDados = (() => {
         return valor.toLocaleString("pt-BR", { maximumFractionDigits: casas }) + " " + unidade;
     }
 
-    return { finalidades, requisitar, listar, metas, medida };
+    function salvarLactacao(id, dados) {
+        return requisitar("/animais/" + encodeURIComponent(id) + "/lactacao", { dados: { ...dados, fuso } });
+    }
+
+    return { salvarLactacao, finalidades, requisitar, listar, metas, medida };
 })();

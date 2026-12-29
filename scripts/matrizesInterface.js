@@ -100,6 +100,7 @@ const matrizesInterface = (() => {
             const selo = elemento("span", situacoes[animal.situacao], "relatorio-situacao-matriz");
             selo.dataset.situacao = animal.situacao;
             situacao.append(selo);
+            if (animal.lactacao) situacao.append(elemento("small", lactacaoInterface.descrever(animal.lactacao)));
 
             const ultimo = animal.ultimoEvento;
             const evento = elemento("td", ultimo ? nomeEvento(ultimo) : "—", "relatorio-coluna-secundaria");
@@ -160,6 +161,7 @@ const matrizesInterface = (() => {
             if (controle.signal.aborted) return;
             descricao.textContent = situacoes[detalhe.situacao] + " em " + dataExibida(ate) +
                 (detalhe.eventos.length ? "." : ". Nenhum evento até essa data.");
+            if (detalhe.animal.lactacao) descricao.textContent += " " + lactacaoInterface.descrever(detalhe.animal.lactacao) + ".";
             if (detalhe.partoPrevisto) descricao.textContent += " Parto previsto para " + previsaoExibida(detalhe) + ".";
             historico.replaceChildren(...detalhe.eventos.map(evento => {
                 const item = document.createElement("li");
@@ -251,7 +253,7 @@ const matrizesInterface = (() => {
         cruzamentoInterface.conferirCobertura($id("formEventoMatrizes"));
     }
 
-    function abrirEvento(matriz = "", evento, paiId) {
+    function abrirEvento(matriz = "", evento, paiId, tipo = "cobertura") {
         const form = $id("formEventoMatrizes");
         form.reset();
         const campos = form.elements;
@@ -260,7 +262,7 @@ const matrizesInterface = (() => {
         eventoOriginal = evento;
         campos.data.max = vacinacaoDados.hoje();
         campos.data.value = evento?.data ?? campos.data.max;
-        campos.tipo.value = evento?.tipo ?? "cobertura";
+        campos.tipo.value = evento?.tipo ?? tipo;
         const externo = opcoes.doadoresExternos.some(item => item.id === paiId);
         campos.metodo.value = evento?.metodo ?? (externo ? "inseminacao" : "cobertura");
         selecionarReprodutor(campos.metodo.value, evento?.reprodutorId || paiId);
@@ -378,5 +380,5 @@ const matrizesInterface = (() => {
         }, { erro: "Erro ao alterar o lote da matriz" }));
     }
 
-    return { iniciar, renderizar, abrirEvento };
+    return { iniciar, renderizar, abrirEvento, situacoes };
 })();

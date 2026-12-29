@@ -55,4 +55,8 @@ function remover(evento, session) {
     return eventos().deleteOne({ _id, usuario_id, matriz_id }, { session });
 }
 
-module.exports = { prepararColecao, listar, temEvento, buscarParto, listarPartos, listarCoberturas, salvar, remover };
+function temComoReprodutor(id, usuarioId, session) {
+    return eventos().findOne({ usuario_id: usuarioId, reprodutor_id: id }, { session, projection: { _id: 1 } });
+}
+
+module.exports = { temComoReprodutor, prepararColecao, listar, temEvento, buscarParto, listarPartos, listarCoberturas, salvar, remover };

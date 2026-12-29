@@ -2,6 +2,7 @@ const { executarTransacao } = require("../config/database");
 const geneticaService = require("./geneticaService");
 const geneticaDAO = require("../models/geneticaDAO");
 const boiDAO = require("../models/boiDAO");
+const lactacaoDAO = require("../models/lactacaoDAO");
 const historicoDAO = require("../models/historicoDAO");
 const usuarioDAO = require("../models/usuarioDAO");
 const vacinacaoDAO = require("../models/vacinacaoDAO");
@@ -22,7 +23,7 @@ function identificacaoDuplicada(id) {
 const contaIndisponivel = { status: 401, mensagem: "Entre novamente na sua conta para continuar." };
 const animalIndisponivel = { status: 404, mensagem: "Animal não encontrado." };
 
-function cadastrar(campos, data, usuarioId, partoId) {
+function cadastrar(campos, data, usuarioId, partoId, inicial) {
     return executarTransacao(async session => {
         const conta = await usuarioDAO.reservarEdicaoDoRebanho(usuarioId, session);
         if (!conta.matchedCount) return contaIndisponivel;
@@ -35,6 +36,7 @@ function cadastrar(campos, data, usuarioId, partoId) {
         if (erroRaca) return erroRaca;
         for (const externo of familia.externos) await geneticaDAO.cadastrar(externo, usuarioId, session);
         const boi = await boiDAO.cadastrar({ ...familia.dados, usuario_id: usuarioId }, session);
+        if (inicial) await lactacaoDAO.salvar(usuarioId, boi._id, inicial, [], session);
         await historicoDAO.registrar({
             boi_id: boi._id.toString(),
             usuario_id: usuarioId,

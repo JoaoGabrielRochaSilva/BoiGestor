@@ -36,6 +36,7 @@
     <script defer src="scripts/vacinacaoInterface.js"></script>
     <script defer src="scripts/relatorioDados.js"></script>
     <script defer src="scripts/matrizesDados.js"></script>
+    <script defer src="scripts/lactacaoInterface.js"></script>
     <script defer src="scripts/matrizesInterface.js"></script>
     <script defer src="scripts/relatorioInterface.js"></script>
     <script defer src="scripts/navegacao.js"></script>
@@ -202,6 +203,18 @@
                 </p>
                 <p id="campoAcompanharReproducao" hidden>
                     <label><input type="checkbox" id="acompanharReproducao"> Acompanhar reprodução no relatório de matrizes</label>
+                </p>
+                <p hidden>
+                    <label for="situacaoInicial">Situação produtiva</label>
+                    <select id="situacaoInicial" name="situacaoInicial" disabled></select>
+                </p>
+                <p hidden>
+                    <label for="inicioLactacao">Último parto</label>
+                    <input type="date" name="inicio" id="inicioLactacao" required disabled>
+                </p>
+                <p hidden>
+                    <label for="secagemInicial">Secagem</label>
+                    <input type="date" name="secagem" id="secagemInicial" required disabled>
                 </p>
                 <p>
                     <label for="peso">Peso (Kg)</label>
@@ -563,6 +576,21 @@
             <a id="entrarRelatorio" href="Login/login.html" hidden>Entrar novamente</a>
 
             <div id="conteudoRelatorio" hidden>
+                <section id="painelLactacao" class="relatorio-painel" aria-labelledby="tituloLactacao" hidden>
+                    <div class="relatorio-cabecalho">
+                        <div>
+                            <h3 id="tituloLactacao">Lactação</h3>
+                            <p>Selecione o nome da leiteira para consultar os ciclos ou registrar a secagem.</p>
+                        </div>
+                        <strong id="mediaLactacao" class="relatorio-destaque"></strong>
+                    </div>
+                    <dl id="resumoLactacao"></dl>
+                    <div id="agendaLactacao" hidden>
+                        <h4>Secagens sugeridas</h4>
+                        <p class="relatorio-nota">60 dias antes do parto previsto. A secagem precisa ser confirmada.</p>
+                        <ul id="secagensPrevistas" class="relatorio-lista-matrizes"></ul>
+                    </div>
+                </section>
                 <div class="relatorio-paineis">
                     <section class="relatorio-painel" aria-labelledby="tituloEvolucaoRelatorio">
                         <div class="relatorio-cabecalho">
@@ -727,7 +755,11 @@
                         <input name="partoPrevisto" type="date" aria-describedby="ajudaPrevisaoMatrizes">
                         <small id="ajudaPrevisaoMatrizes">Sem data informada, a estimativa considera 283 dias a partir da última cobertura ou inseminação do ciclo.</small>
                     </label>
-                    <label id="campoCriasMatrizes" hidden><span>Quantidade de crias (opcional)</span> <input name="crias" type="number" min="0" step="1"></label>
+                    <label id="campoCriasMatrizes" hidden>
+                        <span>Quantidade de crias (opcional)</span>
+                        <input name="crias" type="number" min="0" step="1" aria-describedby="ajudaParto">
+                        <small id="ajudaParto">Registre todas as crias do mesmo parto juntas. O sistema exige 365 dias de idade e 180 dias entre partos.</small>
+                    </label>
                     <label>Observação (opcional) <input name="observacao" maxlength="300"></label>
                     <p class="relatorio-mensagem" role="status"></p>
                     <p id="avisoTransferencia" class="relatorio-nota" hidden></p>
@@ -755,6 +787,19 @@
                     <label>Lote reprodutivo <select name="lote"></select></label>
                     <p class="relatorio-mensagem" role="status"></p>
                     <button type="submit">Salvar vínculo</button>
+                </form>
+            </dialog>
+
+            <dialog id="dialogLactacao" class="dialog-relatorio" aria-labelledby="tituloFormLactacao">
+                <button type="button" command="close" commandfor="dialogLactacao" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+                <h2 id="tituloFormLactacao"></h2>
+                <p id="orientacaoLactacao"></p>
+                <form id="formLactacao" novalidate>
+                    <label>Situação inicial <select name="situacaoInicial"></select></label>
+                    <label>Data do parto <input type="date" name="inicio" required></label>
+                    <label>Primeiro dia seco <input type="date" name="secagem" required></label>
+                    <p class="relatorio-mensagem" role="status"></p>
+                    <button type="submit">Salvar lactação</button>
                 </form>
             </dialog>
 

@@ -75,6 +75,10 @@ async function salvarRegistro(usuarioId, dados, session, id) {
             { _id: id, usuario_id: usuarioId }, { $set: dados, $inc: { revisao: 1 } }, { session }
         );
     }
+    if (dados.tipo === "leite") {
+        // O índice único arbitra inclusões concorrentes. Correções exigem id e revisão.
+        return getDB().collection("relatorioRegistros").insertOne({ ...dados, usuario_id: usuarioId, revisao: 1 }, { session });
+    }
     const { tipo, alvo_id, data, ...campos } = dados;
     const filtro = { usuario_id: usuarioId, tipo, alvo_id, data };
     await getDB().collection("relatorioRegistros").updateOne(filtro, { $set: campos, $inc: { revisao: 1 } }, { upsert: true, session });
@@ -100,7 +104,21 @@ function listarMedicoes(usuarioId, ids, inicio, fim) {
     }, { projection: { _id: 0, alvo_id: 1, tipo: 1, data: 1, valor: 1 } }).toArray();
 }
 
+function listarLeite(usuarioId, alvoId, fim, session) {
+    const filtro = { usuario_id: usuarioId, alvo_id: alvoId, tipo: "leite" };
+    if (fim) filtro.data = { $lte: fim };
+    return getDB().collection("relatorioRegistros").find(filtro,
+        { session, projection: { _id: 0, data: 1, valor: 1 } }).toArray();
+}
+
+function temMedicao(usuarioId, alvoId, tipo, session, ate) {
+    const filtro = { usuario_id: usuarioId, alvo_id: alvoId, tipo };
+    if (ate) filtro.data = { $lte: ate };
+    return getDB().collection("relatorioRegistros").findOne(filtro, { session, projection: { _id: 1 } });
+}
+
 module.exports = {
+    temMedicao, listarLeite,
     prepararColecoes, listarLotes, buscarLote, reservarLote, salvarLote, removerLote, temTrato,
     buscarRegistro, salvarRegistro, removerRegistro, listarRegistros, listarMedicoes
 };

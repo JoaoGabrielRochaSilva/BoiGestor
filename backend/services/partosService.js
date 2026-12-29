@@ -1,4 +1,5 @@
 const { ObjectId } = require("mongodb");
+const lactacaoDAO = require("../models/lactacaoDAO");
 const matrizDAO = require("../models/matrizDAO");
 const boiDAO = require("../models/boiDAO");
 const geneticaDAO = require("../models/geneticaDAO");
@@ -63,12 +64,23 @@ async function validarCria(animal, original, usuarioId, session, { partoId, desv
         await matrizDAO.buscarParto(usuarioId, new ObjectId(original.maeId), original.nascimento, session)) {
         return conflito("Esta cria está vinculada a um parto. Em Genética, desvincule a mãe antes de corrigir a filiação ou o nascimento.");
     }
+    let eventos;
+    if (maeId && (!mesmaOrigem || original?.filiacaoMae !== animal.filiacaoMae)) {
+        const id = new ObjectId(maeId);
+        const [ficha] = await lactacaoDAO.listar(usuarioId, [id], session);
+        if (ficha?.inicial?.situacao === "novilha") {
+            eventos = await matrizDAO.listar(usuarioId, [id], nascimento, session);
+            if (!eventos.some(e => e.tipo === "parto")) {
+                return conflito("A mãe consta como novilha. Registre o parto em Matrizes ou corrija a situação inicial em Leite.", "maeId");
+            }
+        }
+    }
     if (!maeId || !nascimento) {
         if (partoId) return conflito("Confira a matriz e a data do parto antes de cadastrar a cria.");
         return;
     }
     if (mesmaOrigem && original.paiId === paiId) return;
-    const eventos = await matrizDAO.listar(usuarioId, [new ObjectId(maeId)], nascimento, session);
+    eventos ??= await matrizDAO.listar(usuarioId, [new ObjectId(maeId)], nascimento, session);
     const parto = eventos.find(item => item.tipo === "parto" && item.data === nascimento);
     if (partoId && parto?._id.toString() !== partoId) {
         return conflito("O parto ou os dados da cria mudaram. Reabra o parto para continuar.");
