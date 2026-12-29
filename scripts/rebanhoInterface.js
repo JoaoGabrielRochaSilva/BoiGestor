@@ -89,7 +89,10 @@ async function enviarFichaAnimal(dialog, botao, salvar, mensagens, aposSalvar) {
     dialog.close();
     notificarTexto(mensagens.sucesso, descricao, "sucesso", mensagens.destino);
     try {
-        if (await atualizarTabela()) return;
+        if (await atualizarTabela()) {
+            if (botao.form?.dataset.partoId && QualAba() === "Relatório") await relatorioInterface.abrir();
+            return;
+        }
     } catch {
         // A gravação já foi confirmada pela API.
     }
@@ -156,6 +159,7 @@ function salvarEdicaoAnimal() {
     const ficha = lerFichaAnimal("Edite");
 
     const { peso, ...dados } = ficha;
+    dados.revisaoGenetica = Number(botao.form.dataset.revisaoGenetica);
     const pesoAnterior = pesoEmEdicao.peso;
     if (peso !== pesoAnterior) {
         dados.peso = peso;
@@ -188,7 +192,40 @@ function removerAnimal(botao) {
     });
 }
 
+let pesagemEmEdicao;
+
+function abrirEdicaoPesagem(registro) {
+    pesagemEmEdicao = registro;
+    const dialog = document.getElementById("modalNovoRegistroTempo");
+    dialog.querySelector("h2 span").textContent = registro ? "Editar pesagem" : "Registrar pesagem";
+    dialog.querySelector("p").textContent = registro
+        ? "O peso atual da ficha seguirá a pesagem válida mais recente."
+        : "Insira a nova medição para atualizar o histórico.";
+    const form = dialog.querySelector("form");
+    form.elements.pesoRegistro.value = registro?.peso_pesagem ?? "";
+    form.elements.dataRegistro.value = registro
+        ? formatarDataHistorico(registro).split("/").reverse().join("-") : vacinacaoDados.hoje();
+    if (registro) dialog.showModal();
+}
+
+function excluirPesagem(animalId, registro) {
+    const dialog = document.getElementById("linhaDoTempo");
+    confirmarRemocao({
+        titulo: "Excluir pesagem",
+        descricao: `Excluir ${relatorioDados.medida(registro.peso_pesagem, "kg")} de ${identificarAnimal(animalSelecionado)} em ${formatarDataHistorico(registro)}? A ficha usará a pesagem válida mais recente.`,
+        executar: () => alterarPesagem(animalId, registro),
+        atualizar: async () => {
+            const atualizou = await atualizarTabela().catch(() => false);
+            animalSelecionado = bois?.find(item => item.id === animalId) ?? animalSelecionado;
+            if (dialog.open) await linhaDoTempo();
+            notificarTexto("Pesagem excluída", atualizou ? "Histórico atualizado." : "Atualize a página para recarregar a ficha.",
+                atualizou ? "sucesso" : "aviso", dialog.open ? dialog : undefined);
+        }
+    });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+    document.querySelector('#linhaDoTempo [commandfor="modalNovoRegistroTempo"]').addEventListener("click", () => abrirEdicaoPesagem(null));
     for (const [id, salvar] of [["btnCadastrar", adicionar], ["btnSalvarEdicao", salvarEdicaoAnimal]]) {
         document.getElementById(id).form.addEventListener("submit", evento => {
             evento.preventDefault();
@@ -232,11 +269,18 @@ document.addEventListener("DOMContentLoaded", () => {
             peso: form.elements.pesoRegistro.value,
             data_alteracao: form.elements.dataRegistro.value
         };
-        await enviarFichaAnimal(dialog, botao, () => registrarPesagem(dados), {
-            sucesso: "Pesagem registrada", erro: "Erro ao salvar pesagem", destino: document.getElementById("linhaDoTempo"),
-            campos: { peso: "pesoRegistro", data_alteracao: "dataRegistro" },
-            descricao: ({ historico }) =>
-                `${identificarAnimal(animal)} · ${relatorioDados.medida(historico.peso_pesagem, "kg")} em ${formatarDataHistorico(historico)}.`
+        const registro = pesagemEmEdicao;
+        const alteracoes = { peso: Number(dados.peso) };
+        if (registro && dados.data_alteracao !== formatarDataHistorico(registro).split("/").reverse().join("-")) {
+            alteracoes.data = dados.data_alteracao;
+            alteracoes.fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        }
+        const salvar = () => registro ? alterarPesagem(animalId, registro, alteracoes) : registrarPesagem(dados);
+        await enviarFichaAnimal(dialog, botao, salvar, {
+            sucesso: registro ? "Pesagem corrigida" : "Pesagem registrada", erro: "Erro ao salvar pesagem",
+            destino: document.getElementById("linhaDoTempo"),
+            campos: { peso: "pesoRegistro", data: "dataRegistro", data_alteracao: "dataRegistro" },
+            descricao: () => `${identificarAnimal(animal)} · ${relatorioDados.medida(alteracoes.peso, "kg")} em ${dados.data_alteracao.split("-").reverse().join("/")}.`
         }, () => form.reset());
 
         if (!dialog.open && animalSelecionado?.id === animalId) {

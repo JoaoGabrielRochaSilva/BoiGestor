@@ -18,9 +18,9 @@ function listarGenealogia(usuarioId, session) {
     return getDB().collection("bois").find(filtroUsuario(usuarioId), { session, projection }).toArray();
 }
 
-function nascimentosPorMae(maeId, usuarioId) {
+function nascimentosPorMae(maeId, usuarioId, session) {
     return getDB().collection("bois").find({ ...filtroUsuario(usuarioId), maeId },
-        { projection: { nascimento: 1 } }).toArray();
+        { session, projection: { nascimento: 1, paiId: 1 } }).toArray();
 }
 
 function temFilhos(id, usuarioId, session) {
@@ -79,10 +79,10 @@ function registrarVinculos(ids, usuarioId, session, campos) {
     );
 }
 
-function salvarPerfilRelatorio(id, usuarioId, tipo, relatorio) {
+function salvarPerfilRelatorio(id, usuarioId, tipo, relatorio, session) {
     return getDB().collection("bois").updateOne(
         { _id: id, tipo, ...filtroUsuario(usuarioId) },
-        { $set: { relatorio } }
+        { $set: { relatorio } }, { session }
     );
 }
 
@@ -91,6 +91,13 @@ async function remover(id, usuarioId, session) {
         { _id: new ObjectId(id), ...filtroUsuario(usuarioId) },
         { session }
     );
+}
+
+function temVinculoLote(id, usuarioId, session) {
+    return getDB().collection("bois").findOne({
+        ...filtroUsuario(usuarioId),
+        $or: [{ "relatorio.lote_id": id }, { lote_matrizes_id: id }]
+    }, { session, projection: { _id: 1 } });
 }
 
 module.exports = {
@@ -104,6 +111,6 @@ module.exports = {
     cadastrar,
     atualizar,
     registrarVinculos,
-    salvarPerfilRelatorio,
+    temVinculoLote, salvarPerfilRelatorio,
     remover
 };

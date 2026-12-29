@@ -597,7 +597,13 @@ test("acompanha matrizes por data e lote com vínculos restritos à conta", asyn
     await requisitar("PUT", "/relatorios/registros", {
         conta, dados: { tipo: "reprodutor", alvoId: touro, data: cobertura.data, valor: 3 }
     });
-    assert.equal((await requisitar("GET", reprodutor, { conta })).linhas[0].indicador, 3);
+    const manual = (await requisitar("GET", reprodutor, { conta })).linhas[0];
+    assert.equal(manual.indicador, 3);
+    const [lancamento] = manual.medidas;
+    await requisitar("DELETE", "/relatorios/registros/" + lancamento.id, { conta, dados: { revisao: lancamento.revisao } });
+    const automatico = (await requisitar("GET", reprodutor, { conta })).linhas[0];
+    assert.equal(automatico.indicador, 1);
+    assert.equal(automatico.medidas[0].id, undefined);
 
     const leite = "/relatorios?" + new URLSearchParams({
         finalidade: "leite", inicio: dia(-5), fim: dia(0), animal: leiteira
@@ -929,6 +935,256 @@ test("desempenho inclui a estimativa racial mesmo com um ancestral arquivado e i
     assert.equal(animal.racaEstimada, "Angus × Nelore");
     const outra = await requisitar("GET", rota, { conta: segundaConta });
     assert.ok(!outra.linhas.some(item => item.id === cria.id));
+});
+
+async function cadastrarParaCorrecao(ID, campos = {}, conta = primeiraConta) {
+    const { boi } = await requisitar("POST", "/bois", {
+        conta, dados: { ...ficha, nome: "Teste " + ID, ID, ...campos }, status: 201
+    });
+    return boi.id;
+}
+
+test("corrigir data e excluir pesagens recalcula a ficha e preserva a única medição", async () => {
+    const conta = primeiraConta;
+    const id = await cadastrarParaCorrecao("pesagem-1");
+    const rota = "/historico/" + id;
+    const historico = () => requisitar("GET", rota, { conta });
+    const peso = async () => (await requisitar("GET", "/bois", { conta })).find(item => item.id === id).peso;
+    const [inicial] = await historico();
+    const dados = { revisao: 0 };
+    await requisitar("DELETE", rota + "/" + inicial.id, { conta, dados, status: 409 });
+    assert.equal((await historico()).length, 1);
+    const { historico: medida } = await requisitar("POST", "/historico", {
+        conta, status: 201, dados: { boi_id: id, peso: 380, data_alteracao: data }
+    });
+    await requisitar("PUT", rota + "/" + inicial.id, { conta, dados: { ...dados, peso: 360, data: "2024-12-01" } });
+    assert.equal(await peso(), 380);
+    const caminho = rota + "/" + medida.id;
+    await requisitar("PUT", caminho, { conta: segundaConta, dados: { ...dados, peso: 444 }, status: 404 });
+    await requisitar("DELETE", caminho, { conta: segundaConta, dados, status: 404 });
+    await requisitar("PUT", caminho, { conta, dados: { ...dados, peso: 0 }, status: 400 });
+    await requisitar("PUT", caminho, { conta, dados: { ...dados, peso: 390 } });
+    assert.equal(await peso(), 390);
+    await requisitar("DELETE", caminho, { conta, dados, status: 409 });
+    await requisitar("DELETE", caminho, { conta, dados: { revisao: 1 } });
+    assert.equal(await peso(), 360);
+    assert.equal((await historico())[0].data_registro, "2024-12-01");
+});
+
+test("mover ou excluir a pesagem antiga preserva a alimentação no dia original", async () => {
+    const conta = primeiraConta;
+    const id = await cadastrarParaCorrecao("misto-1");
+    const rota = "/historico/" + id;
+    const { historico } = await requisitar("POST", "/historico", {
+        conta, status: 201, dados: { boi_id: id, peso: 300, alimentacao: "Pasto", data_alteracao: data }
+    });
+    const novoDia = "2025-01-17";
+    await requisitar("PUT", rota + "/" + historico.id, { conta, dados: { peso: 301, data: novoDia, revisao: 0 } });
+    const registros = await requisitar("GET", rota, { conta });
+    const original = registros.find(item => item.id === historico.id);
+    assert.equal(original.data_registro, data);
+    assert.equal(original.alimentacao, "Pasto");
+    assert.equal(original.peso_pesagem, null);
+    const medicao = registros.find(item => item.data_registro === novoDia);
+    assert.equal(medicao.peso_pesagem, 301);
+    await requisitar("DELETE", rota + "/" + medicao.id, { conta, dados: { revisao: 0 } });
+    const atual = await requisitar("GET", rota, { conta });
+    assert.equal(atual.find(item => item.id === original.id).alimentacao, "Pasto");
+    assert.equal(atual.filter(item => item.peso_pesagem !== null).length, 1);
+});
+
+test("edição por lançamento preserva o destino ocupado, rejeita revisões antigas e isola contas", async () => {
+    const conta = primeiraConta;
+    const alvoId = await cadastrarParaCorrecao("leite-1", { tipo: "Leiteira" });
+    const outro = await cadastrarParaCorrecao("leite-2", { tipo: "Leiteira" });
+    const rota = "/relatorios/registros";
+    const dados = { tipo: "leite", alvoId, data, valor: 12 };
+    const medidas = async id => (await requisitar("GET",
+        "/relatorios?finalidade=leite&inicio=2025-01-01&fim=2025-01-31&animal=" + id, { conta })).linhas[0].medidas;
+    await requisitar("PUT", rota, { conta, dados });
+    await requisitar("PUT", rota, { conta, dados: { ...dados, alvoId: outro, valor: 9 } });
+    const [registro] = await medidas(alvoId);
+    const caminho = rota + "/" + registro.id;
+    const correcao = { ...dados, revisao: registro.revisao, alvoId: outro, valor: 13 };
+    await requisitar("PUT", caminho, { conta, dados: correcao, status: 409 });
+    assert.equal((await medidas(alvoId))[0].valor, 12);
+    assert.equal((await medidas(outro))[0].valor, 9);
+    await requisitar("DELETE", caminho, { conta: segundaConta, dados: correcao, status: 404 });
+    await requisitar("PUT", caminho, { conta: segundaConta, dados: correcao, status: 404 });
+    await requisitar("PUT", caminho, { conta, dados: { ...correcao, data: "2025-01-10" } });
+    assert.deepEqual(await medidas(alvoId), []);
+    const [alterado] = await medidas(outro);
+    assert.equal(alterado.valor, 13);
+    assert.equal(alterado.id, registro.id);
+    await requisitar("DELETE", caminho, { conta, dados: correcao, status: 409 });
+    await requisitar("DELETE", caminho, { conta, dados: { revisao: alterado.revisao } });
+    assert.equal((await medidas(outro)).length, 1);
+});
+
+test("lotes não podem ser removidos com vínculos ou histórico de trato", async () => {
+    const conta = primeiraConta;
+    const rota = "/relatorios/lotes";
+    const dados = { finalidade: "engorda", nome: "Lote para correção" };
+    await requisitar("PUT", rota, { conta, dados });
+    const { lotes } = await requisitar("GET", "/relatorios/opcoes", { conta });
+    const { id: loteId } = lotes.find(item => item.nome === dados.nome);
+    const id = await cadastrarParaCorrecao("lote-correcao");
+    const excluir = (status, contaTeste = conta) => requisitar("DELETE", rota + "/" + loteId,
+        { conta: contaTeste, dados: { revisao: 1 }, status });
+    await requisitar("PUT", rota, { conta, dados: { ...dados, loteId, revisao: 0, nome: "Lote corrigido" } });
+    await excluir(404, segundaConta);
+    await requisitar("PUT", rota, { conta, dados: { ...dados, loteId, revisao: 0 }, status: 409 });
+    await requisitar("PUT", "/relatorios/animais/" + id, { conta, dados: { loteId } });
+    await excluir(409);
+    await requisitar("PUT", "/relatorios/animais/" + id, { conta, dados: { loteId: null } });
+    await requisitar("PUT", "/relatorios/registros", { conta, dados: { tipo: "trato_lote", alvoId: loteId, data, planejado: 40 } });
+    await excluir(409);
+    const resultado = await requisitar("GET", "/relatorios?finalidade=engorda&inicio=" + data + "&fim=" + data + "&lote=" + loteId, { conta });
+    const [registro] = resultado.tratoLoteRegistros;
+    await requisitar("DELETE", "/relatorios/registros/" + registro.id, { conta, dados: { revisao: registro.revisao } });
+    await excluir(200);
+    await excluir(404);
+});
+
+test("uma vinculação concorrente nunca aponta para um lote excluído", async () => {
+    const conta = primeiraConta;
+    const nome = "Lote concorrente";
+    await requisitar("PUT", "/relatorios/lotes", { conta, dados: { finalidade: "engorda", nome } });
+    const opcoes = () => requisitar("GET", "/relatorios/opcoes", { conta });
+    const { id, revisao } = (await opcoes()).lotes.find(item => item.nome === nome);
+    const animal = await cadastrarParaCorrecao("lote-concorrente");
+    const headers = { Authorization: "Bearer " + conta.token, "Content-Type": "application/json" };
+    const [vinculo, exclusao] = await Promise.all([
+        fetch(api + "/relatorios/animais/" + animal, { method: "PUT", headers, body: JSON.stringify({ loteId: id }) }),
+        fetch(api + "/relatorios/lotes/" + id, { method: "DELETE", headers, body: JSON.stringify({ revisao }) })
+    ]);
+    const { animais, lotes } = await opcoes();
+    assert.equal(lotes.some(item => item.id === id), vinculo.ok);
+    assert.equal(animais.find(item => item.id === animal).loteId === id, vinculo.ok);
+    assert.deepEqual([vinculo.status, exclusao.status], vinculo.ok ? [200, 409] : [404, 200]);
+});
+
+test("transferir evento valida as duas matrizes e desfazer uma transferência não duplica registros", async () => {
+    const conta = primeiraConta;
+    const matriz = await cadastrarParaCorrecao("mae-a", { tipo: "Matriz" });
+    const destino = await cadastrarParaCorrecao("mae-b", { tipo: "Matriz" });
+    const alheia = await cadastrarParaCorrecao("mae-c", { tipo: "Matriz" }, segundaConta);
+    const rota = id => "/relatorios/matrizes/" + id + "/eventos";
+    const listar = async id => (await requisitar("GET", "/relatorios/matrizes/" + id + "?ate=" + data, { conta })).eventos;
+    const dados = { tipo: "diagnostico", resultado: "negativa", data };
+    const { evento } = await requisitar("POST", rota(matriz), { conta, dados, status: 201 });
+    const origem = rota(matriz) + "/" + evento.id;
+    await requisitar("PUT", origem, { conta, dados: { ...dados, matrizId: alheia }, status: 404 });
+    await requisitar("DELETE", origem, { conta: segundaConta, dados: evento, status: 404 });
+    await requisitar("PUT", origem, { conta, dados: { ...dados, matrizId: destino, revisao: evento.revisao } });
+    assert.deepEqual(await listar(matriz), []);
+    const [transferido] = await listar(destino);
+    assert.equal(transferido.id, evento.id);
+    const alvo = rota(destino) + "/" + evento.id;
+    await requisitar("DELETE", alvo, { conta, dados: evento, status: 409 });
+    await requisitar("PUT", alvo, { conta, dados: { ...dados, matrizId: matriz, revisao: transferido.revisao } });
+    assert.deepEqual(await listar(destino), []);
+    const [atual] = await listar(matriz);
+    await requisitar("DELETE", origem, { conta, dados: atual });
+    assert.deepEqual(await listar(matriz), []);
+});
+
+test("excluir ou transferir um diagnóstico não pode invalidar o ciclo original", async () => {
+    const conta = primeiraConta;
+    const matriz = await cadastrarParaCorrecao("ciclo-a", { tipo: "Matriz" });
+    const destino = await cadastrarParaCorrecao("ciclo-b", { tipo: "Matriz" });
+    const rota = "/relatorios/matrizes/" + matriz + "/eventos";
+    const salvar = dados => requisitar("POST", rota, { conta, dados, status: 201 });
+    await salvar({ tipo: "diagnostico", resultado: "confirmada", data: "2024-10-01" });
+    const dados = { tipo: "diagnostico", resultado: "negativa", data: "2024-11-01", revisao: 0 };
+    const { evento } = await salvar(dados);
+    await salvar({ tipo: "cobertura", metodo: "cobertura", data });
+    await requisitar("DELETE", rota + "/" + evento.id, { conta, dados, status: 409 });
+    await requisitar("PUT", rota + "/" + evento.id, { conta, dados: { ...dados, matrizId: destino }, status: 409 });
+});
+
+test("o parto protege a filiação e limita o cadastro concorrente, incluindo crias arquivadas", async () => {
+    const conta = primeiraConta;
+    const maeId = await cadastrarParaCorrecao("parto-a", { tipo: "Matriz" });
+    const destino = await cadastrarParaCorrecao("parto-b", { tipo: "Matriz" });
+    const paiId = await cadastrarParaCorrecao("pai-a", { tipo: "Reprodutor" });
+    const outro = await cadastrarParaCorrecao("pai-b", { tipo: "Reprodutor" });
+    const rota = "/relatorios/matrizes/" + maeId + "/eventos";
+    const cobertura = { tipo: "cobertura", metodo: "cobertura", reprodutorId: paiId, data: "2024-04-01" };
+    const { evento: servico } = await requisitar("POST", rota, { conta, dados: cobertura, status: 201 });
+    const dados = { tipo: "parto", data, crias: 1, revisao: 0 };
+    const { evento } = await requisitar("POST", rota, { conta, dados, status: 201 });
+    const caminho = rota + "/" + evento.id;
+    const cria = { ...ficha, maeId, nascimento: data, paiId, nome: "Cria", partoId: evento.id };
+    await requisitar("POST", "/bois", { conta, dados: { ...cria, ID: "errado", paiId: outro }, status: 409 });
+    const respostas = await Promise.all(["cria-1", "cria-2"].map(ID => fetch(api + "/bois", {
+        method: "POST", headers: { Authorization: "Bearer " + conta.token, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...cria, ID })
+    })));
+    assert.deepEqual(respostas.map(r => r.status).sort(), [201, 409]);
+    const { boi } = await respostas.find(r => r.ok).json();
+    for (const alteracao of [{ paiId: outro }, { maeId: destino }, { nascimento: null }, { nascimento: "2025-01-16" }]) {
+        await requisitar("PATCH", "/bois/" + boi.id + "/genealogia", { conta, dados: alteracao, status: 409 });
+    }
+    for (const arquivada of [false, true]) {
+        if (arquivada) await requisitar("DELETE", "/bois/" + boi.id, { conta });
+        for (const alteracao of [{ crias: 0 }, { crias: null }, { data: "2025-01-16" }, { matrizId: destino }, { tipo: "diagnostico", resultado: "negativa" }]) {
+            await requisitar("PUT", caminho, { conta, dados: { ...dados, ...alteracao }, status: 409 });
+        }
+        await requisitar("PUT", rota + "/" + servico.id, { conta, dados: { ...cobertura, reprodutorId: outro }, status: 409 });
+        await requisitar("DELETE", caminho, { conta, dados, status: 409 });
+        await requisitar("POST", "/bois", { conta, dados: { ...cria, ID: "excedente" }, status: 409 });
+    }
+    await requisitar("PUT", caminho, { conta, dados: { ...dados, observacao: "Correção permitida" } });
+});
+
+test("desvincular exige o pai atual e a exclusão protege familiares compartilhados, doadores e arquivados", async () => {
+    const conta = primeiraConta;
+    const filho = await cadastrarParaCorrecao("filho-a", { paiId: { nome: "Pai externo" } });
+    const fichaFilho = async () => (await requisitar("GET", "/bois", { conta })).find(item => item.id === filho);
+    const { paiId } = await fichaFilho();
+    const excluir = "/bois/genealogia/" + paiId;
+    const rota = "/bois/" + filho + "/genealogia/paiId/";
+    await requisitar("DELETE", excluir, { conta: segundaConta, status: 404 });
+    await requisitar("DELETE", excluir, { conta, status: 409 });
+    await requisitar("DELETE", rota + paiId, { conta: segundaConta, status: 404 });
+    await requisitar("DELETE", rota + new ObjectId(), { conta, status: 409 });
+    assert.equal((await fichaFilho()).paiId, paiId);
+    await requisitar("DELETE", rota + paiId, { conta });
+    assert.equal((await fichaFilho()).paiId, null);
+    assert.equal((await fichaFilho()).filiacaoPai, null);
+    const matriz = await cadastrarParaCorrecao("doadora-a", { tipo: "Matriz" });
+    const eventos = "/relatorios/matrizes/" + matriz + "/eventos";
+    const { evento } = await requisitar("POST", eventos, {
+        conta, status: 201, dados: { tipo: "cobertura", metodo: "inseminacao", reprodutorId: paiId, data }
+    });
+    await requisitar("DELETE", excluir, { conta, status: 409 });
+    await requisitar("DELETE", eventos + "/" + evento.id, { conta, dados: evento });
+    await requisitar("DELETE", excluir, { conta });
+    const segundo = await cadastrarParaCorrecao("filho-b", { maeId: { nome: "Mãe externa" } });
+    const { maeId } = (await requisitar("GET", "/bois", { conta })).find(item => item.id === segundo);
+    await requisitar("DELETE", "/bois/" + segundo, { conta });
+    await requisitar("DELETE", "/bois/genealogia/" + maeId, { conta, status: 409 });
+});
+
+test("edições antigas não sobrescrevem uma filiação removida nem apagam uma ficha externa corrigida", async () => {
+    const conta = primeiraConta;
+    const id = await cadastrarParaCorrecao("revisao-arvore", { paiId: { nome: "Touro antigo" } });
+    const obter = async () => (await requisitar("GET", "/bois", { conta })).find(item => item.id === id);
+    const { paiId } = await obter();
+    const caminho = "/bois/" + id + "/genealogia";
+    const externo = "/bois/genealogia/" + paiId;
+    const dados = { revisaoGenetica: 0 };
+    await requisitar("DELETE", caminho + "/paiId/" + paiId, { conta, dados });
+    await requisitar("PATCH", caminho, { conta, dados: { ...dados, paiId }, status: 409 });
+    assert.equal((await obter()).paiId, null);
+    await requisitar("PUT", externo, { conta, dados: { ...dados, nome: "Touro corrigido" } });
+    await requisitar("PUT", externo, { conta, dados: { ...dados, nome: "Touro antigo" }, status: 409 });
+    await requisitar("DELETE", externo, { conta, dados, status: 409 });
+    const familiares = await requisitar("GET", "/bois/genealogia", { conta });
+    const familiar = familiares.find(item => item.id === paiId);
+    assert.equal(familiar.nome, "Touro corrigido");
+    await requisitar("DELETE", externo, { conta, dados: { revisaoGenetica: familiar.revisaoGenetica } });
 });
 
 test("confirma a senha atual para alterar a conta e invalida as sessões anteriores", async () => {

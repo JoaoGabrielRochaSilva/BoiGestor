@@ -2,6 +2,7 @@ const { naoInformada } = require("../utils/racas");
 const { ObjectId } = require("mongodb");
 const { executarTransacao } = require("../config/database");
 const usuarioDAO = require("../models/usuarioDAO");
+const partos = require("./partosService");
 const matrizDAO = require("../models/matrizDAO");
 const boiDAO = require("../models/boiDAO");
 const geneticaDAO = require("../models/geneticaDAO");
@@ -104,7 +105,7 @@ function validarArvore(animal, registros) {
 }
 
 // A reserva da conta na transação do rebanho serializa mudanças concorrentes da árvore.
-async function preparar(campos, original, usuarioId, session) {
+async function preparar(campos, original, usuarioId, session, opcoesParto) {
     const dados = { ...campos };
     const animal = { ...original, ...dados };
     const esperado = sexoDoTipo(animal);
@@ -144,15 +145,30 @@ async function preparar(campos, original, usuarioId, session) {
         const erro = validarArvore({ _id: new ObjectId(), ...original, ...dados }, registros.concat(familiares, externos));
         if (erro) return erro;
     }
+    if (!original?.origem) {
+        const falha = await partos.validarCria({ ...original, ...dados }, original, usuarioId, session, opcoesParto);
+        if (falha) return falha;
+    }
     return { dados, externos };
 }
 
-function atualizarExterno(id, usuarioId, campos) {
+function validarReferencia(original, { vinculo, revisaoGenetica }) {
+    if (vinculo && original[vinculo.campo] !== vinculo.id) {
+        return { status: 409, mensagem: "O vínculo mudou. Atualize a árvore." };
+    }
+    if (revisaoGenetica !== undefined && revisaoGenetica !== (original.revisaoGenetica ?? 0)) {
+        return { status: 409, mensagem: "A ficha genética mudou. Atualize a página antes de continuar." };
+    }
+}
+
+function atualizarExterno(id, usuarioId, campos, referencia) {
     return executarTransacao(async session => {
         const conta = await usuarioDAO.reservarEdicaoDoRebanho(usuarioId, session);
         if (!conta.matchedCount) return { status: 401, mensagem: "Entre novamente na sua conta." };
         const original = await geneticaDAO.buscarExterno(id, usuarioId, session);
         if (!original) return { status: 404, mensagem: "Animal externo não encontrado." };
+        const conflito = validarReferencia(original, referencia);
+        if (conflito) return conflito;
         const erroRaca = sincronizarRaca(campos, original);
         if (erroRaca) return erroRaca;
         const atualizado = { ...original, ...campos };
@@ -180,4 +196,24 @@ async function preservar(animal, usuarioId, session, motivoSaida) {
     }, usuarioId, session);
 }
 
-module.exports = { listar, sincronizarRaca, preparar, preservar, validarArvore, atualizarExterno };
+function removerExterno(id, usuarioId, revisaoGenetica) {
+    return executarTransacao(async session => {
+        const conta = await usuarioDAO.reservarEdicaoDoRebanho(usuarioId, session);
+        if (!conta.matchedCount) return { status: 401, mensagem: "Entre novamente." };
+        const familiar = await geneticaDAO.buscarExterno(id, usuarioId, session);
+        if (!familiar) return { status: 404, mensagem: "Familiar externo não encontrado." };
+        const conflito = validarReferencia(familiar, { revisaoGenetica });
+        if (conflito) return conflito;
+        if (await boiDAO.temFilhos(String(id), usuarioId, session) ||
+            await geneticaDAO.temFilhos(String(id), usuarioId, session)) {
+            return { status: 409, mensagem: "Este familiar possui descendentes vinculados. Confira também as fichas arquivadas." };
+        }
+        if (await matrizDAO.temEvento(id, usuarioId, session)) {
+            return { status: 409, mensagem: "Este familiar participa de eventos reprodutivos e não pode ser excluído." };
+        }
+        await geneticaDAO.removerExterno(id, usuarioId, session);
+        return { success: true };
+    });
+}
+
+module.exports = { listar, validarReferencia, sincronizarRaca, preparar, preservar, validarArvore, atualizarExterno, removerExterno };

@@ -3,6 +3,8 @@ const { executarTransacao } = require("../config/database");
 const boiDAO = require("../models/boiDAO");
 const cruzamento = require("./cruzamentoService");
 const geneticaDAO = require("../models/geneticaDAO");
+const partosService = require("./partosService");
+const usuarioDAO = require("../models/usuarioDAO");
 const matrizDAO = require("../models/matrizDAO");
 const relatorioDAO = require("../models/relatorioDAO");
 const { acompanhaReproducao, finalidadeAnimal } = require("../utils/tipoAnimal");
@@ -26,7 +28,7 @@ function ficha(animal) {
 
 function eventoPublico(doc) {
     return {
-        id: doc._id.toString(), tipo: doc.tipo, data: doc.data, metodo: doc.metodo,
+        id: doc._id.toString(), revisao: doc.revisao ?? 0, tipo: doc.tipo, data: doc.data, metodo: doc.metodo,
         resultado: doc.resultado, partoPrevisto: doc.parto_previsto, crias: doc.crias,
         reprodutorId: doc.reprodutor_id?.toString() ?? null,
         reprodutor: doc.reprodutor_nome, observacao: doc.observacao
@@ -107,7 +109,7 @@ async function carregarOpcoes(usuarioId, incluirDoadores = true) {
         doadoresExternos: (familiares ?? []).filter(item => item.origem === "externo" && item.sexo === "Macho")
             .map(item => ({ id: String(item._id), nome: nomeDoador(item) + " · Externo", identificacao: item.ID })),
         reprodutores: animais.filter(animal => finalidadeAnimal(animal) === "reprodutor").map(ficha),
-        lotes: lotes.map(lote => ({ id: lote._id.toString(), nome: lote.nome }))
+        lotes: lotes.map(lote => ({ id: lote._id.toString(), nome: lote.nome, revisao: lote.revisao ?? 0 }))
     };
 }
 
@@ -133,11 +135,9 @@ async function detalhe(usuarioId, id, ate) {
     if (partos.length) {
         // A saída da cria do rebanho não libera uma nova vaga no mesmo parto.
         const maeId = String(animal._id);
-        const [ativas, arquivadas] = await Promise.all([
-            boiDAO.nascimentosPorMae(maeId, usuarioId), geneticaDAO.nascimentosPorMae(maeId, usuarioId)
-        ]);
+        const crias = await partosService.nascimentos(maeId, usuarioId);
         const datas = new Map();
-        for (const { nascimento } of ativas.concat(arquivadas)) {
+        for (const { nascimento } of crias) {
             datas.set(nascimento, (datas.get(nascimento) || 0) + 1);
         }
         for (const parto of partos) parto.criasVinculadas = datas.get(parto.data) || 0;
@@ -156,7 +156,7 @@ function vincularLote(usuarioId, id, loteId) {
     return executarTransacao(async session => {
         const animal = await boiDAO.buscarPorId(id, usuarioId, session);
         if (!animal || !acompanhaReproducao(animal)) return matrizIndisponivel;
-        const lote = loteId && await relatorioDAO.buscarLote(loteId, usuarioId, session);
+        const lote = loteId && await relatorioDAO.reservarLote(loteId, usuarioId, session);
         if (loteId && lote?.finalidade !== "matriz") return loteInvalido;
 
         await boiDAO.registrarVinculos([animal._id], usuarioId, session, { lote_matrizes_id: lote?._id ?? null });
@@ -174,19 +174,46 @@ function cicloValido(eventos) {
     return true;
 }
 
-async function salvarEvento(usuarioId, id, dados, eventoId, confirmarParentesco = false, doador) {
+async function validarHistorico(usuarioId, matriz, antes, depois, session) {
+    depois.sort((a, b) => a.data.localeCompare(b.data) || a._id.toString().localeCompare(b._id.toString()));
+    if (!cicloValido(depois)) {
+        return { status: 409, mensagem: "Há uma prenhez confirmada nesse ciclo. Confira o diagnóstico ou o parto antes de registrar outra cobertura.", campo: "data" };
+    }
+    return partosService.validarEventos(matriz._id.toString(), usuarioId, antes, depois, session);
+}
+
+async function salvarEvento(usuarioId, id, dados, opcoes) {
+    const { eventoId, confirmarParentesco, doador, destino = id, revisao } = opcoes;
     const identificador = eventoId ?? new ObjectId();
     try {
         return await executarTransacao(async session => {
-            const matriz = await boiDAO.buscarPorId(id, usuarioId, session);
-            if (!matriz || !acompanhaReproducao(matriz)) return matrizIndisponivel;
+            const conta = await usuarioDAO.reservarEdicaoDoRebanho(usuarioId, session);
+            if (!conta.matchedCount) return { status: 401, mensagem: "Entre novamente." };
+            const origem = await boiDAO.buscarPorId(id, usuarioId, session);
+            if (!origem || !acompanhaReproducao(origem)) return matrizIndisponivel;
+            let historico = await matrizDAO.listar(usuarioId, [origem._id], null, session);
+            const anterior = eventoId && historico.find(item => item._id.equals(eventoId));
+            if (eventoId && !anterior) return { status: 404, mensagem: "Lançamento reprodutivo não encontrado." };
+            if (anterior && revisao !== undefined && revisao !== (anterior.revisao ?? 0)) {
+                return { status: 409, mensagem: "O evento mudou. Reabra a linha do tempo." };
+            }
+            const transferir = !origem._id.equals(destino);
+            if (!dados || transferir) {
+                const restantes = historico.filter(item => !item._id.equals(eventoId));
+                const falha = await validarHistorico(usuarioId, origem, historico, restantes, session);
+                if (falha) return falha;
+                if (!dados) {
+                    await matrizDAO.remover(anterior, session);
+                    return { success: true };
+                }
+            }
 
+            const matriz = transferir ? await boiDAO.buscarPorId(destino, usuarioId, session) : origem;
+            if (!matriz || !acompanhaReproducao(matriz)) return matrizIndisponivel;
+            if (transferir) historico = await matrizDAO.listar(usuarioId, [matriz._id], null, session);
             if (matriz.nascimento && dados.data <= matriz.nascimento) {
                 return { status: 400, mensagem: "O evento deve ocorrer após o nascimento da matriz.", campo: "data" };
             }
-            const historico = await matrizDAO.listar(usuarioId, [matriz._id], null, session);
-            const anterior = eventoId && historico.find(item => item._id.equals(eventoId));
-            if (eventoId && !anterior) return { status: 404, mensagem: "Lançamento reprodutivo não encontrado." };
 
             let nomeReprodutor = null;
             const animaisVinculados = [matriz._id];
@@ -211,7 +238,7 @@ async function salvarEvento(usuarioId, id, dados, eventoId, confirmarParentesco 
                             mensagem: alerta.relacao + ". Confira o parentesco e confirme para registrar o evento."
                         };
                     }
-                } else if (anterior?.metodo === dados.metodo && anterior.reprodutor_id?.equals(dados.reprodutor_id)) {
+                } else if (!transferir && anterior?.metodo === dados.metodo && anterior.reprodutor_id?.equals(dados.reprodutor_id)) {
                     nomeReprodutor = anterior.reprodutor_nome;
                 } else {
                     return { status: 404, mensagem: "Reprodutor ou doador indisponível para este método." };
@@ -219,27 +246,19 @@ async function salvarEvento(usuarioId, id, dados, eventoId, confirmarParentesco 
             }
 
             const registro = {
-                ...dados, reprodutor_id: novoDoador?._id ?? dados.reprodutor_id,
+                ...dados, revisao: anterior ? (anterior.revisao ?? 0) + 1 : 0, reprodutor_id: novoDoador?._id ?? dados.reprodutor_id,
                 _id: identificador, usuario_id: usuarioId, matriz_id: matriz._id, reprodutor_nome: nomeReprodutor
             };
             const outros = historico.filter(item => !item._id.equals(identificador));
             if (outros.some(item => item.data === dados.data && item.tipo === dados.tipo)) {
                 return { status: 409, mensagem: "Já existe um lançamento desse tipo na data. Edite-o na linha do tempo.", campo: "data" };
             }
-            const ordenados = [...outros, registro].sort((a, b) =>
-                a.data.localeCompare(b.data) || a._id.toString().localeCompare(b._id.toString()));
-            if (!cicloValido(ordenados)) {
-                return {
-                    status: 409,
-                    mensagem: "Há uma prenhez confirmada nesse ciclo. Confira o diagnóstico ou o parto antes de registrar outra cobertura.",
-                    campo: "data"
-                };
-            }
+            const falha = await validarHistorico(usuarioId, matriz, historico, [...outros, registro], session);
+            if (falha) return falha;
 
             if (novoDoador) await geneticaDAO.cadastrar(novoDoador, usuarioId, session);
             await boiDAO.registrarVinculos(animaisVinculados, usuarioId, session);
-            const { _id, ...campos } = registro;
-            await matrizDAO.salvar(eventoId ? campos : registro, eventoId, session);
+            await matrizDAO.salvar(registro, anterior, session);
             return { evento: eventoPublico(registro) };
         });
     } catch (erro) {

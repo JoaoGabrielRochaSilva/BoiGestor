@@ -12,9 +12,9 @@ const relatorioDados = (() => {
     };
     const fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-    function requisitar(caminho, { dados, signal } = {}) {
+    function requisitar(caminho, { dados, signal, metodo = dados === undefined ? "GET" : "PUT" } = {}) {
         return requisitarJson("/relatorios" + caminho, {
-            metodo: dados === undefined ? "GET" : "PUT",
+            metodo,
             dados, signal, mensagem: "Não foi possível concluir a operação de relatórios."
         });
     }

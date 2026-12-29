@@ -21,7 +21,15 @@ async function salvarLote(req, res) {
 }
 
 async function salvarRegistro(req, res) {
-    return res.json(await servico.salvarRegistro(req.usuarioId, req.body));
+    return res.json(await servico.salvarRegistro(req.usuarioId, req.body, req.params.id));
 }
 
-module.exports = { opcoes, metas, listar, salvarPerfil, salvarLote, salvarRegistro };
+async function removerRegistro(req, res) {
+    return res.json(await servico.removerRegistro(req.usuarioId, req.params.id, req.body?.revisao));
+}
+
+async function removerLote(req, res) {
+    return res.json(await servico.removerLote(req.usuarioId, req.params.id, req.body?.revisao));
+}
+
+module.exports = { removerRegistro, removerLote, opcoes, metas, listar, salvarPerfil, salvarLote, salvarRegistro };

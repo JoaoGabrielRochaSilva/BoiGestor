@@ -19,19 +19,40 @@ function listarLotes(usuarioId, finalidade) {
     return getDB().collection("relatorioLotes").find(filtro).sort({ nome: 1 }).toArray();
 }
 
+// Disputa a mesma escrita da exclusão para impedir novos vínculos com um lote removido.
+function reservarLote(id, usuarioId, session) {
+    return getDB().collection("relatorioLotes").findOneAndUpdate(
+        { _id: id, usuario_id: usuarioId }, { $inc: { revisao_vinculos: 1 } }, { session }
+    );
+}
+
 function buscarLote(id, usuarioId, session) {
     return getDB().collection("relatorioLotes").findOne({ _id: id, usuario_id: usuarioId }, { session });
 }
 
-async function salvarLote(usuarioId, id, dados) {
-    const { finalidade, dieta, meta } = dados;
-    const lotes = getDB().collection("relatorioLotes");
-    if (id) {
-        const resultado = await lotes.updateOne({ _id: id, usuario_id: usuarioId, finalidade }, { $set: { dieta, meta } });
-        return resultado.matchedCount ? "salvo" : "inexistente";
-    }
+function temTrato(id, usuarioId, session) {
+    return getDB().collection("relatorioRegistros").findOne(
+        { usuario_id: usuarioId, alvo_id: id.toString(), tipo: "trato_lote" }, { session, projection: { _id: 1 } }
+    );
+}
 
+function removerLote(id, usuarioId, session) {
+    return getDB().collection("relatorioLotes").deleteOne({ _id: id, usuario_id: usuarioId }, { session });
+}
+
+async function salvarLote(usuarioId, id, dados, revisao) {
+    const lotes = getDB().collection("relatorioLotes");
     try {
+        if (id) {
+            const filtro = { _id: id, usuario_id: usuarioId, finalidade: dados.finalidade };
+            if (revisao !== undefined) filtro.revisao = revisao === 0 ? { $in: [null, 0] } : revisao;
+            const resultado = await lotes.updateOne(filtro, { $set: dados, $inc: { revisao: 1 } });
+            if (resultado.matchedCount) return "salvo";
+            if (revisao !== undefined && (await buscarLote(id, usuarioId))?.finalidade === dados.finalidade) {
+                return "desatualizado";
+            }
+            return "inexistente";
+        }
         await lotes.insertOne({ usuario_id: usuarioId, ...dados });
         return "salvo";
     } catch (erro) {
@@ -40,10 +61,23 @@ async function salvarLote(usuarioId, id, dados) {
     }
 }
 
-async function salvarRegistro(usuarioId, dados, session) {
+function buscarRegistro(id, usuarioId, session) {
+    return getDB().collection("relatorioRegistros").findOne({ _id: id, usuario_id: usuarioId }, { session });
+}
+
+function removerRegistro(id, usuarioId, session) {
+    return getDB().collection("relatorioRegistros").deleteOne({ _id: id, usuario_id: usuarioId }, { session });
+}
+
+async function salvarRegistro(usuarioId, dados, session, id) {
+    if (id) {
+        return getDB().collection("relatorioRegistros").updateOne(
+            { _id: id, usuario_id: usuarioId }, { $set: dados, $inc: { revisao: 1 } }, { session }
+        );
+    }
     const { tipo, alvo_id, data, ...campos } = dados;
     const filtro = { usuario_id: usuarioId, tipo, alvo_id, data };
-    await getDB().collection("relatorioRegistros").updateOne(filtro, { $set: campos }, { upsert: true, session });
+    await getDB().collection("relatorioRegistros").updateOne(filtro, { $set: campos, $inc: { revisao: 1 } }, { upsert: true, session });
 }
 
 function listarRegistros(usuarioId, animais, lotes, inicio, fim, tipo) {
@@ -66,4 +100,7 @@ function listarMedicoes(usuarioId, ids, inicio, fim) {
     }, { projection: { _id: 0, alvo_id: 1, tipo: 1, data: 1, valor: 1 } }).toArray();
 }
 
-module.exports = { prepararColecoes, listarLotes, buscarLote, salvarLote, salvarRegistro, listarRegistros, listarMedicoes };
+module.exports = {
+    prepararColecoes, listarLotes, buscarLote, reservarLote, salvarLote, removerLote, temTrato,
+    buscarRegistro, salvarRegistro, removerRegistro, listarRegistros, listarMedicoes
+};

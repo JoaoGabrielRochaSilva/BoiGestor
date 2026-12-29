@@ -256,3 +256,44 @@ dialog.dialog-remocao {
     color: var(--cor-superficie);
     border-color: var(--cor-borda-perigo);
 }
+
+#confirmarRemocao {
+    width: min(500px, calc(100% - 24px));
+    overflow-wrap: anywhere;
+}
+
+.acoes-historico {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--espaco-8);
+}
+
+button.acao-historico {
+    padding: var(--espaco-8) var(--espaco-10);
+    border: 1px solid transparent;
+    border-radius: var(--raio-8);
+    background: var(--cor-fundo-relatorio-positivo);
+    color: var(--cor-marca);
+    font-size: .82rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button.acao-historico.perigo {
+    background: var(--cor-fundo-remover-registro);
+    color: var(--cor-perigo-vacinacao);
+}
+
+button.acao-historico:disabled {
+    cursor: not-allowed;
+}
+
+button.acao-historico:enabled:is(:hover, :focus-visible) {
+    border-color: currentColor;
+}
+
+.lista-historico .acoes-historico,
+.relatorio-lista-matrizes .acoes-historico {
+    margin-top: var(--espaco-8);
+}

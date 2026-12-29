@@ -166,6 +166,17 @@ fieldset.campos-genetica,
     color: var(--cor-texto-secundario);
 }
 
+.genetica-cartao .relatorio-link {
+    justify-self: center;
+    background: transparent;
+    color: var(--cor-marca);
+    border: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    padding: var(--espaco-5);
+    cursor: pointer;
+}
+
 .genetica-cartao.desconhecido {
     border: 1px dashed var(--cor-borda-controle);
     background: var(--cor-fundo);
@@ -475,5 +486,35 @@ dialog form > .composicao-editor {
 
     .genetica-secoes button, button.genetica-cartao {
         transition: background-color var(--transicao-200), color var(--transicao-200), border-color var(--transicao-200);
+    }
+}
+
+.genetica-vinculo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espaco-5);
+    min-width: 0;
+    align-items: center;
+}
+
+.genetica-vinculo .genetica-cartao {
+    flex: 1;
+}
+
+.genetica-ramo > .genetica-vinculo {
+    max-width: 320px;
+    width: 100%;
+    margin: auto;
+    flex: 1;
+}
+
+.genetica-vinculo .acao-historico {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+@media print {
+    .imprimindo-genetica .acao-historico {
+        display: none;
     }
 }

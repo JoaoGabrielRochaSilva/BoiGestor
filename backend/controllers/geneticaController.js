@@ -7,7 +7,7 @@ const rebanhoService = require("../services/rebanhoService");
 const geneticaService = require("../services/geneticaService");
 const { camposExternos, validarExterno, validarGenealogia } = require("../services/validacaoGenealogia");
 
-const camposGenealogia = ["nascimento", "paiId", "maeId", "composicao", "fuso",
+const camposGenealogia = ["nascimento", "paiId", "maeId", "composicao", "fuso", "revisaoGenetica",
     "precisaoNascimento", "filiacaoPai", "filiacaoMae"];
 
 function listarRacas(req, res) {
@@ -38,7 +38,7 @@ async function atualizarGenetica(req, res) {
         campos.raca = corpo.raca.trim();
     }
     if (!Object.keys(campos).length) return responderErro(res, 400, "Informe os dados que deseja alterar.");
-    const resultado = await rebanhoService.atualizar(id, campos, {}, req.usuarioId);
+    const resultado = await rebanhoService.atualizar(id, campos, { revisaoGenetica: corpo.revisaoGenetica }, req.usuarioId);
     if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem, resultado.campo);
     return res.json({ success: true, message: "Dados genéticos atualizados." });
 }
@@ -56,7 +56,8 @@ async function atualizarExterno(req, res) {
     const falha = validarGenealogia(req.body, dados);
     if (falha) return responderErro(res, 400, falha.erro, falha.campo);
     if (!Object.keys(dados).length) return responderErro(res, 400, "Informe os dados que deseja alterar.");
-    const resultado = await geneticaService.atualizarExterno(new ObjectId(req.params.id), req.usuarioId, dados);
+    const resultado = await geneticaService.atualizarExterno(new ObjectId(req.params.id), req.usuarioId, dados,
+        { revisaoGenetica: req.body.revisaoGenetica });
     if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem, resultado.campo);
     return res.json({ success: true, message: "Animal externo atualizado." });
 }
@@ -101,4 +102,24 @@ async function calcular(req, res) {
     return res.json(cruzamento.resumo(cruzamento.combinar(pai.composicao || [], mae.composicao || [])));
 }
 
-module.exports = { listarRacas, listar, atualizarGenetica, atualizarExterno, desempenho, composicao, simular, calcular };
+async function removerExterno(req, res) {
+    if (!ObjectId.isValid(req.params.id)) return responderErro(res, 400, "Familiar inválido.");
+    const resultado = await geneticaService.removerExterno(new ObjectId(req.params.id), req.usuarioId, req.body?.revisaoGenetica);
+    return resultado.mensagem ? responderErro(res, resultado.status, resultado.mensagem) : res.json(resultado);
+}
+
+async function desvincular(req, res) {
+    const { id, campo, familiarId } = req.params;
+    if (![id, familiarId].every(valor => ObjectId.isValid(valor)) || !["paiId", "maeId"].includes(campo)) {
+        return responderErro(res, 400, "Confira o vínculo selecionado.");
+    }
+    const vinculo = { campo, id: familiarId.toLowerCase() };
+    const referencia = { vinculo, revisaoGenetica: req.body?.revisaoGenetica };
+    const dados = { [campo]: null };
+    const resultado = req.body?.externo === true
+        ? await geneticaService.atualizarExterno(new ObjectId(id), req.usuarioId, dados, referencia)
+        : await rebanhoService.atualizar(id, dados, referencia, req.usuarioId);
+    return resultado.mensagem ? responderErro(res, resultado.status, resultado.mensagem) : res.json({ success: true });
+}
+
+module.exports = { removerExterno, desvincular, listarRacas, listar, atualizarGenetica, atualizarExterno, desempenho, composicao, simular, calcular };

@@ -14,6 +14,8 @@ router.get("/genealogia/:id/composicao", executarAcao(geneticaController.composi
 router.get("/cruzamento", executarAcao(geneticaController.simular));
 router.post("/calculadora", executarAcao(geneticaController.calcular));
 router.get("/genealogia", executarAcao(geneticaController.listar));
+router.delete("/genealogia/:id", executarAcao(geneticaController.removerExterno));
+router.delete("/:id/genealogia/:campo/:familiarId", executarAcao(geneticaController.desvincular));
 router.patch("/:id/genealogia", executarAcao(geneticaController.atualizarGenetica));
 router.put("/genealogia/:id", executarAcao(geneticaController.atualizarExterno));
 router.get("/", boiController.listar);

@@ -20,6 +20,7 @@
 
     <script defer src="lib/jquerry.js"></script>
     <script defer src="scripts/notificacoes.js"></script>
+    <script defer src="scripts/acoesInterface.js"></script>
     <script defer src="scripts/login.js"></script>
     <script defer src="scripts/dados.js"></script>
     <script defer src="scripts/tabelasInterface.js"></script>
@@ -284,6 +285,16 @@
                 </form>
         </dialog>
 
+        <dialog id="confirmarRemocao" class="dialog-remocao" aria-labelledby="tituloRemocao" aria-describedby="descricaoRemocao">
+            <button type="button" aria-label="Cancelar" data-cancelar><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+            <h2><i aria-hidden="true"></i> <span id="tituloRemocao"></span></h2>
+            <p id="descricaoRemocao"></p>
+            <form class="acoes-remocao">
+                <button type="submit">Confirmar exclusão</button>
+                <button type="button" data-cancelar autofocus><i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i> Não</button>
+            </form>
+        </dialog>
+
         <dialog id="removerModal" class="dialog-remocao" aria-labelledby="tituloRemocaoAnimal">
             <button command="close" commandfor="removerModal" aria-label="Cancelar saída"><i class="fa-solid fa-circle-xmark"></i></button>
             <h2 id="tituloRemocaoAnimal"><i class="fa-regular fa-trash-can" aria-hidden="true"></i> Remover Animal</h2>
@@ -309,7 +320,7 @@
         <!-- Formulário de pesagem da linha do tempo -->
         <dialog id="modalNovoRegistroTempo">
             <button command="close" commandfor="modalNovoRegistroTempo"><i class="fa-solid fa-circle-xmark"></i></button>
-            <h2><i class="fa-solid fa-weight-scale"></i> Registrar pesagem</h2>
+            <h2><i class="fa-solid fa-weight-scale"></i> <span>Registrar pesagem</span></h2>
             <p>Insira a nova medição para atualizar o histórico</p>
             <form id="formNovoRegistroTempo" novalidate>
                 <p>
@@ -421,6 +432,7 @@
                         <button type="button" id="geracoesGenetica" class="relatorio-link" aria-expanded="true">Ocultar avós</button>
                         <button type="button" class="imprimir-genetica" id="pdfGenealogia" disabled>Imprimir / Salvar PDF</button>
                         <button type="button" id="editarGenetica">Editar genética</button>
+                        <button type="button" id="excluirExterno" class="acao-historico perigo" hidden>Excluir familiar externo</button>
                     </div>
                     <div id="arvoreGenetica"></div>
                     <div id="composicaoAnimal" aria-live="polite"></div>
@@ -621,7 +633,7 @@
 
             <div id="conteudoMatrizesRelatorio" hidden>
                 <div class="relatorio-acoes">
-                    <button type="button" id="abrirLoteMatrizes"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Cadastrar lote</button>
+                    <button type="button" id="abrirLoteMatrizes"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Configurar lote</button>
                     <button type="button" id="abrirVinculoMatrizes"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Vincular ao lote</button>
                     <button type="button" id="abrirEventoMatrizes" class="relatorio-primario"><i class="fa-solid fa-plus" aria-hidden="true"></i> Registrar evento</button>
                 </div>
@@ -715,20 +727,23 @@
                         <input name="partoPrevisto" type="date" aria-describedby="ajudaPrevisaoMatrizes">
                         <small id="ajudaPrevisaoMatrizes">Sem data informada, a estimativa considera 283 dias a partir da última cobertura ou inseminação do ciclo.</small>
                     </label>
-                    <label id="campoCriasMatrizes" hidden>Quantidade de crias (opcional) <input name="crias" type="number" min="0" step="1"></label>
+                    <label id="campoCriasMatrizes" hidden><span>Quantidade de crias (opcional)</span> <input name="crias" type="number" min="0" step="1"></label>
                     <label>Observação (opcional) <input name="observacao" maxlength="300"></label>
                     <p class="relatorio-mensagem" role="status"></p>
+                    <p id="avisoTransferencia" class="relatorio-nota" hidden></p>
                     <button type="submit">Salvar evento</button>
                 </form>
             </dialog>
 
             <dialog id="loteMatrizes" class="dialog-relatorio" aria-labelledby="tituloLoteMatrizes">
                 <button type="button" command="close" commandfor="loteMatrizes" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
-                <h2 id="tituloLoteMatrizes">Cadastrar lote de matrizes</h2>
+                <h2 id="tituloLoteMatrizes">Configurar lote de matrizes</h2>
                 <form id="formLoteMatrizes" novalidate>
+                    <label>Lote <select name="existente"></select></label>
                     <label>Nome <input name="nome" maxlength="80" required></label>
                     <p class="relatorio-mensagem" role="status"></p>
                     <button type="submit">Salvar lote</button>
+                    <button type="button" class="acao-historico perigo" data-excluir-lote hidden>Excluir lote</button>
                 </form>
             </dialog>
 
@@ -776,6 +791,7 @@
                     <label><span data-meta-relatorio>Meta do lote</span><input name="meta" type="number" min="0" step="any"></label>
                     <p class="relatorio-mensagem" role="status"></p>
                     <button type="submit">Salvar lote</button>
+                    <button type="button" class="acao-historico perigo" data-excluir-lote hidden>Excluir lote</button>
                 </form>
             </dialog>
 

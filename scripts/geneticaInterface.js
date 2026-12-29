@@ -85,6 +85,7 @@ const geneticaInterface = (() => {
         if (dados.nascimento || form.closest("dialog").id === "adicionarModal") {
             dados.fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
         }
+        if (form.dataset.partoId) dados.partoId = form.dataset.partoId;
         return dados;
     }
 
@@ -160,6 +161,8 @@ const geneticaInterface = (() => {
     async function prepararFicha(dialog, animal = {}, sugestao) {
         const form = dialog.querySelector("form");
         const painel = form.querySelector(".familia-animal");
+        form.dataset.revisaoGenetica = animal.revisaoGenetica ?? 0;
+        if (dialog.id === "adicionarModal") form.dataset.partoId = animal.partoId || "";
         const aviso = painel.querySelector("[role=status]");
         const aceitar = painel.querySelector(".sugerir-pai");
         const { sexo, nascimento, paiId, maeId } = form.elements;
@@ -260,11 +263,11 @@ const geneticaInterface = (() => {
         }
     }
 
-    function cadastrarCria(maeId, nascimento, sugestao) {
+    function cadastrarCria(maeId, nascimento, sugestao, partoId) {
         const dialog = $id("adicionarModal");
         dialog.querySelector("form").reset();
         prepararFicha(dialog, {
-            maeId, nascimento, procedencia: "nascido", precisaoNascimento: "conhecido", filiacaoMae: "informada"
+            partoId, maeId, nascimento, procedencia: "nascido", precisaoNascimento: "conhecido", filiacaoMae: "informada"
         }, sugestao);
         dialog.showModal();
     }
@@ -352,6 +355,33 @@ const geneticaInterface = (() => {
         return item;
     }
 
+    async function atualizarArvore(titulo) {
+        const atualizou = await atualizarTabela().catch(() => false);
+        if (atualizou) notificarTexto(titulo, "A árvore foi atualizada.", "sucesso");
+        else notificarTexto(titulo, "Atualize a página para consultar a árvore.", "aviso");
+    }
+
+    function cartaoVinculo(animal, titulo, cria, campo) {
+        const item = cartao(animal, titulo);
+        if (!animal || !cria || cria.origem === "arquivado") return item;
+        const familiar = animais.get(cria[campo]);
+        if (!familiar) return item;
+        const grupo = elemento("div", "", "genetica-vinculo");
+        const papel = campo === "paiId" ? "pai" : "mãe";
+        const descricao = `Desvincular ${nome(familiar)} como ${papel} de ${nome(cria)}?`;
+        const acao = botaoHistorico("Desvincular", "link-slash", () => confirmarRemocao({
+            titulo: "Desvincular " + papel,
+            descricao: descricao + " As duas fichas serão mantidas." +
+                (campo === "maeId" && cria.nascimento ? " Se houver um parto vinculado, a cria deixará de contar nele." : ""),
+            desvincular: true,
+            executar: () => geneticaDados.desvincular(cria, campo, familiar),
+            atualizar: () => atualizarArvore("Filiação removida")
+        }), true);
+        acao.setAttribute("aria-label", descricao);
+        grupo.append(item, acao);
+        return grupo;
+    }
+
     function renderizar() {
         const animal = animais.get(selecionado);
         $id("familiaGenetica").hidden = !animal;
@@ -371,15 +401,23 @@ const geneticaInterface = (() => {
             const ramo = elemento("div", "", "genetica-ramo");
             if (expandido) {
                 const avos = elemento("div", "", "genetica-avos");
-                avos.append(cartao(animais.get(familiar?.paiId), avô),
-                    cartao(animais.get(familiar?.maeId), avó));
+                avos.append(cartaoVinculo(animais.get(familiar?.paiId), avô, familiar, "paiId"),
+                    cartaoVinculo(animais.get(familiar?.maeId), avó, familiar, "maeId"));
                 ramo.append(avos);
             }
             const classe = pai === "Pai" ? animal.filiacaoPai : animal.filiacaoMae;
-            ramo.append(cartao(familiar, classe ? pai + " · filiação " + classe : pai));
+            ramo.append(cartaoVinculo(familiar, classe ? pai + " · filiação " + classe : pai,
+                animal, pai === "Pai" ? "paiId" : "maeId"));
             ramos.append(ramo);
         }
         arvore.replaceChildren(ramos, cartao(animal, "Animal selecionado", true));
+        $id("excluirExterno").hidden = animal.origem !== "externo";
+        $id("excluirExterno").onclick = () => confirmarRemocao({
+            titulo: "Excluir familiar externo",
+            descricao: `Excluir a ficha de ${nome(animal)}? Familiares com descendentes ou eventos vinculados são preservados.`,
+            executar: () => geneticaDados.excluirExterno(animal),
+            atualizar: () => atualizarArvore("Familiar excluído")
+        });
         $id("editarGenetica").hidden = animal.origem === "arquivado";
         $id("editarGenetica").textContent = animal.origem === "externo" ? "Editar familiar externo" : "Editar genética";
         const lista = $id("descendentesGenetica");
@@ -389,7 +427,10 @@ const geneticaInterface = (() => {
         descendentes.forEach((grupo, indice) => {
             const rotulo = ["Filhos", "Netos", "Bisnetos"][indice] || (indice + 1) + "ª geração";
             const linha = elemento("div", "", "genetica-crias");
-            for (const cria of grupo) linha.append(cartao(cria, rotulo));
+            for (const cria of grupo) {
+                const campo = cria.paiId === animal.id ? "paiId" : "maeId";
+                linha.append(indice ? cartao(cria, rotulo) : cartaoVinculo(cria, rotulo, cria, campo));
+            }
             lista.append(linha);
         });
     }
@@ -473,6 +514,7 @@ const geneticaInterface = (() => {
                 return;
             }
             const id = edicao.dataset.animalId;
+            dados.revisaoGenetica = Number(form.dataset.revisaoGenetica);
             enviarFichaAnimal(edicao, form.querySelector('button[type="submit"]'), () =>
                 geneticaDados.atualizarGenetica(id, dados), {
                 sucesso: "Genética atualizada", erro: "Erro ao atualizar genética",
@@ -506,7 +548,9 @@ const geneticaInterface = (() => {
             evento.preventDefault();
             if (!validarFormulario(form)) return;
             enviarFichaAnimal(dialog, form.querySelector('button[type="submit"]'), () =>
-                geneticaDados.atualizarExterno(dialog.dataset.animalId, { ...lerExterno(form, ""), ...lerGenealogia(form) }), {
+                geneticaDados.atualizarExterno(dialog.dataset.animalId, {
+                    ...lerExterno(form, ""), ...lerGenealogia(form), revisaoGenetica: Number(form.dataset.revisaoGenetica)
+                }), {
                 sucesso: "Familiar atualizado", erro: "Erro ao atualizar familiar",
                 descricao: () => "Os dados foram atualizados em todas as árvores."
             });

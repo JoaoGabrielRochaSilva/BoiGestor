@@ -145,6 +145,11 @@ function incluirCoberturas(registros, coberturas) {
     return [...registros, ...vinculadas].sort((a, b) => a.data.localeCompare(b.data));
 }
 
+// As coberturas derivadas de eventos não possuem um lançamento manual para editar.
+function referenciaRegistro(item) {
+    return item._id ? { id: item._id.toString(), revisao: item.revisao ?? 0, alvoId: item.alvo_id, tipo: item.tipo } : {};
+}
+
 function montarRelatorio({ animais, lotes, finalidade, pesagens, registros, detalhes }) {
     const medidas = agruparPorAlvo(registros.filter(registro => registro.tipo === finalidade));
     const tratoAnimal = agruparPorAlvo(registros.filter(registro => registro.tipo === "trato_animal"));
@@ -153,7 +158,9 @@ function montarRelatorio({ animais, lotes, finalidade, pesagens, registros, deta
     const linhas = animais.map(animal => {
         const medida = finalidade === "engorda"
             ? pesagens.get(animal.id) ?? []
-            : (medidas.get(animal.id) ?? []).map(({ data, valor, observacao }) => ({ data, valor, observacao }));
+            : (medidas.get(animal.id) ?? []).map(item => ({
+                ...referenciaRegistro(item), data: item.data, valor: item.valor, observacao: item.observacao
+            }));
         for (const { data, valor } of medida) {
             const ponto = seriePorDia.get(data) ?? { data, total: 0, animais: 0 };
             ponto.total += valor;
@@ -179,8 +186,9 @@ function montarRelatorio({ animais, lotes, finalidade, pesagens, registros, deta
             trato: resumirTrato(individual),
             ...(detalhes ? {
                 medidas: medida,
-                tratoIndividual: individual.map(({ data, planejado, fornecido, observacao }) => ({
-                    data, planejado, fornecido, observacao
+                tratoIndividual: individual.map(item => ({
+                    ...referenciaRegistro(item), data: item.data, planejado: item.planejado,
+                    fornecido: item.fornecido, observacao: item.observacao
                 }))
             } : {})
         };
@@ -201,4 +209,4 @@ function montarRelatorio({ animais, lotes, finalidade, pesagens, registros, deta
     };
 }
 
-module.exports = { calcularIndicador, FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas, incluirCoberturas };
+module.exports = { referenciaRegistro, calcularIndicador, FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas, incluirCoberturas };

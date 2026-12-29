@@ -24,6 +24,11 @@ function temEvento(id, usuarioId, session, ate) {
         { session, projection: { _id: 1 } });
 }
 
+function buscarParto(usuarioId, matrizId, data, session) {
+    return eventos().findOne({ usuario_id: usuarioId, matriz_id: matrizId, data, tipo: "parto" },
+        { session, projection: { _id: 1 } });
+}
+
 function listarPartos(usuarioId, ate) {
     return eventos().find({ usuario_id: usuarioId, tipo: "parto", data: { $lte: ate } },
         { projection: { matriz_id: 1, data: 1 } }).sort({ data: 1 }).toArray();
@@ -39,10 +44,15 @@ function listarCoberturas(usuarioId, reprodutores, inicio, fim) {
     ]).toArray();
 }
 
-function salvar(registro, id, session) {
-    if (!id) return eventos().insertOne(registro, { session });
-    const { usuario_id, matriz_id, ...campos } = registro;
-    return eventos().updateOne({ _id: id, usuario_id, matriz_id }, { $set: campos }, { session });
+function salvar(registro, anterior, session) {
+    if (!anterior) return eventos().insertOne(registro, { session });
+    const { _id, usuario_id, ...campos } = registro;
+    return eventos().updateOne({ _id, usuario_id, matriz_id: anterior.matriz_id }, { $set: campos }, { session });
 }
 
-module.exports = { prepararColecao, listar, temEvento, listarPartos, listarCoberturas, salvar };
+function remover(evento, session) {
+    const { _id, usuario_id, matriz_id } = evento;
+    return eventos().deleteOne({ _id, usuario_id, matriz_id }, { session });
+}
+
+module.exports = { prepararColecao, listar, temEvento, buscarParto, listarPartos, listarCoberturas, salvar, remover };

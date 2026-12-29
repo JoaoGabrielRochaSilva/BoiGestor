@@ -14,6 +14,7 @@ router.get("/matrizes/:id", executarAcao(matrizController.detalhe));
 router.post("/matrizes/lotes", executarAcao(matrizController.cadastrarLote));
 router.put("/matrizes/:id/lote", executarAcao(matrizController.vincularLote));
 router.post("/matrizes/:id/eventos", executarAcao(matrizController.salvarEvento));
+router.delete("/matrizes/:id/eventos/:eventoId", executarAcao(matrizController.salvarEvento));
 router.put("/matrizes/:id/eventos/:eventoId", executarAcao(matrizController.salvarEvento));
 
 router.get("/opcoes", executarAcao(controller.opcoes));
@@ -22,5 +23,9 @@ router.get("/", executarAcao(controller.listar));
 router.put("/animais/:id", executarAcao(controller.salvarPerfil));
 router.put("/lotes", executarAcao(controller.salvarLote));
 router.put("/registros", executarAcao(controller.salvarRegistro));
+
+router.delete("/lotes/:id", executarAcao(controller.removerLote));
+router.put("/registros/:id", executarAcao(controller.salvarRegistro));
+router.delete("/registros/:id", executarAcao(controller.removerRegistro));
 
 module.exports = router;
