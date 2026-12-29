@@ -106,6 +106,14 @@ function buscarHistoricoAnimal(id, signal) {
     });
 }
 
+function alterarPesagem(boiId, registro, alteracoes) {
+    return requisitarJson("/historico/" + encodeURIComponent(boiId) + "/" + encodeURIComponent(registro.id), {
+        metodo: alteracoes ? "PUT" : "DELETE",
+        dados: { revisao: registro.revisao ?? 0, ...alteracoes },
+        mensagem: "Não foi possível alterar a pesagem."
+    });
+}
+
 function registrarPesagem(dados) {
     return requisitarJson("/historico", { metodo: "POST", dados, mensagem: "Não foi possível salvar o registro." });
 }

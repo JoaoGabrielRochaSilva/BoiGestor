@@ -10,16 +10,16 @@ function prepararColecao() {
 
 function listar(usuarioId, session) {
     const projection = {
-        nome: 1, ID: 1, raca: 1, composicao: 1, origem: 1, sexo: 1, nascimento: 1, precisaoNascimento: 1,
+        nome: 1, ID: 1, revisaoGenetica: 1, raca: 1, composicao: 1, origem: 1, sexo: 1, nascimento: 1, precisaoNascimento: 1,
         paiId: 1, maeId: 1, filiacaoPai: 1, filiacaoMae: 1, fazenda: 1, registro: 1, central: 1, observacao: 1,
         motivoSaida: 1, procedencia: 1, desmama: 1, peso: 1, tipo: 1, acompanhar_reproducao: 1
     };
     return familiares().find({ usuario_id: usuarioId }, { session, projection }).toArray();
 }
 
-function nascimentosPorMae(maeId, usuarioId) {
+function nascimentosPorMae(maeId, usuarioId, session) {
     return familiares().find({ usuario_id: usuarioId, origem: "arquivado", maeId },
-        { projection: { nascimento: 1 } }).toArray();
+        { session, projection: { nascimento: 1, paiId: 1 } }).toArray();
 }
 
 function temFilhos(id, usuarioId, session) {
@@ -38,7 +38,12 @@ function buscarExterno(id, usuarioId, session) {
 }
 
 function atualizarExterno(id, usuarioId, dados, session) {
-    return familiares().updateOne({ _id: id, usuario_id: usuarioId, origem: "externo" }, { $set: dados }, { session });
+    return familiares().updateOne({ _id: id, usuario_id: usuarioId, origem: "externo" },
+        { $set: dados, $inc: { revisaoGenetica: 1 } }, { session });
 }
 
-module.exports = { prepararColecao, listar, nascimentosPorMae, temFilhos, cadastrar, buscarExterno, atualizarExterno };
+function removerExterno(id, usuarioId, session) {
+    return familiares().deleteOne({ _id: id, usuario_id: usuarioId, origem: "externo" }, { session });
+}
+
+module.exports = { prepararColecao, listar, nascimentosPorMae, temFilhos, cadastrar, buscarExterno, atualizarExterno, removerExterno };

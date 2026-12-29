@@ -16,6 +16,8 @@ const relatorioInterface = (() => {
     let iniciado = false;
     let opcoesCarregadas = false;
     let modoLancamento;
+    let registroEmEdicao;
+    const registrosExibidos = new Map();
 
     function elemento(tag, texto, classe) {
         const item = document.createElement(tag);
@@ -110,6 +112,8 @@ const relatorioInterface = (() => {
 
         try {
             if (matrizes) {
+                // Uma cria pode entrar no rebanho a partir da linha do tempo da matriz.
+                opcoesCarregadas = false;
                 const dados = await matrizesDados.opcoes(controle.signal);
                 if (controle.signal.aborted) return;
                 lotesMatrizes = dados.lotes;
@@ -397,18 +401,83 @@ const relatorioInterface = (() => {
             return coluna;
         }));
         const corpo = tabela.createTBody();
-        linhas.forEach(linha => corpo.insertRow().append(...linha.map(texto => elemento("td", texto))));
+        for (const valores of linhas) {
+            const linha = corpo.insertRow();
+            for (const [indice, valor] of valores.entries()) {
+                const celula = linha.insertCell();
+                celula.dataset.rotulo = colunas[indice];
+                celula.append(valor);
+            }
+        }
         rolagem.append(tabela);
         secao.append(rolagem);
         return secao;
     }
 
+    // A paginação recria os botões. Os dados ficam fora do HTML, indexados por lançamento.
+    function acoesRegistro(item) {
+        if (!item.id) return "Vem de Matrizes";
+        registrosExibidos.set(item.id, item);
+        const acoes = elemento("div", "", "acoes-historico");
+        acoes.dataset.registro = item.id;
+        const editar = botaoHistorico("Editar", "pen");
+        const excluir = botaoHistorico("Excluir", "trash-can", null, true);
+        editar.dataset.acaoRegistro = "editar";
+        excluir.dataset.acaoRegistro = "excluir";
+        acoes.append(editar, excluir);
+        return acoes;
+    }
+
+    function confirmarExclusao({ dialog, titulo, descricao, executar, sucesso }) {
+        confirmarRemocao({
+            titulo, descricao, executar,
+            atualizar: async () => {
+                dialog.close();
+                const confirmacao = { titulo: sucesso, descricao: "Consulte os dados atualizados no relatório." };
+                notificarTexto(sucesso, "", "sucesso");
+                await carregar({ atualizarOpcoes: true, alteracaoSalva: confirmacao });
+            }
+        });
+    }
+
+    function configurarExclusaoLote(form, lote) {
+        const botao = form.querySelector("[data-excluir-lote]");
+        botao.hidden = !lote;
+        botao.onclick = lote && (() => confirmarExclusao({
+            dialog: form.closest("dialog"), titulo: "Excluir lote", sucesso: "Lote excluído",
+            descricao: `Excluir o lote “${lote.nome}”? Lotes com animais vinculados ou registros de trato são preservados.`,
+            executar: () => requisitar("/lotes/" + encodeURIComponent(lote.id), { metodo: "DELETE", dados: { revisao: lote.revisao } })
+        }));
+    }
+
+    function acionarRegistro(evento) {
+        const botao = evento.target.closest("[data-acao-registro]");
+        if (!botao) return;
+        const item = registrosExibidos.get(botao.closest("[data-registro]").dataset.registro);
+        if (!item) return;
+        const dialog = $id("detalheRelatorio");
+        if (botao.dataset.acaoRegistro === "editar") {
+            dialog.close();
+            abrirLancamento(item.tipo.startsWith("trato_") ? "trato" : "desempenho", item);
+            return;
+        }
+        const opcoesAlvo = item.tipo === "trato_lote" ? opcoes.lotes : rotularAnimais(opcoes.animais);
+        const alvo = opcoesAlvo.find(opcao => opcao.id === item.alvoId);
+        const tipo = { leite: "leite", reprodutor: "coberturas manuais", trato_lote: "trato do lote", trato_animal: "trato individual" };
+        confirmarExclusao({
+            dialog, titulo: "Excluir lançamento", sucesso: "Lançamento excluído",
+            descricao: `Excluir o registro de ${tipo[item.tipo]} de ${alvo?.nome ?? "destino selecionado"} em ${dataExibida(item.data)}?` +
+                (item.tipo === "reprodutor" ? " As coberturas vinculadas às matrizes voltarão a contar nesse dia." : ""),
+            executar: () => requisitar("/registros/" + encodeURIComponent(item.id), { metodo: "DELETE", dados: { revisao: item.revisao } })
+        });
+    }
+
     function historicoTrato(titulo, registros, lotesPorId) {
-        const colunas = ["Data", ...(lotesPorId ? ["Lote"] : []), "Planejado", "Fornecido", "Observação"];
+        const colunas = ["Data", ...(lotesPorId ? ["Lote"] : []), "Planejado", "Fornecido", "Observação", "Ações"];
         const linhas = registros.map(item => [
             dataExibida(item.data),
             ...(lotesPorId ? [lotesPorId.get(item.loteId) ?? "—"] : []),
-            medida(item.planejado, "kg"), medida(item.fornecido, "kg"), item.observacao || "—"
+            medida(item.planejado, "kg"), medida(item.fornecido, "kg"), item.observacao || "—", acoesRegistro(item)
         ]);
         return montarHistorico(titulo, colunas, linhas, "Nenhum trato registrado no período.");
     }
@@ -421,6 +490,7 @@ const relatorioInterface = (() => {
     }
 
     async function abrirDetalhe(animal) {
+        registrosExibidos.clear();
         const filtros = { ...filtrosAtivos, animal: animal.id };
         const mensagem = $id("mensagemDetalheRelatorio");
         const conteudo = $id("conteudoDetalheRelatorio");
@@ -443,13 +513,21 @@ const relatorioInterface = (() => {
             const dieta = detalhe.dieta ? "Dieta " + detalhe.dietaOrigem.toLowerCase() + " · " + detalhe.dieta
                 : "Dieta não cadastrada.";
             const titulo = { engorda: "Pesagens", leite: "Registros de leite", reprodutor: "Registros de cobertura" };
+            const engorda = filtros.finalidade === "engorda";
             conteudo.append(
                 elemento("p", dieta, "relatorio-nota"),
-                montarHistorico(titulo[filtros.finalidade], ["Data", "Medição", "Observação"], detalhe.medidas.map(item => [
-                    dataExibida(item.data), medida(item.valor, tipo.medida, tipo.casasMedida), item.observacao || "—"
+                montarHistorico(titulo[filtros.finalidade], ["Data", "Medição", "Observação", ...(engorda ? [] : ["Ações"])], detalhe.medidas.map(item => [
+                    dataExibida(item.data), medida(item.valor, tipo.medida, tipo.casasMedida), item.observacao || "—",
+                    ...(engorda ? [] : [acoesRegistro(item)])
                 ]), "Nenhuma medição registrada no período."),
                 historicoTrato("Trato individual", detalhe.tratoIndividual)
             );
+            if (engorda) {
+                conteudo.prepend(botaoHistorico("Gerenciar pesagens", "weight-scale", () => {
+                    $id("detalheRelatorio").close();
+                    abrirPesagens(animal.id);
+                }));
+            }
             paginarHistoricos(conteudo);
         } catch (erro) {
             if (controle.signal.aborted) return;
@@ -459,6 +537,7 @@ const relatorioInterface = (() => {
     }
 
     function abrirHistoricoTrato() {
+        registrosExibidos.clear();
         const { lote, finalidade, inicio, fim } = filtrosAtivos;
         const lotes = lotesDaFinalidade(finalidade);
         const nomeLote = lotes.find(item => item.id === lote)?.nome;
@@ -518,7 +597,7 @@ const relatorioInterface = (() => {
         const campos = form.elements;
         const lote = opcoes.lotes.find(item => item.id === campos.existente.value);
         campos.nome.value = lote?.nome ?? "";
-        campos.nome.readOnly = Boolean(lote);
+        configurarExclusaoLote(form, lote);
         campos.dieta.value = lote?.dieta ?? "";
         campos.meta.value = lote?.meta ?? "";
         configurarCampoMeta(form, campos.finalidade.value, "Meta do lote");
@@ -543,20 +622,23 @@ const relatorioInterface = (() => {
         const campos = $id("formLancamentoRelatorio").elements;
         const { finalidade, lote } = $id("filtrosRelatorio").elements;
         const paraLote = modoLancamento === "trato" && campos.escopo.value === "lote";
-        const animais = animaisDaFinalidade(finalidade.value).filter(animal => !lote.value || animal.loteId === lote.value);
+        const animais = animaisDaFinalidade(finalidade.value).filter(animal => registroEmEdicao || !lote.value || animal.loteId === lote.value);
         const itens = paraLote ? lotesDaFinalidade(finalidade.value) : rotularAnimais(animais);
         $id("rotuloAlvoRelatorio").textContent = paraLote ? "Lote" : "Animal";
         opcoesSelect(campos.alvo, itens, itens.length ? "Selecione" : "Nenhum cadastro para esta finalidade",
             paraLote ? lote.value : "");
     }
 
-    function abrirLancamento(modo) {
+    function abrirLancamento(modo, registro = null) {
+        registroEmEdicao = registro;
         const form = $id("formLancamentoRelatorio");
         const campos = form.elements;
         form.reset();
         const finalidade = $id("filtrosRelatorio").elements.finalidade.value;
         modoLancamento = modo === "trato" ? "trato" : finalidade;
         const trato = modoLancamento === "trato";
+        campos.escopo.disabled = Boolean(registro);
+        if (registro && trato) campos.escopo.value = registro.tipo === "trato_lote" ? "lote" : "animal";
         const peso = modoLancamento === "engorda";
         $id("campoEscopoRelatorio").hidden = !trato;
         $id("campoPlanejadoRelatorio").hidden = !trato;
@@ -578,6 +660,14 @@ const relatorioInterface = (() => {
         $id("tituloLancamentoRelatorio").textContent = rotulos[modoLancamento];
         form.querySelector('button[type="submit"]').textContent = peso ? "Abrir histórico" : "Salvar lançamento";
         atualizarAlvo();
+        if (registro) {
+            $id("tituloLancamentoRelatorio").textContent = "Editar lançamento";
+            $id("instrucoesLancamentoRelatorio").textContent = "Confira o destino e a data. A alteração não substituirá outro lançamento existente.";
+            campos.alvo.value = registro.alvoId;
+            for (const campo of ["data", "valor", "planejado", "fornecido", "observacao"]) {
+                campos[campo].value = registro[campo] ?? "";
+            }
+        }
         mostrarDialog("lancamentoRelatorio");
     }
 
@@ -593,6 +683,8 @@ const relatorioInterface = (() => {
         if (botao.disabled || !validarFormulario(form, regras)) return;
         const restaurar = iniciarAcaoBotao(botao, "Salvando…");
         dialog.dataset.enviando = "";
+        const campos = form.querySelectorAll("input, select, textarea, button[type=button]");
+        for (const campo of campos) campo.inert = true;
         const mensagem = form.querySelector('[role="status"]');
         mensagem.textContent = "Salvando…";
         try {
@@ -610,29 +702,29 @@ const relatorioInterface = (() => {
         } finally {
             mensagem.textContent = "";
             delete dialog.dataset.enviando;
+            for (const campo of campos) campo.inert = false;
             restaurar();
         }
+    }
+
+    async function abrirPesagens(id) {
+        const animal = bois.find(item => item.id === id);
+        if (!animal) {
+            notificarTexto("Ficha indisponível", "Atualize a página para carregar a ficha do animal.", "erro");
+            return;
+        }
+        $id("lancamentoRelatorio").close();
+        animalSelecionado = animal;
+        const dialog = $id("linhaDoTempo");
+        dialog.addEventListener("close", () => carregar(), { once: true });
+        dialog.showModal();
+        await linhaDoTempo();
     }
 
     async function salvarLancamento(evento) {
         if (modoLancamento === "engorda") {
             evento.preventDefault();
-            if (!validarFormulario(evento.currentTarget)) return;
-            const id = evento.currentTarget.elements.alvo.value;
-            const animal = bois.find(item => item.id === id);
-            if (!animal) {
-                notificarTexto("Ficha do animal indisponível", "Atualize a página para carregar a ficha do animal.", "erro",
-                    $id("lancamentoRelatorio"));
-                return;
-            }
-
-            $id("lancamentoRelatorio").close();
-            animalSelecionado = animal;
-            const dialog = $id("linhaDoTempo");
-            dialog.addEventListener("close", () => carregar(), { once: true });
-            $id("dataRegistro").value = vacinacaoDados.hoje();
-            dialog.showModal();
-            await linhaDoTempo();
+            if (validarFormulario(evento.currentTarget)) await abrirPesagens(evento.currentTarget.elements.alvo.value);
             return;
         }
         const modo = modoLancamento;
@@ -649,8 +741,10 @@ const relatorioInterface = (() => {
                 ? [dados.planejado === null ? "" : `Planejado: ${medida(dados.planejado, "kg")}`,
                     dados.fornecido === null ? "" : `Fornecido: ${medida(dados.fornecido, "kg")}`].filter(Boolean).join(" · ")
                 : medida(dados.valor, modo === "leite" ? "L" : "coberturas");
-            await requisitar("/registros", { dados });
-            return { titulo: titulos[modo], descricao: `${alvo} · ${dataExibida(dados.data)} · ${detalhe}.` };
+            const registro = registroEmEdicao;
+            if (registro) dados.revisao = registro.revisao;
+            await requisitar(registro ? "/registros/" + encodeURIComponent(registro.id) : "/registros", { dados });
+            return { titulo: registro ? "Lançamento atualizado" : titulos[modo], descricao: `${alvo} · ${dataExibida(dados.data)} · ${detalhe}.` };
         }, {
             erro: "Erro ao registrar lançamento",
             regras: {
@@ -703,6 +797,7 @@ const relatorioInterface = (() => {
             const animal = botao && relatorioAtual?.linhas.find(item => item.id === botao.dataset.animalId);
             if (animal) abrirDetalhe(animal);
         });
+        $id("detalheRelatorio").addEventListener("click", acionarRegistro);
         $id("detalheRelatorio").addEventListener("close", () => {
             if ($id("detalheRelatorio").open) return;
             consultaDetalhe?.abort();
@@ -738,6 +833,7 @@ const relatorioInterface = (() => {
         lote.addEventListener("submit", evento => salvarFormulario(evento, async campos => {
             const dados = {
                 loteId: campos.existente.value || null, finalidade: campos.finalidade.value, nome: campos.nome.value.trim(),
+                revisao: opcoes.lotes.find(item => item.id === campos.existente.value)?.revisao,
                 dieta: campos.dieta.value.trim(), meta: numeroOpcional(campos.meta)
             };
             const finalidade = campos.finalidade.selectedOptions[0].textContent;
@@ -749,7 +845,7 @@ const relatorioInterface = (() => {
         }, { erro: "Erro ao salvar o lote de desempenho" }));
 
         iniciarFiltroTabela();
-        matrizesInterface.iniciar({ salvarFormulario, aoFalhar: sinalizarErro });
+        matrizesInterface.iniciar({ salvarFormulario, confirmarExclusao, configurarExclusaoLote, aoFalhar: sinalizarErro });
         const lancamento = $id("formLancamentoRelatorio");
         lancamento.elements.escopo.addEventListener("change", atualizarAlvo);
         lancamento.addEventListener("submit", salvarLancamento);

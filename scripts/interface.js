@@ -274,11 +274,22 @@ async function linhaDoTempo() {
                     ? (registro.peso_corrigido_em ? "Peso inicial corrigido" : "Peso inicial do cadastro")
                     : (registro.peso_corrigido_em ? "Pesagem corrigida" : "Pesagem");
                 descricao.textContent = rotulo + " · " + peso;
+            } else if (registro.pesagem_removida) {
+                descricao.textContent = "Pesagem removida. Demais dados do registro preservados.";
             } else {
                 descricao.textContent = "Dados do animal foram editados.";
             }
 
             item.append(data, descricao);
+            if (Number.isFinite(registro.peso_pesagem)) {
+                const acoes = document.createElement("div");
+                acoes.className = "acoes-historico";
+                acoes.append(
+                    botaoHistorico("Editar", "pen", () => abrirEdicaoPesagem(registro)),
+                    botaoHistorico("Excluir", "trash-can", () => excluirPesagem(animalId, registro), true)
+                );
+                item.append(acoes);
+            }
             lista.append(item);
         }
 

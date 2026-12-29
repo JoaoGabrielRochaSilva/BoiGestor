@@ -1,3 +1,7 @@
+const { ObjectId } = require("mongodb");
+const { ErroAplicacao } = require("../utils/ErroAplicacao");
+const { pesoDaPesagem } = require("../utils/pesagens");
+const { dataAteHoje } = require("./validacaoGenealogia");
 const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
 const { executarTransacao } = require("../config/database");
@@ -33,4 +37,39 @@ function cadastrar(id, usuarioId, { peso, producao, alimentacao, dataRegistro, d
     });
 }
 
-module.exports = { listar, cadastrar };
+function alterarPesagem(usuarioId, boiId, id, corpo, remover) {
+    if (![boiId, id].every(valor => ObjectId.isValid(valor))) {
+        throw new ErroAplicacao(400, "Identificação de animal ou pesagem inválida.");
+    }
+    const { peso, data, fuso, revisao } = corpo ?? {};
+    if (!remover && (!Number.isFinite(peso) || peso <= 0)) {
+        throw new ErroAplicacao(400, "Informe um peso maior que zero.", "peso");
+    }
+    if (!remover && data !== undefined && !dataAteHoje(data, fuso)) {
+        throw new ErroAplicacao(400, "Informe uma data válida até hoje.", "data");
+    }
+    return executarTransacao(async session => {
+        const animal = await boiDAO.buscarPorId(boiId, usuarioId, session);
+        if (!animal) throw new ErroAplicacao(404, "Animal não encontrado.");
+        const alvo = animal._id.toString();
+        const registro = await historicoDAO.buscarPesagem(new ObjectId(id), alvo, usuarioId, session);
+        if (!registro || pesoDaPesagem(registro) === null) throw new ErroAplicacao(404, "Pesagem não encontrada.");
+        if (revisao !== (registro.revisao ?? 0)) {
+            throw new ErroAplicacao(409, "A pesagem mudou. Reabra a linha do tempo.");
+        }
+        if (remover) {
+            await historicoDAO.removerPesagem(registro, alvo, usuarioId, session);
+        } else {
+            if (data && animal.nascimento && data < animal.nascimento) {
+                throw new ErroAplicacao(400, "A pesagem não pode ser anterior ao nascimento.", "data");
+            }
+            await historicoDAO.corrigirPesagem(registro, alvo, usuarioId, peso, session, data);
+        }
+        const ultima = await historicoDAO.buscarUltimaPesagem(alvo, usuarioId, session);
+        if (!ultima) throw new ErroAplicacao(409, "Mantenha pelo menos uma pesagem. Você pode corrigir o peso atual.");
+        await boiDAO.registrarVinculos([animal._id], usuarioId, session, { peso: pesoDaPesagem(ultima) });
+        return { success: true };
+    });
+}
+
+module.exports = { listar, cadastrar, alterarPesagem };

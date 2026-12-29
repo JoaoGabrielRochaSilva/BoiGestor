@@ -5,7 +5,7 @@ const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
 const usuarioDAO = require("../models/usuarioDAO");
 const vacinacaoDAO = require("../models/vacinacaoDAO");
-const { tipoDeCadastro, finalidadeAnimal } = require("../utils/tipoAnimal");
+const { tipoDeCadastro, finalidadeAnimal, acompanhaReproducao } = require("../utils/tipoAnimal");
 const { pesoDaPesagem } = require("../utils/pesagens");
 const { incluirRacasEstimadas } = require("./cruzamentoService");
 
@@ -22,14 +22,14 @@ function identificacaoDuplicada(id) {
 const contaIndisponivel = { status: 401, mensagem: "Entre novamente na sua conta para continuar." };
 const animalIndisponivel = { status: 404, mensagem: "Animal não encontrado." };
 
-function cadastrar(campos, data, usuarioId) {
+function cadastrar(campos, data, usuarioId, partoId) {
     return executarTransacao(async session => {
         const conta = await usuarioDAO.reservarEdicaoDoRebanho(usuarioId, session);
         if (!conta.matchedCount) return contaIndisponivel;
         const existente = await boiDAO.buscarPorIDAnimal(campos.ID, usuarioId, session);
         if (existente) return identificacaoDuplicada(campos.ID);
 
-        const familia = await geneticaService.preparar(campos, null, usuarioId, session);
+        const familia = await geneticaService.preparar(campos, null, usuarioId, session, { partoId });
         if (familia.mensagem) return familia;
         const erroRaca = geneticaService.sincronizarRaca(familia.dados);
         if (erroRaca) return erroRaca;
@@ -63,11 +63,13 @@ async function ajustarPeso(animal, peso, { pesagemId, pesoAnterior }, usuarioId,
     return null;
 }
 
-function atualizar(id, campos, referenciaPeso, usuarioId) {
+function atualizar(id, campos, referencia, usuarioId) {
     return executarTransacao(async session => {
         const original = await boiDAO.buscarPorId(id, usuarioId, session);
         if (!original) return animalIndisponivel;
 
+        const conflito = geneticaService.validarReferencia(original, referencia);
+        if (conflito) return conflito;
         const dados = { ...campos };
         const erroRaca = geneticaService.sincronizarRaca(dados, original);
         if (erroRaca) return erroRaca;
@@ -80,6 +82,10 @@ function atualizar(id, campos, referenciaPeso, usuarioId) {
             if (original.acompanhar_reproducao === true && finalidadeAnimal(dados) !== "leite") {
                 dados.acompanhar_reproducao = false;
             }
+        }
+
+        if (original.lote_matrizes_id && acompanhaReproducao(original) && !acompanhaReproducao({ ...original, ...dados })) {
+            dados.lote_matrizes_id = null;
         }
 
         const mudouGenealogia = ["sexo", "nascimento", "paiId", "maeId", "tipo", "precisaoNascimento",
@@ -97,14 +103,19 @@ function atualizar(id, campos, referenciaPeso, usuarioId) {
 
         let externos = [];
         if (mudouGenealogia) {
-            const familia = await geneticaService.preparar(dados, original, usuarioId, session);
+            const familia = await geneticaService.preparar(dados, original, usuarioId, session, {
+                desvincularMae: referencia.vinculo?.campo === "maeId"
+            });
             if (familia.mensagem) return familia;
             Object.assign(dados, familia.dados);
             externos = familia.externos;
         }
 
+        if (mudouGenealogia || dados.composicao !== undefined || (dados.raca && dados.raca !== original.raca)) {
+            dados.revisaoGenetica = (original.revisaoGenetica ?? 0) + 1;
+        }
         if (dados.peso !== undefined) {
-            const erro = await ajustarPeso(original, dados.peso, referenciaPeso, usuarioId, session);
+            const erro = await ajustarPeso(original, dados.peso, referencia, usuarioId, session);
             if (erro) return erro;
         }
 

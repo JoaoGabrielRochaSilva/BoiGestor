@@ -9,7 +9,7 @@ const matrizDAO = require("../models/matrizDAO");
 const { finalidadeAnimal } = require("../utils/tipoAnimal");
 const { dataCivilNoFuso } = require("../utils/pesagens");
 const {
-    FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas, incluirCoberturas
+    referenciaRegistro, FINALIDADES, DIA_MS, dataCivil, numero, metaValida, pesagensPorAnimal, montarRelatorio, resumirMetas, incluirCoberturas
 } = require("../services/relatorioService");
 
 function idValido(valor) {
@@ -41,7 +41,7 @@ function formatarAnimal(animal) {
 
 function formatarLote(lote) {
     const { _id, finalidade, nome, dieta, meta } = lote;
-    return { id: _id.toString(), finalidade, nome, dieta, meta };
+    return { id: _id.toString(), revisao: lote.revisao ?? 0, finalidade, nome, dieta, meta };
 }
 
 async function opcoes(usuarioId) {
@@ -135,34 +135,39 @@ async function listar(usuarioId, filtros) {
     const relatorio = montarRelatorio({ animais, lotes, finalidade, pesagens, registros, detalhes: Boolean(animal) });
     if (!animal) {
         relatorio.tratoLoteRegistros = registros.filter(item => item.tipo === "trato_lote").map(
-            ({ alvo_id, data, planejado, fornecido, observacao }) => ({
-                loteId: alvo_id, data, planejado, fornecido, observacao
+            item => ({
+                ...referenciaRegistro(item), loteId: item.alvo_id, data: item.data,
+                planejado: item.planejado, fornecido: item.fornecido, observacao: item.observacao
             })
         );
     }
     return relatorio;
 }
 
-async function salvarPerfil(usuarioId, id, corpo) {
+function salvarPerfil(usuarioId, id, corpo) {
+    return executarTransacao(session => atualizarPerfil(usuarioId, id, corpo, session));
+}
+
+async function atualizarPerfil(usuarioId, id, corpo, session) {
     const { finalidade: finalidadeEnviada, loteId = null, meta = null, dieta = "" } = corpo ?? {};
     const dietaValidada = texto(dieta, 160);
     if (!idValido(id) || dietaValidada === null || (loteId !== null && !idValido(loteId))) {
         throw new ErroAplicacao(400, "Confira o animal, o lote e a dieta.");
     }
 
-    const animal = await boiDAO.buscarPorId(id, usuarioId);
+    const animal = await boiDAO.buscarPorId(id, usuarioId, session);
     if (!animal) throw new ErroAplicacao(404, "Animal não encontrado.");
     const finalidade = finalidadeAnimal(animal);
     if (!finalidade || (finalidadeEnviada !== undefined && finalidadeEnviada !== finalidade)) {
         throw new ErroAplicacao(400, "A finalidade deve corresponder ao tipo cadastrado do animal.");
     }
     if (!metaValida(meta, finalidade)) throw new ErroAplicacao(400, "Confira a meta do animal.", "meta");
-    const lote = loteId && await relatorioDAO.buscarLote(new ObjectId(loteId), usuarioId);
+    const lote = loteId && await relatorioDAO.reservarLote(new ObjectId(loteId), usuarioId, session);
     if (loteId && (!lote || lote.finalidade !== finalidade)) {
         throw new ErroAplicacao(404, "Lote não encontrado para esta finalidade.");
     }
     const perfil = { finalidade, lote_id: lote ? lote._id : null, meta, dieta: dietaValidada };
-    const resultado = await boiDAO.salvarPerfilRelatorio(animal._id, usuarioId, animal.tipo, perfil);
+    const resultado = await boiDAO.salvarPerfilRelatorio(animal._id, usuarioId, animal.tipo, perfil, session);
     if (!resultado.matchedCount) throw new ErroAplicacao(409, "O cadastro do animal mudou. Recarregue o relatório.");
     return { success: true };
 }
@@ -171,20 +176,25 @@ async function salvarLote(usuarioId, corpo) {
     const { loteId = null, finalidade, nome, dieta = "", meta = null } = corpo ?? {};
     const nomeValidado = texto(nome, 80);
     const dietaValidada = texto(dieta, 160);
-    if (!FINALIDADES.includes(finalidade) || !nomeValidado || dietaValidada === null ||
+    const { revisao } = corpo ?? {};
+    if (revisao !== undefined && (!Number.isSafeInteger(revisao) || revisao < 0)) {
+        throw new ErroAplicacao(400, "Versão do lote inválida.");
+    }
+    if ((!FINALIDADES.includes(finalidade) && !(finalidade === "matriz" && loteId)) || !nomeValidado || dietaValidada === null ||
         !metaValida(meta, finalidade) || (loteId !== null && !idValido(loteId))) {
         throw new ErroAplicacao(400, "Informe o nome, a finalidade e uma meta válida para o lote.");
     }
     const status = await relatorioDAO.salvarLote(usuarioId, loteId ? new ObjectId(loteId) : null, {
         finalidade, nome: nomeValidado, chave: nomeValidado.normalize("NFC").toLowerCase(),
-        dieta: dietaValidada, meta
-    });
+        dieta: finalidade === "matriz" ? "" : dietaValidada, meta: finalidade === "matriz" ? null : meta
+    }, revisao);
+    if (status === "desatualizado") throw new ErroAplicacao(409, "O lote mudou. Atualize o relatório antes de salvar.");
     if (status === "inexistente") throw new ErroAplicacao(404, "Lote não encontrado para esta finalidade.");
     if (status === "duplicado") throw new ErroAplicacao(409, "Já existe um lote com esse nome para esta finalidade.", "nome");
     return { success: true };
 }
 
-async function salvarRegistro(usuarioId, corpo) {
+async function salvarRegistro(usuarioId, corpo, registroId) {
     const { tipo, alvoId, data, valor, planejado = null, fornecido = null, observacao = "" } = corpo ?? {};
     const observacaoValidada = texto(observacao, 300);
     if (!["leite", "reprodutor", "trato_animal", "trato_lote"].includes(tipo) ||
@@ -208,28 +218,62 @@ async function salvarRegistro(usuarioId, corpo) {
         tipo, alvo_id: alvoId.toLowerCase(), data, observacao: observacaoValidada,
         ...(trato ? { planejado, fornecido } : { valor })
     };
-    if (tipo === "trato_lote") {
-        const lote = await relatorioDAO.buscarLote(new ObjectId(alvoId), usuarioId);
-        if (!lote) throw new ErroAplicacao(404, "Lote não encontrado.");
-
-        await relatorioDAO.salvarRegistro(usuarioId, dados);
-    } else {
-        const falha = await executarTransacao(async session => {
-            const animal = await boiDAO.buscarPorId(alvoId, usuarioId, session);
-            if (!animal) return { status: 404, mensagem: "Animal não encontrado." };
-            const finalidade = finalidadeAnimal(animal);
-            if (!FINALIDADES.includes(finalidade) || (!trato && finalidade !== tipo)) {
-                return { status: 400, mensagem: "O lançamento não corresponde à finalidade do animal." };
+    try {
+        await executarTransacao(async session => {
+            const anterior = registroId && await obterRegistro(usuarioId, registroId, corpo.revisao, session);
+            if (anterior && anterior.tipo !== tipo) throw new ErroAplicacao(400, "Mantenha o tipo do lançamento.");
+            if (tipo === "trato_lote") {
+                const lote = await relatorioDAO.reservarLote(new ObjectId(alvoId), usuarioId, session);
+                if (!lote || !FINALIDADES.includes(lote.finalidade)) throw new ErroAplicacao(404, "Lote não encontrado.");
+            } else {
+                const animal = await boiDAO.buscarPorId(alvoId, usuarioId, session);
+                if (!animal) throw new ErroAplicacao(404, "Animal não encontrado.");
+                const finalidade = finalidadeAnimal(animal);
+                if (!FINALIDADES.includes(finalidade) || (!trato && finalidade !== tipo)) {
+                    throw new ErroAplicacao(400, "O lançamento não corresponde à finalidade do animal.");
+                }
+                await boiDAO.registrarVinculos([animal._id], usuarioId, session);
             }
-
-            await boiDAO.registrarVinculos([animal._id], usuarioId, session);
-            await relatorioDAO.salvarRegistro(usuarioId, dados, session);
-            return null;
+            await relatorioDAO.salvarRegistro(usuarioId, dados, session, anterior?._id);
         });
-        if (falha) throw new ErroAplicacao(falha.status, falha.mensagem);
+    } catch (erro) {
+        if (erro.code === 11000) throw new ErroAplicacao(409, "Já existe um lançamento para esse destino e data. O original foi mantido.", "data");
+        throw erro;
     }
-
     return { success: true };
 }
 
-module.exports = { opcoes, metas, listar, salvarPerfil, salvarLote, salvarRegistro };
+async function obterRegistro(usuarioId, id, revisao, session) {
+    if (!idValido(id)) throw new ErroAplicacao(400, "Identificação de lançamento inválida.");
+    const registro = await relatorioDAO.buscarRegistro(new ObjectId(id), usuarioId, session);
+    if (!registro) throw new ErroAplicacao(404, "Lançamento não encontrado.");
+    if (revisao !== (registro.revisao ?? 0)) throw new ErroAplicacao(409, "O lançamento mudou. Atualize o relatório.");
+    return registro;
+}
+
+function removerRegistro(usuarioId, id, revisao) {
+    return executarTransacao(async session => {
+        const anterior = await obterRegistro(usuarioId, id, revisao, session);
+        await relatorioDAO.removerRegistro(anterior._id, usuarioId, session);
+        return { success: true };
+    });
+}
+
+function removerLote(usuarioId, id, revisao) {
+    if (!idValido(id)) throw new ErroAplicacao(400, "Identificação de lote inválida.");
+    return executarTransacao(async session => {
+        const lote = await relatorioDAO.buscarLote(new ObjectId(id), usuarioId, session);
+        if (!lote) throw new ErroAplicacao(404, "Lote não encontrado.");
+        if (revisao !== (lote.revisao ?? 0)) throw new ErroAplicacao(409, "O lote mudou. Atualize o relatório.");
+        if (await boiDAO.temVinculoLote(lote._id, usuarioId, session)) {
+            throw new ErroAplicacao(409, "Transfira ou desvincule os animais antes de excluir este lote.");
+        }
+        if (await relatorioDAO.temTrato(lote._id, usuarioId, session)) {
+            throw new ErroAplicacao(409, "Este lote possui lançamentos de trato. Confira o histórico antes de excluí-lo.");
+        }
+        await relatorioDAO.removerLote(lote._id, usuarioId, session);
+        return { success: true };
+    });
+}
+
+module.exports = { opcoes, metas, listar, salvarPerfil, salvarLote, salvarRegistro, removerRegistro, removerLote };

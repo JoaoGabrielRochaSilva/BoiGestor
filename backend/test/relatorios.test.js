@@ -203,7 +203,7 @@ test("API delimita consultas e lançamentos a animais e lotes da sessão", async
         assert.equal(usuario, usuarioId);
         return [{ _id: new ObjectId(loteId), finalidade: "engorda", nome: "Terminação", meta: null }];
     });
-    t.mock.method(relatorioDAO, "buscarLote", async (id, usuario) => {
+    t.mock.method(relatorioDAO, "reservarLote", async (id, usuario) => {
         assert.equal(usuario, usuarioId);
         return id.toString() === loteId ? { _id: id, finalidade: "engorda" } : null;
     });

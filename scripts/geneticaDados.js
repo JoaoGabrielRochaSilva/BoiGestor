@@ -20,6 +20,20 @@ const geneticaDados = (() => {
         });
     }
 
+    function desvincular(cria, campo, familiar) {
+        return requisitarJson("/bois/" + encodeURIComponent(cria.id) + "/genealogia/" + campo + "/" + encodeURIComponent(familiar.id), {
+            metodo: "DELETE", dados: { externo: cria.origem === "externo", revisaoGenetica: cria.revisaoGenetica ?? 0 },
+            mensagem: "Não foi possível remover a filiação."
+        });
+    }
+
+    function excluirExterno(familiar) {
+        return requisitarJson("/bois/genealogia/" + encodeURIComponent(familiar.id), {
+            metodo: "DELETE", dados: { revisaoGenetica: familiar.revisaoGenetica ?? 0 },
+            mensagem: "Não foi possível excluir o familiar."
+        });
+    }
+
     function desempenho(ano, signal) {
         const parametros = new URLSearchParams({ ano, fuso: Intl.DateTimeFormat().resolvedOptions().timeZone });
         return requisitarJson("/bois/genealogia/desempenho?" + parametros, {
@@ -101,5 +115,5 @@ const geneticaDados = (() => {
         return candidatos.length === 1 ? candidatos[0] : null;
     }
 
-    return { listarRacas, familiares, idade, desempenho, atualizarGenetica, atualizarExterno, descendentes, sugerirPai, composicao, simular, calcular };
+    return { desvincular, excluirExterno, listarRacas, familiares, idade, desempenho, atualizarGenetica, atualizarExterno, descendentes, sugerirPai, composicao, simular, calcular };
 })();

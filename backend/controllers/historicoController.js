@@ -97,7 +97,12 @@ function formatarDocumento(doc) {
     };
 }
 
+async function alterarPesagem(req, res) {
+    const { boi_id, id } = req.params;
+    return res.json(await historicoService.alterarPesagem(req.usuarioId, boi_id, id, req.body, req.method === "DELETE"));
+}
+
 module.exports = {
-    listarPorBoi,
+    alterarPesagem, listarPorBoi,
     cadastrar
 };

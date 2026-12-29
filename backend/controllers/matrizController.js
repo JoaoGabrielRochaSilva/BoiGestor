@@ -121,11 +121,20 @@ async function salvarEvento(req, res) {
         return responderErro(res, 400, "Confira a identificação da matriz e do lançamento.");
     }
     const corpo = req.body ?? {};
+    const destino = eventoId ? corpo.matrizId ?? id : id;
+    if (!idValido(destino)) return responderErro(res, 400, "Selecione uma matriz válida.", "matriz");
+    if (req.method === "DELETE") {
+        return responder(res, await matrizService.salvarEvento(req.usuarioId, id, null, {
+            eventoId: new ObjectId(eventoId), revisao: corpo.revisao ?? null
+        }));
+    }
     const { campos, erro, campo, doador } = validarEvento(corpo, hojeNoFuso(corpo.fuso));
     if (erro) return responderErro(res, 400, erro, campo);
 
-    const resultado = await matrizService.salvarEvento(req.usuarioId, id, campos,
-        eventoId && new ObjectId(eventoId), corpo.confirmarParentesco === true, doador);
+    const resultado = await matrizService.salvarEvento(req.usuarioId, id, campos, {
+        eventoId: eventoId && new ObjectId(eventoId), confirmarParentesco: corpo.confirmarParentesco === true,
+        doador, destino, revisao: corpo.revisao
+    });
     if (resultado.mensagem) return responder(res, resultado);
     return res.status(eventoId ? 200 : 201).json({
         success: true, message: "Lançamento reprodutivo salvo com sucesso.", evento: resultado.evento

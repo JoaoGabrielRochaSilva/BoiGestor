@@ -36,12 +36,29 @@ async function buscarUltimaPesagem(boiId, usuarioId, session) {
     return null;
 }
 
-function corrigirPesagem(registro, boiId, usuarioId, peso, session) {
+function registroMisto(registro) {
+    return registro.dados_novos || registro.producao || registro.alimentacao;
+}
+
+async function corrigirPesagem(registro, boiId, usuarioId, peso, session, data) {
+    // Ao mudar o dia, separe a medição sem mover a edição ou o manejo original.
+    if (data && registroMisto(registro)) {
+        await removerPesagem(registro, boiId, usuarioId, session);
+        return registrar({
+            boi_id: boiId, usuario_id: usuarioId, tipo_registro: "manual",
+            peso, peso_corrigido_em: new Date(), peso_anterior: pesoDaPesagem(registro),
+            data_registro: data, data_alteracao: new Date(data)
+        }, session);
+    }
     const campoPeso = registro.dados_novos ? "dados_novos.peso" : "peso";
     return colecaoHistorico().updateOne({
         ...filtroHistorico([boiId], usuarioId), _id: registro._id
     }, {
-        $set: { [campoPeso]: peso, peso_corrigido_em: new Date(), peso_anterior: pesoDaPesagem(registro) }
+        $set: {
+            [campoPeso]: peso, peso_corrigido_em: new Date(), peso_anterior: pesoDaPesagem(registro),
+            ...(data ? { data_registro: data, data_alteracao: new Date(data) } : {})
+        },
+        $inc: { revisao: 1 }
     }, { session });
 }
 
@@ -53,9 +70,22 @@ function buscarPesagensDeAnimais(ids, usuarioId, inicio, fim) {
     }, {
         projection: {
             boi_id: 1, tipo_registro: 1, data_alteracao: 1, data_registro: 1, peso: 1,
-            peso_corrigido_em: 1, "dados_antigos.peso": 1, "dados_novos.peso": 1
+            pesagem_removida: 1, peso_corrigido_em: 1, "dados_antigos.peso": 1, "dados_novos.peso": 1
         }
     }).sort({ data_alteracao: 1, _id: 1 }).toArray();
 }
 
-module.exports = { registrar, buscarPorBoiId, buscarUltimaPesagem, corrigirPesagem, buscarPesagensDeAnimais };
+function buscarPesagem(id, boiId, usuarioId, session) {
+    return colecaoHistorico().findOne({ ...filtroHistorico([boiId], usuarioId), _id: id }, { session });
+}
+
+function removerPesagem(registro, boiId, usuarioId, session) {
+    const filtro = { ...filtroHistorico([boiId], usuarioId), _id: registro._id };
+    // As fichas antigas podem conter alterações de manejo na mesma entrada.
+    if (registroMisto(registro)) {
+        return colecaoHistorico().updateOne(filtro, { $set: { pesagem_removida: true } }, { session });
+    }
+    return colecaoHistorico().deleteOne(filtro, { session });
+}
+
+module.exports = { buscarPesagem, removerPesagem, registrar, buscarPorBoiId, buscarUltimaPesagem, corrigirPesagem, buscarPesagensDeAnimais };

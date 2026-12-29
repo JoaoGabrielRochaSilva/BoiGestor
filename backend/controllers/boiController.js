@@ -82,7 +82,7 @@ async function cadastrar(req, res) {
         }
         if (!dataRegistro) return responderErro(res, 400, "Informe um fuso horário válido.");
 
-        const resultado = await rebanhoService.cadastrar(campos, dataRegistro, req.usuarioId);
+        const resultado = await rebanhoService.cadastrar(campos, dataRegistro, req.usuarioId, req.body.partoId);
         if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem, resultado.campo);
 
         return res.status(201).json({
@@ -115,14 +115,14 @@ async function atualizar(req, res) {
         const { erro, campo, campos } = validarAnimal(req.body, { exigirPeso: false });
         if (erro) return responderErro(res, 400, erro, campo);
 
-        const { pesagemId, pesoAnterior } = req.body;
+        const { pesagemId, pesoAnterior, revisaoGenetica } = req.body;
         if (pesagemId !== undefined && ((pesagemId !== null &&
             (typeof pesagemId !== "string" || !ObjectId.isValid(pesagemId))) ||
             typeof pesoAnterior !== "number" || !Number.isFinite(pesoAnterior) || campos.peso === undefined)) {
             return responderErro(res, 400, "Confira a pesagem que deseja corrigir.");
         }
 
-        const resultado = await rebanhoService.atualizar(id, campos, { pesagemId, pesoAnterior }, req.usuarioId);
+        const resultado = await rebanhoService.atualizar(id, campos, { pesagemId, pesoAnterior, revisaoGenetica }, req.usuarioId);
         if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem, resultado.campo);
         return res.status(200).json({
             success: true,

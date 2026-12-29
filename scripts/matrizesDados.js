@@ -30,6 +30,9 @@ const matrizesDados = (() => {
 
     return {
         listar, detalhe, salvarEvento,
+        removerEvento: (matriz, evento) => requisitar("/" + encodeURIComponent(matriz) + "/eventos/" + encodeURIComponent(evento.id), {
+            metodo: "DELETE", dados: { revisao: evento.revisao }
+        }),
         opcoes: signal => requisitar("/opcoes", { signal }),
         cadastrarLote: nome => requisitar("/lotes", { metodo: "POST", dados: { nome } }),
         vincularLote: (matriz, loteId) => requisitar("/" + encodeURIComponent(matriz) + "/lote", {
