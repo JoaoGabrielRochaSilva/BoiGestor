@@ -392,6 +392,10 @@
 @media (max-width: 540px) {
     #detalheRelatorio .relatorio-tabela thead {
         position: absolute;
+        display: block;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
         clip-path: inset(50%);
     }
 
