@@ -11,6 +11,22 @@ O projeto foi desenvolvido em equipe durante as aulas de extensão da faculdade.
 - **Histórico de pesagens** com lançamentos por animal e gráfico de evolução do peso.
 - **Controle de vacinação** com identificação de vacinas em dia, pendentes e atrasadas.
 - **Relatórios de desempenho** com indicadores de alimentação e produção do rebanho.
+- **Lactação** com histórico por parto, produção registrada por ciclo e agenda de secagens.
+
+### Acompanhamento de lactação
+
+No cadastro de uma leiteira, informe a situação inicial. Para uma vaca adquirida em lactação ou seca, informe também o último parto e, quando aplicável, a secagem. Ative o acompanhamento reprodutivo para lançar novos partos em **Relatório → Matrizes**. Cada parto inicia uma lactação, mesmo sem ficha da cria. Se a data coincidir com o parto inicial, o sistema mantém um único ciclo.
+
+Em **Relatório → Leite**, selecione a vaca para consultar o histórico. Com o período terminando hoje, é possível corrigir a situação inicial, registrar a secagem ou limpar a data para desfazê-la. A agenda mostra as sugestões vencidas e dos próximos 30 dias, calculadas 60 dias antes do parto previsto. A confirmação é manual.
+
+A secagem marca o primeiro dia sem produção. O sistema bloqueia leite no período seco e para novilhas antes do parto. Novas medições exigem lactação válida. Medições antigas sem ciclo continuam visíveis com um aviso na ficha. Para conciliá-las, confira o último parto em Situação inicial ou em Matrizes. Não estime a data do parto com base nos litros registrados. O histórico soma apenas os litros registrados desde o início de cada ciclo até a data de consulta, independentemente do início do filtro. A média das vacas em lactação considera as que estão em lactação na data final e têm medições no período.
+
+### Integridade do histórico
+
+- O cadastro usa limites de consistência de 365 dias de idade no primeiro parto, quando o nascimento é conhecido, e 180 dias entre partos. Os dois parâmetros estão em `backend/services/integridadeAnimal.js`.
+- A correção de partos preserva o ciclo de cada medição. Se um lançamento passar para outro ciclo ou ficar sem ciclo, a operação é recusada. O sistema também verifica os vínculos após uma mudança de finalidade.
+- Cada inclusão de leite cria um registro diário único. Para mudar o valor, use **Editar** no histórico. A API exige o identificador e a revisão atual na correção e na exclusão. Após a saída do animal, os lançamentos individuais ficam protegidos.
+- Pesagens e leite não podem ter datas futuras. A alteração do nascimento considera o histórico existente. A troca de tipo ou sexo respeita as funções reprodutivas já registradas.
 
 ## Telas da aplicação
 

@@ -1,6 +1,6 @@
 const { ObjectId } = require("mongodb");
 const { ErroAplicacao } = require("../utils/ErroAplicacao");
-const { pesoDaPesagem } = require("../utils/pesagens");
+const { pesoDaPesagem, dataCivilNoFuso } = require("../utils/pesagens");
 const { dataAteHoje } = require("./validacaoGenealogia");
 const boiDAO = require("../models/boiDAO");
 const historicoDAO = require("../models/historicoDAO");
@@ -12,11 +12,26 @@ async function listar(id, usuarioId) {
     return historicoDAO.buscarPorBoiId(boi._id.toString(), usuarioId);
 }
 
-function cadastrar(id, usuarioId, { peso, producao, alimentacao, dataRegistro, dataCivil }) {
+function validarDia(dia, nascimento, fuso, campo) {
+    if (!dataAteHoje(dia, fuso)) throw new ErroAplicacao(400, "Informe uma data de pesagem até hoje.", campo);
+    if (nascimento && dia < nascimento) {
+        throw new ErroAplicacao(400, "A pesagem não pode ser anterior ao nascimento.", campo);
+    }
+}
+
+function cadastrar(id, usuarioId, { peso, producao, alimentacao, dataRegistro, dataCivil, fuso = "UTC" }) {
+    if (!dataCivil) {
+        try {
+            if (typeof fuso === "string" && fuso.length <= 80) dataCivil = dataCivilNoFuso(dataRegistro, fuso);
+        } catch (erro) {
+            if (!(erro instanceof RangeError)) throw erro;
+        }
+    }
     return executarTransacao(async session => {
         const boi = await boiDAO.buscarPorId(id, usuarioId, session);
         if (!boi) return null;
 
+        validarDia(dataCivil, boi.nascimento, fuso, "data_alteracao");
         const boiId = boi._id.toString();
         const ultima = await historicoDAO.buscarUltimaPesagem(boiId, usuarioId, session);
         const registro = await historicoDAO.registrar({
@@ -45,9 +60,6 @@ function alterarPesagem(usuarioId, boiId, id, corpo, remover) {
     if (!remover && (!Number.isFinite(peso) || peso <= 0)) {
         throw new ErroAplicacao(400, "Informe um peso maior que zero.", "peso");
     }
-    if (!remover && data !== undefined && !dataAteHoje(data, fuso)) {
-        throw new ErroAplicacao(400, "Informe uma data válida até hoje.", "data");
-    }
     return executarTransacao(async session => {
         const animal = await boiDAO.buscarPorId(boiId, usuarioId, session);
         if (!animal) throw new ErroAplicacao(404, "Animal não encontrado.");
@@ -60,9 +72,8 @@ function alterarPesagem(usuarioId, boiId, id, corpo, remover) {
         if (remover) {
             await historicoDAO.removerPesagem(registro, alvo, usuarioId, session);
         } else {
-            if (data && animal.nascimento && data < animal.nascimento) {
-                throw new ErroAplicacao(400, "A pesagem não pode ser anterior ao nascimento.", "data");
-            }
+            const dia = data === undefined ? registro.data_registro || new Date(registro.data_alteracao).toISOString().slice(0, 10) : data;
+            validarDia(dia, animal.nascimento, fuso, "data");
             await historicoDAO.corrigirPesagem(registro, alvo, usuarioId, peso, session, data);
         }
         const ultima = await historicoDAO.buscarUltimaPesagem(alvo, usuarioId, session);

@@ -5,6 +5,9 @@ const boiDAO = require("../models/boiDAO");
 const rebanhoService = require("./rebanhoService");
 const historicoDAO = require("../models/historicoDAO");
 const relatorioDAO = require("../models/relatorioDAO");
+const { dataAteHoje } = require("./validacaoGenealogia");
+const lactacao = require("./lactacaoService");
+const matrizService = require("./matrizService");
 const matrizDAO = require("../models/matrizDAO");
 const { finalidadeAnimal } = require("../utils/tipoAnimal");
 const { dataCivilNoFuso } = require("../utils/pesagens");
@@ -33,6 +36,7 @@ function formatarAnimal(animal) {
         racaEstimada: animal.racaEstimada,
         tipo: animal.tipo,
         finalidade,
+        ...(finalidade === "leite" ? { acompanhaReproducao: animal.acompanhar_reproducao === true } : {}),
         loteId: perfil?.lote_id?.toString() ?? null,
         meta: perfil?.meta ?? null,
         dieta: perfil?.dieta ?? ""
@@ -133,6 +137,14 @@ async function listar(usuarioId, filtros) {
     const registros = finalidade === "reprodutor" ? incluirCoberturas(lancamentos, coberturas) : lancamentos;
     const pesagens = pesagensPorAnimal(historico, inicio, fim, fuso);
     const relatorio = montarRelatorio({ animais, lotes, finalidade, pesagens, registros, detalhes: Boolean(animal) });
+    if (finalidade === "leite") {
+        const [eventos, medicoes] = await Promise.all([
+            animais.length ? matrizDAO.listar(usuarioId, idsAnimais.map(id => new ObjectId(id)), fim) : [],
+            animal ? relatorioDAO.listarLeite(usuarioId, animal, fim) : undefined
+        ]);
+        await matrizService.incluirLactacoes(usuarioId, relatorio.linhas, fim, eventos, medicoes);
+        relatorio.lactacao = lactacao.indicadores(relatorio.linhas, fim);
+    }
     if (!animal) {
         relatorio.tratoLoteRegistros = registros.filter(item => item.tipo === "trato_lote").map(
             item => ({
@@ -202,6 +214,9 @@ async function salvarRegistro(usuarioId, corpo, registroId) {
         throw new ErroAplicacao(400, "Confira o tipo, o animal ou lote e a data do lançamento.");
     }
 
+    if (tipo === "leite" && !dataAteHoje(data, corpo.fuso)) {
+        throw new ErroAplicacao(400, "Informe uma data de produção até hoje.", "data");
+    }
     const trato = tipo === "trato_animal" || tipo === "trato_lote";
     if (trato) {
         const invalido = Object.entries({ planejado, fornecido })
@@ -232,12 +247,15 @@ async function salvarRegistro(usuarioId, corpo, registroId) {
                 if (!FINALIDADES.includes(finalidade) || (!trato && finalidade !== tipo)) {
                     throw new ErroAplicacao(400, "O lançamento não corresponde à finalidade do animal.");
                 }
+                if (tipo === "leite") await lactacao.validarMedicao(usuarioId, animal, data, session);
                 await boiDAO.registrarVinculos([animal._id], usuarioId, session);
             }
             await relatorioDAO.salvarRegistro(usuarioId, dados, session, anterior?._id);
         });
     } catch (erro) {
-        if (erro.code === 11000) throw new ErroAplicacao(409, "Já existe um lançamento para esse destino e data. O original foi mantido.", "data");
+        if (erro.code === 11000) {
+            throw new ErroAplicacao(409, "Já existe um lançamento nessa data. Abra o histórico e edite o registro existente.", "data");
+        }
         throw erro;
     }
     return { success: true };
@@ -248,6 +266,11 @@ async function obterRegistro(usuarioId, id, revisao, session) {
     const registro = await relatorioDAO.buscarRegistro(new ObjectId(id), usuarioId, session);
     if (!registro) throw new ErroAplicacao(404, "Lançamento não encontrado.");
     if (revisao !== (registro.revisao ?? 0)) throw new ErroAplicacao(409, "O lançamento mudou. Atualize o relatório.");
+    if (registro.tipo !== "trato_lote") {
+        // A saída e as edições disputam a mesma escrita, inclusive em transferências.
+        const origem = await boiDAO.registrarVinculos([new ObjectId(registro.alvo_id)], usuarioId, session);
+        if (!origem.matchedCount) throw new ErroAplicacao(409, "O animal já saiu do rebanho. Seu histórico está preservado.");
+    }
     return registro;
 }
 

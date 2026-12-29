@@ -92,7 +92,7 @@ const relatorioInterface = (() => {
                 const dias = (Date.parse(filtros.fim) - Date.parse(filtros.inicio)) / 86_400_000;
                 if (dias < 0) return "A data final deve ser igual ou posterior à inicial.";
                 if (dias >= 366) return "Informe um período de até 366 dias.";
-                if (matrizes && filtros.fim > vacinacaoDados.hoje()) return "A data final deve ser até hoje.";
+                if ((matrizes || filtros.finalidade === "leite") && filtros.fim > vacinacaoDados.hoje()) return "A data final deve ser até hoje.";
             }
         })) {
             $id("mensagemRelatorio").textContent = "";
@@ -258,6 +258,8 @@ const relatorioInterface = (() => {
         $id("descricaoEvolucaoRelatorio").textContent = tipo.grafico;
         const unidadeGrupo = finalidade === "leite" ? "L/vaca/dia" : tipo.unidade;
         $id("indicadorRelatorio").textContent = medida(dados.indicador, unidadeGrupo, tipo.casas);
+        $id("painelLactacao").hidden = finalidade !== "leite";
+        if (finalidade === "leite") lactacaoInterface.renderizar(dados, filtros.fim);
         const total = dados.linhas.length;
         const cobertura = dados.cobertura + " de " + total +
             (total === 1 ? " animal com dados para o indicador." : " animais com dados para o indicador.");
@@ -340,9 +342,12 @@ const relatorioInterface = (() => {
     function renderizarTabela(tabela, linhas, tipo, finalidade) {
         const engorda = finalidade === "engorda";
         const nomeIndicador = { engorda: "Ganho diário", leite: "Média diária", reprodutor: "Coberturas" };
-        const colunas = ["Animal", ...(engorda ? ["Peso inicial", "Peso final"] : ["Dias registrados"]), nomeIndicador[finalidade], "Meta", "Situação"];
+        const leite = finalidade === "leite";
+        tabela.classList.toggle("relatorio-leite", leite);
+        const colunas = ["Animal", ...(leite ? ["Lactação", "Reprodução"] : []),
+            ...(engorda ? ["Peso inicial", "Peso final"] : ["Dias registrados"]), nomeIndicador[finalidade], "Meta", "Situação"];
         tabela.tHead.rows[0].replaceChildren(...colunas.map((texto, indice) => {
-            const secundaria = indice === 1 || (engorda && indice === 2);
+            const secundaria = leite ? indice === 3 : indice === 1 || (engorda && indice === 2);
             const coluna = elemento("th", texto, secundaria ? "relatorio-coluna-secundaria" : "");
             coluna.scope = "col";
             return coluna;
@@ -358,6 +363,7 @@ const relatorioInterface = (() => {
             nome.append(botao, elemento("small", contexto.filter(Boolean).join(" · ")));
 
             linha.append(nome);
+            if (leite) lactacaoInterface.colunas(linha, animal);
             if (engorda) {
                 [animal.registros > 1 ? animal.primeira : null, animal.ultima].forEach(ponto => {
                     const coluna = elemento("td", medida(ponto?.valor, "kg"), "relatorio-coluna-secundaria");
@@ -528,6 +534,7 @@ const relatorioInterface = (() => {
                     abrirPesagens(animal.id);
                 }));
             }
+            if (filtros.finalidade === "leite") lactacaoInterface.detalhar(conteudo, detalhe, filtros.fim, montarHistorico);
             paginarHistoricos(conteudo);
         } catch (erro) {
             if (controle.signal.aborted) return;
@@ -646,6 +653,7 @@ const relatorioInterface = (() => {
         $id("campoDataLancamentoRelatorio").hidden = peso;
         $id("campoObservacaoRelatorio").hidden = peso;
         $id("campoValorRelatorio").hidden = trato || peso;
+        campos.data.max = modoLancamento === "leite" ? vacinacaoDados.hoje() : "";
         campos.data.required = !peso;
         campos.data.value = vacinacaoDados.hoje();
         campos.valor.required = !trato && !peso;
@@ -655,6 +663,7 @@ const relatorioInterface = (() => {
         $id("rotuloValorRelatorio").textContent = finalidade === "leite" ? "Total de leite no dia (L)" : "Total de coberturas no dia";
         $id("instrucoesLancamentoRelatorio").textContent = peso
             ? "Escolha o animal para abrir o histórico e registrar a pesagem."
+            : modoLancamento === "leite" ? "Informe um dia em lactação. Para corrigir uma medição, abra a ficha da leiteira e selecione Editar."
             : "Um novo lançamento para o mesmo dia e o mesmo animal ou lote atualiza os valores daquele dia.";
         const rotulos = { trato: "Registrar trato", engorda: "Registrar pesagem", leite: "Registrar leite", reprodutor: "Registrar coberturas" };
         $id("tituloLancamentoRelatorio").textContent = rotulos[modoLancamento];
@@ -733,6 +742,7 @@ const relatorioInterface = (() => {
             const dados = {
                 tipo: modo === "trato" ? "trato_" + campos.escopo.value : modo,
                 alvoId: campos.alvo.value, data: campos.data.value,
+                fuso: Intl.DateTimeFormat().resolvedOptions().timeZone,
                 valor: numeroOpcional(campos.valor), planejado: numeroOpcional(campos.planejado),
                 fornecido: numeroOpcional(campos.fornecido), observacao: campos.observacao.value
             };
@@ -845,6 +855,7 @@ const relatorioInterface = (() => {
         }, { erro: "Erro ao salvar o lote de desempenho" }));
 
         iniciarFiltroTabela();
+        lactacaoInterface.iniciar(salvarFormulario, abrirDetalhe);
         matrizesInterface.iniciar({ salvarFormulario, confirmarExclusao, configurarExclusaoLote, aoFalhar: sinalizarErro });
         const lancamento = $id("formLancamentoRelatorio");
         lancamento.elements.escopo.addEventListener("change", atualizarAlvo);
@@ -865,7 +876,7 @@ const relatorioInterface = (() => {
         inicio.value = new Date(Date.parse(fim.value) - 29 * 86400000).toISOString().slice(0, 10);
         atualizarAcoes();
         if (await carregar() && QualAba() === "Relatório" && !document.querySelector("dialog[open]")) {
-            matrizesInterface.abrirEvento(cobertura.maeId, null, cobertura.paiId);
+            matrizesInterface.abrirEvento(cobertura.maeId, null, cobertura.paiId, cobertura.tipoEvento);
         }
     }
 

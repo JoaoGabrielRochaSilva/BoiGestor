@@ -1,6 +1,7 @@
 const { responderErro, registrarFalha } = require("../middlewares/erros");
 const { ObjectId } = require("mongodb");
 const historicoService = require("../services/historicoService");
+const { ErroAplicacao } = require("../utils/ErroAplicacao");
 const { pesoDaPesagem } = require("../utils/pesagens");
 
 async function listarPorBoi(req, res) {
@@ -68,7 +69,7 @@ async function cadastrar(req, res) {
         }
 
         const historicoSalvo = await historicoService.cadastrar(boi_id.trim(), req.usuarioId, {
-            peso: pesoNumerico, producao, alimentacao, dataRegistro, dataCivil
+            peso: pesoNumerico, producao, alimentacao, dataRegistro, dataCivil, fuso: req.body.fuso
         });
         if (!historicoSalvo) return responderErro(res, 404, "Animal não encontrado.");
 
@@ -79,6 +80,7 @@ async function cadastrar(req, res) {
         });
 
     } catch (erro) {
+        if (erro instanceof ErroAplicacao) return responderErro(res, erro.status, erro.message, erro.campo);
         registrarFalha("Erro ao cadastrar histórico:", erro);
 
         return responderErro(res, 500, "Não foi possível cadastrar o registro no histórico.");

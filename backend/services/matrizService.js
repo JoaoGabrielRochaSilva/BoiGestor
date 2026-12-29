@@ -3,6 +3,7 @@ const { executarTransacao } = require("../config/database");
 const boiDAO = require("../models/boiDAO");
 const cruzamento = require("./cruzamentoService");
 const geneticaDAO = require("../models/geneticaDAO");
+const lactacao = require("./lactacaoService");
 const partosService = require("./partosService");
 const usuarioDAO = require("../models/usuarioDAO");
 const matrizDAO = require("../models/matrizDAO");
@@ -21,6 +22,7 @@ function diaAdiante(data, dias) {
 
 function ficha(animal) {
     return {
+        leiteira: finalidadeAnimal(animal) === "leite",
         id: animal._id.toString(), nome: animal.nome, identificacao: animal.ID, raca: animal.raca,
         racaEstimada: animal.racaEstimada, loteId: animal.lote_matrizes_id?.toString() ?? null
     };
@@ -120,7 +122,22 @@ async function listar(usuarioId, inicio, fim, loteId) {
     const animais = loteId ? matrizes.filter(animal => animal.loteId === loteId) : matrizes;
     const eventos = animais.length
         ? await matrizDAO.listar(usuarioId, animais.map(animal => new ObjectId(animal.id)), fim) : [];
-    return montarRelatorio(animais, eventos, inicio, fim);
+    const resultado = montarRelatorio(animais, eventos, inicio, fim);
+    await incluirLactacoes(usuarioId, resultado.linhas.filter(a => a.leiteira), fim, eventos);
+    return resultado;
+}
+
+async function incluirLactacoes(usuarioId, animais, fim, eventos, medicoes) {
+    const fichas = await lactacao.carregar(usuarioId, animais);
+    const porAnimal = new Map(animais.map(a => [a.id, []]));
+    for (const evento of eventos) porAnimal.get(String(evento.matriz_id))?.push(evento);
+    for (const animal of animais) {
+        const historico = porAnimal.get(animal.id);
+        const { situacao, partoPrevisto } = animal.leiteira && animal.situacao ? animal : situacaoDaMatriz(historico);
+        animal.reproducao = situacao;
+        animal.lactacao = lactacao.resumo(historico, fichas.get(animal.id), fim,
+            animal.acompanhaReproducao === false ? null : partoPrevisto, medicoes);
+    }
 }
 
 async function detalhe(usuarioId, id, ate) {
@@ -130,6 +147,8 @@ async function detalhe(usuarioId, id, ate) {
     await cruzamento.incluirRacasEstimadas([animal], async () => (await cruzamento.carregarIndice(usuarioId)).values());
     const eventos = await matrizDAO.listar(usuarioId, [animal._id], ate);
     const situacao = situacaoDaMatriz(eventos);
+    const dados = ficha(animal);
+    if (dados.leiteira) await incluirLactacoes(usuarioId, [dados], ate, eventos);
     const linhaDoTempo = eventos.reverse().map(eventoPublico);
     const partos = linhaDoTempo.filter(evento => evento.tipo === "parto");
     if (partos.length) {
@@ -142,7 +161,7 @@ async function detalhe(usuarioId, id, ate) {
         }
         for (const parto of partos) parto.criasVinculadas = datas.get(parto.data) || 0;
     }
-    return { animal: ficha(animal), ...situacao, eventos: linhaDoTempo };
+    return { animal: dados, ...situacao, eventos: linhaDoTempo };
 }
 
 async function cadastrarLote(usuarioId, nome) {
@@ -179,7 +198,9 @@ async function validarHistorico(usuarioId, matriz, antes, depois, session) {
     if (!cicloValido(depois)) {
         return { status: 409, mensagem: "Há uma prenhez confirmada nesse ciclo. Confira o diagnóstico ou o parto antes de registrar outra cobertura.", campo: "data" };
     }
-    return partosService.validarEventos(matriz._id.toString(), usuarioId, antes, depois, session);
+    const conflito = await partosService.validarEventos(matriz._id.toString(), usuarioId, antes, depois, session);
+    if (conflito) return conflito;
+    await lactacao.validarPartos(usuarioId, matriz, antes, depois, session);
 }
 
 async function salvarEvento(usuarioId, id, dados, opcoes) {
@@ -203,6 +224,7 @@ async function salvarEvento(usuarioId, id, dados, opcoes) {
                 const falha = await validarHistorico(usuarioId, origem, historico, restantes, session);
                 if (falha) return falha;
                 if (!dados) {
+                    await boiDAO.registrarVinculos([origem._id], usuarioId, session);
                     await matrizDAO.remover(anterior, session);
                     return { success: true };
                 }
@@ -216,7 +238,7 @@ async function salvarEvento(usuarioId, id, dados, opcoes) {
             }
 
             let nomeReprodutor = null;
-            const animaisVinculados = [matriz._id];
+            const animaisVinculados = transferir ? [origem._id, matriz._id] : [matriz._id];
             const novoDoador = doador && { ...doador, _id: new ObjectId(), sexo: "Macho", origem: "externo" };
             if (novoDoador) {
                 nomeReprodutor = nomeDoador(novoDoador);
@@ -269,4 +291,4 @@ async function salvarEvento(usuarioId, id, dados, opcoes) {
     }
 }
 
-module.exports = { tipos, montarRelatorio, situacaoDaMatriz, carregarOpcoes, listar, detalhe, cadastrarLote, vincularLote, salvarEvento };
+module.exports = { incluirLactacoes, tipos, montarRelatorio, situacaoDaMatriz, carregarOpcoes, listar, detalhe, cadastrarLote, vincularLote, salvarEvento };

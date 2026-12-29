@@ -19,8 +19,8 @@ async function registrar(dados, session) {
     return { _id: resultado.insertedId, ...dados };
 }
 
-function buscarPorBoiId(boiId, usuarioId) {
-    return colecaoHistorico().find(filtroHistorico([boiId], usuarioId))
+function buscarPorBoiId(boiId, usuarioId, session) {
+    return colecaoHistorico().find(filtroHistorico([boiId], usuarioId), { session })
         .sort({ data_alteracao: -1, _id: -1 }).toArray();
 }
 

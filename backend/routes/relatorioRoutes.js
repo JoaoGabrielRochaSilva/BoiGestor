@@ -1,5 +1,6 @@
 const express = require("express");
 const controller = require("../controllers/relatorioController");
+const lactacaoController = require("../controllers/lactacaoController");
 const matrizController = require("../controllers/matrizController");
 const { exigirSessao } = require("../middlewares/sessao");
 
@@ -17,6 +18,7 @@ router.post("/matrizes/:id/eventos", executarAcao(matrizController.salvarEvento)
 router.delete("/matrizes/:id/eventos/:eventoId", executarAcao(matrizController.salvarEvento));
 router.put("/matrizes/:id/eventos/:eventoId", executarAcao(matrizController.salvarEvento));
 
+router.put("/animais/:id/lactacao", executarAcao(lactacaoController.salvar));
 router.get("/opcoes", executarAcao(controller.opcoes));
 router.get("/metas", executarAcao(controller.metas));
 router.get("/", executarAcao(controller.listar));

@@ -2,6 +2,8 @@ const { responderErro, registrarFalha } = require("../middlewares/erros");
 const { ObjectId } = require("mongodb");
 
 const { validarGenealogia, dataAteHoje } = require("../services/validacaoGenealogia");
+const lactacaoService = require("../services/lactacaoService");
+const { ErroAplicacao } = require("../utils/ErroAplicacao");
 const rebanhoService = require("../services/rebanhoService");
 const { tipoDeCadastro, finalidadeAnimal } = require("../utils/tipoAnimal");
 const { dataCivilNoFuso } = require("../utils/pesagens");
@@ -82,7 +84,8 @@ async function cadastrar(req, res) {
         }
         if (!dataRegistro) return responderErro(res, 400, "Informe um fuso horário válido.");
 
-        const resultado = await rebanhoService.cadastrar(campos, dataRegistro, req.usuarioId, req.body.partoId);
+        const inicial = lactacaoService.validarInicial(req.body.lactacao, campos, fuso);
+        const resultado = await rebanhoService.cadastrar(campos, dataRegistro, req.usuarioId, req.body.partoId, inicial);
         if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem, resultado.campo);
 
         return res.status(201).json({
@@ -91,6 +94,7 @@ async function cadastrar(req, res) {
             boi: formatarDocumento(resultado.boi)
         });
     } catch (erro) {
+        if (erro instanceof ErroAplicacao) return responderErro(res, erro.status, erro.message, erro.campo);
         registrarFalha("Erro ao cadastrar animal:", erro);
         return responderErro(res, 500, "Não foi possível cadastrar o animal.");
     }

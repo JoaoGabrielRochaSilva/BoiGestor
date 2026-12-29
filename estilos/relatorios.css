@@ -450,3 +450,54 @@
         animation-delay: 165ms;
     }
 }
+
+#painelLactacao {
+    margin-bottom: 14px;
+}
+
+#resumoLactacao,
+#secagensPrevistas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+    gap: var(--espaco-10);
+}
+
+#resumoLactacao > div {
+    padding: var(--espaco-10);
+    border-radius: var(--raio-8);
+    background: var(--cor-fundo-escala-relatorio);
+}
+
+#resumoLactacao dt {
+    color: var(--cor-texto-secundario);
+    font-size: .85rem;
+}
+
+#resumoLactacao dd {
+    margin: var(--espaco-4) 0 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--cor-marca);
+}
+
+#agendaLactacao,
+#conteudoDetalheRelatorio .acoes-historico {
+    margin-top: var(--espaco-10);
+}
+
+#secagensPrevistas {
+    grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+}
+
+#secagensPrevistas li {
+    border: 0;
+}
+
+#Relatório .relatorio-tabela.relatorio-leite {
+    min-width: 700px;
+}
+
+#conteudoDetalheRelatorio .aviso-lactacao {
+    margin-top: var(--espaco-10);
+    line-height: 1.5;
+}

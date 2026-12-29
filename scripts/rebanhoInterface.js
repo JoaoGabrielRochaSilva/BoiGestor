@@ -5,6 +5,7 @@ function atualizarCampoReproducao(sufixo = "") {
     const tipo = document.getElementById("tipo" + sufixo).value;
     const normalizado = tipo.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
     const leiteira = ["leite", "leiteira", "leiteiro", "vaca leiteira", "vaca de leite", "lactacao"].includes(normalizado);
+    if (!sufixo) lactacaoInterface.atualizarCampos(document.getElementById("tipo").form, leiteira);
     document.getElementById("campoAcompanharReproducao" + sufixo).hidden = !leiteira;
     document.getElementById("acompanharReproducao" + sufixo).disabled = !leiteira;
 }
@@ -38,6 +39,10 @@ function lerFichaAnimal(sufixo = "") {
     return {
         ...geneticaInterface.lerFicha(reproducao.form),
         ...lerManejo(reproducao.form),
+        ...(!sufixo && !reproducao.disabled ? {
+            lactacao: lactacaoInterface.lerInicial(reproducao.form.elements),
+            fuso: Intl.DateTimeFormat().resolvedOptions().timeZone
+        } : {}),
         nome: valor("nome").trim(),
         ID: valor("id").trim(),
         tipo: valor("tipo"),
@@ -202,6 +207,8 @@ function abrirEdicaoPesagem(registro) {
         ? "O peso atual da ficha seguirá a pesagem válida mais recente."
         : "Insira a nova medição para atualizar o histórico.";
     const form = dialog.querySelector("form");
+    form.elements.dataRegistro.min = animalSelecionado?.nascimento || "";
+    form.elements.dataRegistro.max = vacinacaoDados.hoje();
     form.elements.pesoRegistro.value = registro?.peso_pesagem ?? "";
     form.elements.dataRegistro.value = registro
         ? formatarDataHistorico(registro).split("/").reverse().join("-") : vacinacaoDados.hoje();
@@ -267,13 +274,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const dados = {
             boi_id: animalId,
             peso: form.elements.pesoRegistro.value,
+            fuso: Intl.DateTimeFormat().resolvedOptions().timeZone,
             data_alteracao: form.elements.dataRegistro.value
         };
         const registro = pesagemEmEdicao;
-        const alteracoes = { peso: Number(dados.peso) };
+        const alteracoes = { peso: Number(dados.peso), fuso: dados.fuso };
         if (registro && dados.data_alteracao !== formatarDataHistorico(registro).split("/").reverse().join("-")) {
             alteracoes.data = dados.data_alteracao;
-            alteracoes.fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
         }
         const salvar = () => registro ? alterarPesagem(animalId, registro, alteracoes) : registrarPesagem(dados);
         await enviarFichaAnimal(dialog, botao, salvar, {

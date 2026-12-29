@@ -3,6 +3,7 @@ const { ObjectId } = require("mongodb");
 const { executarTransacao } = require("../config/database");
 const usuarioDAO = require("../models/usuarioDAO");
 const partos = require("./partosService");
+const { validarAlteracao } = require("./integridadeAnimal");
 const matrizDAO = require("../models/matrizDAO");
 const boiDAO = require("../models/boiDAO");
 const geneticaDAO = require("../models/geneticaDAO");
@@ -113,9 +114,9 @@ async function preparar(campos, original, usuarioId, session, opcoesParto) {
         return invalido("sexo", "O sexo informado é incompatível com o tipo do animal.");
     }
 
-    if (original && dados.nascimento && dados.nascimento !== original.nascimento &&
-        await matrizDAO.temEvento(original._id, usuarioId, session, dados.nascimento)) {
-        return invalido("nascimento", "O nascimento deve ser anterior aos eventos reprodutivos do animal.");
+    if (original) {
+        const conflito = await validarAlteracao(original, animal, usuarioId, session);
+        if (conflito) return conflito;
     }
     if (animal.desmama && animal.nascimento && animal.desmama.data < animal.nascimento) {
         return invalido(dados.desmama ? "dataDesmama" : "nascimento", "A desmama não pode ocorrer antes do nascimento.");

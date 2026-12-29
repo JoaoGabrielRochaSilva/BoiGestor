@@ -48,6 +48,7 @@ before(async () => {
         vacinacaoDAO.prepararColecoes(),
         relatorioDAO.prepararColecoes(),
         geneticaDAO.prepararColecao(),
+        require("../models/lactacaoDAO").prepararColecao(),
         matrizDAO.prepararColecao()
     ]);
 
@@ -306,7 +307,8 @@ test("isola os relatórios e mantém um único lançamento diário no MongoDB", 
     assert.equal(cobertura.linhas.find(item => item.id === reprodutor.id).indicador, 3);
 
     const { boi: leiteira } = await requisitar("POST", "/bois", {
-        conta, dados: { ...ficha, ID: "relatorio-3", nome: "Leiteira de teste", tipo: "Leiteira" }, status: 201
+        conta, dados: { ...ficha, ID: "relatorio-3", nome: "Leiteira de teste", tipo: "Leiteira",
+            lactacao: { situacao: "lactacao", inicio: "2025-01-01" } }, status: 201
     });
     await requisitar("PUT", rota + "/animais/" + leiteira.id, { conta, dados: { finalidade: "reprodutor" }, status: 400 });
     await requisitar("PUT", rota + "/animais/" + leiteira.id, { conta, dados: { loteId: lote.id }, status: 404 });
@@ -371,8 +373,11 @@ test("corrige a última pesagem na data original e preserva o histórico", async
     assert.equal(inicialCorrigida.id, inicial.id);
     assert.equal(inicialCorrigida.peso_pesagem, 349);
 
-    const inicio = inicial.data_registro;
-    const fim = new Date(Date.parse(inicio) + 10 * 86_400_000).toISOString().slice(0, 10);
+    const fim = inicial.data_registro;
+    const inicio = new Date(Date.parse(fim) - 10 * 86_400_000).toISOString().slice(0, 10);
+    await requisitar("PUT", rotaHistorico + "/" + inicial.id, {
+        conta, dados: { peso: 349, revisao: inicialCorrigida.revisao, data: inicio }
+    });
     const { historico: ultima } = await requisitar("POST", "/historico", {
         conta, dados: { boi_id: boi.id, peso: 375, data_alteracao: fim }, status: 201
     });
@@ -459,7 +464,8 @@ test("retira o animal excluído dos indicadores e conserva os registros do lote"
     const outraConta = segundaConta;
     const rota = "/relatorios";
     const { boi } = await requisitar("POST", "/bois", {
-        conta, dados: { ...ficha, ID: "remocao-relatorio", nome: "Animal a remover", tipo: "Leiteira" }, status: 201
+        conta, dados: { ...ficha, ID: "remocao-relatorio", nome: "Animal a remover", tipo: "Leiteira",
+            lactacao: { situacao: "lactacao", inicio: "2025-01-01" } }, status: 201
     });
     const lotePermitido = { finalidade: "leite", nome: "Lote da verificação de remoção", meta: 20 };
     await requisitar("PUT", rota + "/lotes", { conta, dados: lotePermitido });
@@ -993,10 +999,240 @@ test("mover ou excluir a pesagem antiga preserva a alimentação no dia original
     assert.equal(atual.filter(item => item.peso_pesagem !== null).length, 1);
 });
 
+test("integra lactação, prenhez, secagem e produção sem exigir a ficha da cria", async () => {
+    const conta = primeiraConta;
+    const id = await cadastrarParaCorrecao("lactacao-1", {
+        tipo: "Leiteira", acompanhar_reproducao: true, lactacao: { situacao: "novilha" }
+    });
+    const eventos = "/relatorios/matrizes/" + id + "/eventos";
+    const rota = "/relatorios/animais/" + id + "/lactacao";
+    const detalhe = async fim => (await requisitar("GET",
+        "/relatorios?finalidade=leite&animal=" + id + "&inicio=2025-01-01&fim=" + fim, { conta })).linhas[0];
+    const registrar = (data, status = 200) => requisitar("PUT", "/relatorios/registros", {
+        conta, dados: { tipo: "leite", alvoId: id, data, valor: 15.5 }, status
+    });
+    await registrar("2025-01-01", 409);
+    const inicio = "2025-01-02";
+    const { evento } = await requisitar("POST", eventos, { conta, dados: { tipo: "parto", data: inicio }, status: 201 });
+    await registrar("2025-01-01", 409);
+    await registrar(inicio);
+    await registrar("2025-09-01");
+    await requisitar("POST", eventos, { conta, status: 201, dados: {
+        tipo: "diagnostico", resultado: "confirmada", data: "2025-05-01", partoPrevisto: "2025-12-31"
+    } });
+    const linha = await detalhe("2025-11-01");
+    assert.equal(linha.reproducao, "prenhezConfirmada");
+    assert.equal(linha.lactacao.situacao, "lactacao");
+    assert.equal(linha.lactacao.previsao, "2025-11-01");
+    assert.equal(linha.lactacao.ciclos[0].litros, 31);
+    const dados = { revisao: linha.lactacao.revisao, inicio, partoId: evento.id, secagem: "2025-11-01" };
+    await requisitar("PUT", rota, { dados, status: 401 });
+    await requisitar("PUT", rota, { conta: segundaConta, dados, status: 404 });
+    await requisitar("PUT", rota, { conta, dados: { ...dados, secagem: "2025-09-01" }, status: 409 });
+    await requisitar("PUT", rota, { conta, dados });
+    await requisitar("PUT", rota, { conta, dados, status: 409 });
+    await registrar(dados.secagem, 409);
+    await requisitar("DELETE", eventos + "/" + evento.id, { conta, dados: { revisao: 0 }, status: 409 });
+    const matriz = await requisitar("GET", "/relatorios/matrizes/" + id + "?ate=2025-11-01", { conta });
+    assert.equal(matriz.animal.lactacao.situacao, "seca");
+    assert.equal((await detalhe("2025-10-31")).lactacao.ciclos[0].secagem, null);
+    await requisitar("POST", eventos, { conta, dados: { tipo: "parto", data: "2025-12-31" }, status: 201 });
+    await registrar("2025-12-31");
+    const atual = await detalhe("2025-12-31");
+    assert.deepEqual(atual.lactacao.ciclos.map(c => c.litros), [31, 15.5]);
+    assert.equal(atual.lactacao.dias, 1);
+});
+
+test("detalhar em Matrizes o parto da aquisição preserva a secagem e um único ciclo", async () => {
+    const conta = primeiraConta;
+    const lactacao = { situacao: "seca", inicio: "2024-01-01", secagem: "2024-10-01" };
+    const id = await cadastrarParaCorrecao("lactacao-3", { tipo: "Leiteira", acompanhar_reproducao: true, lactacao });
+    await requisitar("PUT", "/relatorios/registros", { conta, dados: {
+        tipo: "leite", alvoId: id, data: "2024-08-01", valor: 12
+    } });
+    const { evento } = await requisitar("POST", "/relatorios/matrizes/" + id + "/eventos", {
+        conta, dados: { tipo: "parto", data: lactacao.inicio }, status: 201
+    });
+    const { linhas } = await requisitar("GET",
+        "/relatorios?finalidade=leite&inicio=2024-10-01&fim=2024-11-30&animal=" + id, { conta });
+    const { ciclos, situacao } = linhas[0].lactacao;
+    assert.equal(situacao, "seca");
+    assert.equal(ciclos.length, 1);
+    assert.equal(ciclos[0].partoId, evento.id);
+    assert.equal(ciclos[0].litros, 12);
+    assert.equal(ciclos[0].secagem, lactacao.secagem);
+    assert.equal(linhas[0].indicador, null);
+});
+
+test("valida a lactação adquirida e serializa a secagem concorrente com o leite", async () => {
+    const conta = primeiraConta;
+    const lactacao = { situacao: "lactacao", inicio: "2025-01-01" };
+    const id = await cadastrarParaCorrecao("lactacao-2", { tipo: "Leiteira", lactacao });
+    const rota = "/relatorios/animais/" + id + "/lactacao";
+    const alterar = (inicial, status) => requisitar("PUT", rota, { conta, dados: { inicial, revisao: 1 }, status });
+    await alterar({ ...lactacao, inicio: "2025-02-30" }, 400);
+    const inicial = { ...lactacao, situacao: "seca", secagem: "2025-10-01" };
+    const resultados = await Promise.all([
+        [rota, { inicial, revisao: 1 }],
+        ["/relatorios/registros", { tipo: "leite", alvoId: id, data: inicial.secagem, valor: 18 }]
+    ].map(async ([rota, dados]) => {
+        const resposta = await fetch(api + rota, { method: "PUT", body: JSON.stringify(dados),
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + conta.token } });
+        await resposta.json();
+        return resposta.status;
+    }));
+    assert.deepEqual(resultados.sort(), [200, 409]);
+});
+
+test("pesagens respeitam nascimento e dia atual na inclusão, correção e edição da ficha", async () => {
+    const conta = primeiraConta;
+    const id = await cadastrarParaCorrecao("qa-peso", { nascimento: "2023-01-01" });
+    const incluir = (dia, status) => requisitar("POST", "/historico", {
+        conta, status, dados: { boi_id: id, peso: 890, data_alteracao: dia }
+    });
+    for (const dia of ["2099-01-01", "2022-12-31", "2099-01-01T12:00:00Z", Date.UTC(2022, 11, 31)]) {
+        await incluir(dia, 400);
+    }
+    const rota = "/historico/" + id;
+    assert.equal((await requisitar("GET", rota, { conta })).length, 1);
+    const { historico } = await incluir("2024-03-15", 201);
+    for (const dia of ["2099-01-01", "2022-12-31"]) {
+        await requisitar("PUT", rota + "/" + historico.id, {
+            conta, dados: { peso: 900, data: dia, revisao: 0 }, status: 400
+        });
+    }
+    await requisitar("PATCH", "/bois/" + id + "/genealogia", {
+        conta, dados: { nascimento: "2024-03-16" }, status: 400
+    });
+    const animal = (await requisitar("GET", "/bois", { conta })).find(a => a.id === id);
+    assert.equal(animal.nascimento, "2023-01-01");
+    assert.equal(animal.peso, 350);
+});
+
+test("protege o ciclo do leite ao trocar tipo, mover, excluir ou corrigir o parto", async () => {
+    const conta = primeiraConta;
+    const campos = { ID: "qa-ciclos", nome: "Ciclos", raca: ficha.raca, tipo: "Leiteira", acompanhar_reproducao: true };
+    const id = await cadastrarParaCorrecao(campos.ID, campos);
+    const destino = await cadastrarParaCorrecao("qa-destino", { tipo: "Matriz" });
+    const eventos = "/relatorios/matrizes/" + id + "/eventos";
+    const parto = async data => (await requisitar("POST", eventos, { conta, dados: { tipo: "parto", data }, status: 201 })).evento;
+    const primeiro = await parto("2024-02-01");
+    const segundo = await parto("2025-02-01");
+    await requisitar("PUT", "/relatorios/registros", {
+        conta, dados: { tipo: "leite", alvoId: id, valor: 24, data: "2025-02-10" }
+    });
+    const alterar = (tipo, status) => requisitar("PUT", "/bois/" + id, {
+        conta, dados: { ...campos, tipo, acompanhar_reproducao: tipo === "Leiteira" }, status
+    });
+    await alterar("Reprodutor", 409);
+    await alterar("Engorda", 200);
+    await requisitar("PATCH", "/bois/" + id + "/genealogia", { conta, dados: { sexo: "Macho" }, status: 409 });
+    await alterar("Matriz", 200);
+    const caminho = eventos + "/" + segundo.id;
+    await requisitar("DELETE", caminho, { conta, dados: { revisao: 0 }, status: 409 });
+    for (const mudanca of [{ data: "2025-02-11" }, { matrizId: destino }, { tipo: "diagnostico", resultado: "negativa" }]) {
+        await requisitar("PUT", caminho, { conta, dados: { tipo: "parto", data: segundo.data, revisao: 0, ...mudanca }, status: 409 });
+    }
+    await requisitar("PUT", caminho, { conta, dados: { tipo: "parto", data: "2025-02-02", revisao: 0 } });
+    await alterar("Leiteira", 200);
+    const { linhas } = await requisitar("GET",
+        "/relatorios?finalidade=leite&inicio=2025-01-01&fim=2025-12-31&animal=" + id, { conta });
+    assert.deepEqual(linhas[0].lactacao.ciclos.map(c => [c.partoId, c.litros]), [[primeiro.id, null], [segundo.id, 24]]);
+    assert.equal((await requisitar("GET", "/relatorios/matrizes/" + destino + "?ate=2025-12-31", { conta })).eventos.length, 0);
+});
+
+test("ficha sem ciclo não aceita leite e o histórico legado pode ser conciliado", async () => {
+    const conta = primeiraConta;
+    const id = await cadastrarParaCorrecao("qa-legado", { tipo: "Leiteira", nascimento: "2020-01-01", acompanhar_reproducao: true });
+    const rota = "/relatorios/animais/" + id + "/lactacao";
+    const dados = { tipo: "leite", alvoId: id, valor: 17, data };
+    const medir = (dia, status) => requisitar("PUT", "/relatorios/registros", { conta, dados: { ...dados, data: dia }, status });
+    await medir("2019-12-31", 400);
+    await medir(data, 409);
+    await banco.collection("relatorioRegistros").insertOne({
+        usuario_id: conta.usuario.id, tipo: "leite", alvo_id: id, valor: 17, data, revisao: 1
+    });
+    const consultar = async () => (await requisitar("GET",
+        "/relatorios?finalidade=leite&inicio=2025-01-01&fim=2025-12-31&animal=" + id, { conta })).linhas[0];
+    assert.deepEqual((await consultar()).lactacao.semCiclo, { quantidade: 1, litros: 17 });
+    await requisitar("POST", "/relatorios/matrizes/" + id + "/eventos", {
+        conta, dados: { tipo: "parto", data: "2025-05-01" }, status: 409
+    });
+    await requisitar("PUT", rota, { conta, dados: { revisao: 0, inicial: { situacao: "lactacao", inicio: "2024-11-01" } } });
+    await medir("2099-01-01", 400);
+    await medir("2025-02-01", 200);
+    const atual = await consultar();
+    assert.equal(atual.lactacao.semCiclo.quantidade, 0);
+    assert.equal(atual.lactacao.ciclos[0].litros, 34);
+    const { evento } = await requisitar("POST", "/relatorios/matrizes/" + id + "/eventos", {
+        conta, status: 201, dados: { tipo: "parto", data: "2024-11-01" }
+    });
+    await requisitar("PUT", "/bois/" + id, {
+        conta, dados: { ...ficha, ID: "qa-legado", nome: "Legado", tipo: "Matriz" }
+    });
+    await requisitar("DELETE", "/relatorios/matrizes/" + id + "/eventos/" + evento.id, {
+        conta, dados: { revisao: 0 }, status: 409
+    });
+});
+
+test("novilha, filiação e intervalos de parto são coerentes nos dois sentidos", async () => {
+    const conta = primeiraConta;
+    const leiteira = { tipo: "Leiteira", acompanhar_reproducao: true, nascimento: "2022-01-01" };
+    const novilha = { situacao: "novilha" };
+    const maeId = await cadastrarParaCorrecao("qa-novilha", { ...leiteira, lactacao: novilha });
+    const rota = "/relatorios/matrizes/" + maeId + "/eventos";
+    const lactacao = id => "/relatorios/animais/" + id + "/lactacao";
+    await requisitar("PUT", lactacao(maeId), { conta, dados: { revisao: 1, inicial: null }, status: 409 });
+    const cria = { ...ficha, ID: "qa-cria", nome: "Cria", nascimento: data, maeId, filiacaoMae: "confirmada" };
+    await requisitar("POST", "/bois", { conta, dados: cria, status: 409 });
+    await requisitar("POST", "/bois", { conta, dados: { ...cria, nascimento: null }, status: 409 });
+    const parto = (data, status) => requisitar("POST", rota, { conta, dados: { tipo: "parto", data }, status });
+    await parto("2022-01-02", 409);
+    await parto(data, 201);
+    await parto("2025-01-16", 409);
+    await requisitar("POST", "/bois", { conta, dados: cria, status: 201 });
+    const outra = await cadastrarParaCorrecao("qa-outra", leiteira);
+    await requisitar("POST", "/bois", { conta, dados: { ...cria, ID: "qa-filha", maeId: outra }, status: 201 });
+    await requisitar("PUT", lactacao(outra), { conta, dados: { revisao: 0, inicial: novilha }, status: 409 });
+    const seca = await cadastrarParaCorrecao("qa-seca", { ...leiteira,
+        lactacao: { situacao: "seca", inicio: "2024-02-01", secagem: "2024-10-01" } });
+    await requisitar("PUT", lactacao(seca), { conta, dados: { revisao: 1, inicial: null }, status: 409 });
+    await requisitar("PUT", "/relatorios/registros", { conta, dados: { tipo: "leite", alvoId: seca, data, valor: 18 }, status: 409 });
+});
+
+test("a inclusão concorrente de leite preserva o vencedor e a saída impede correção, transferência e exclusão", async () => {
+    const conta = primeiraConta;
+    const leiteira = { tipo: "Leiteira", lactacao: { situacao: "lactacao", inicio: "2024-12-01" } };
+    const alvoId = await cadastrarParaCorrecao("qa-concorrente", leiteira);
+    const destino = await cadastrarParaCorrecao("qa-ativa", leiteira);
+    const dados = { tipo: "leite", data, alvoId };
+    const rota = "/relatorios/registros";
+    const valores = [20, 35];
+    const respostas = await Promise.all(valores.map(valor => fetch(api + rota, {
+        method: "PUT", headers: { Authorization: "Bearer " + conta.token, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...dados, valor })
+    })));
+    const status = respostas.map(r => r.status);
+    await Promise.all(respostas.map(r => r.json()));
+    assert.deepEqual([...status].sort(), [200, 409]);
+    const filtro = { alvo_id: alvoId, usuario_id: conta.usuario.id, tipo: "leite", data };
+    const registros = banco.collection("relatorioRegistros");
+    const registro = await registros.findOne(filtro);
+    assert.equal(registro.valor, valores[status.indexOf(200)]);
+    const url = rota + "/" + registro._id;
+    await requisitar("DELETE", "/bois/" + alvoId, { conta, dados: { motivoSaida: "venda" } });
+    const edicao = { ...dados, valor: 40, revisao: registro.revisao };
+    await requisitar("PUT", url, { conta, dados: edicao, status: 409 });
+    await requisitar("PUT", url, { conta, dados: { ...edicao, alvoId: destino }, status: 409 });
+    await requisitar("DELETE", url, { conta, dados: { revisao: registro.revisao }, status: 409 });
+    assert.deepEqual(await registros.findOne(filtro), registro);
+});
+
 test("edição por lançamento preserva o destino ocupado, rejeita revisões antigas e isola contas", async () => {
     const conta = primeiraConta;
-    const alvoId = await cadastrarParaCorrecao("leite-1", { tipo: "Leiteira" });
-    const outro = await cadastrarParaCorrecao("leite-2", { tipo: "Leiteira" });
+    const leiteira = { tipo: "Leiteira", lactacao: { situacao: "lactacao", inicio: "2025-01-01" } };
+    const alvoId = await cadastrarParaCorrecao("leite-1", leiteira);
+    const outro = await cadastrarParaCorrecao("leite-2", leiteira);
     const rota = "/relatorios/registros";
     const dados = { tipo: "leite", alvoId, data, valor: 12 };
     const medidas = async id => (await requisitar("GET",
