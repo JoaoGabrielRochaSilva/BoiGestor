@@ -2,11 +2,10 @@
 
 // Painel e Animais compartilham uma instância de paginação.
 let dataTable = null;
-function aparecerTabela(divTab, idTable) {
+function aparecerTabela(idTable) {
     if (dataTable)
         dataTable.destroy();
 
-    aparecerAnimadoTabela(divTab);
     dataTable = criarTabelaPaginada(document.querySelector(idTable));
 }
 
@@ -48,16 +47,4 @@ function atualizarTabelaPaginada(id, preencher, { manterPagina = true, sortable 
 
     const pagina = Math.min(manterPagina ? anterior?.pagina ?? 1 : 1, instancia.totalPages);
     if (pagina > 1) instancia.page(pagina);
-}
-
-// Faz uma tabela aparecer de forma animada
-function aparecerAnimadoTabela(table) {
-    $(table).css({
-        opacity: 0,
-        position: "relative",
-        top: "10px"
-    }).animate({
-        opacity: 1,
-        top: 0
-    }, 200, "linear");
 }

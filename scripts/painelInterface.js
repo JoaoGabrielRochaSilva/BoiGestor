@@ -5,13 +5,8 @@ function corDoTema(nome) {
     return getComputedStyle(document.documentElement).getPropertyValue("--cor-" + nome).trim();
 }
 
-// Painel e Vacinação compartilham a animação em cascata dos indicadores.
-function mostraDivAtrasado(divs, intervalo) {
-    divs.forEach((div, indice) => {
-        setTimeout(() => {
-            aparecerAnimado(div);
-        }, indice * intervalo);
-    });
+function animacaoGrafico(opcoes = {}) {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : opcoes;
 }
 
 function montarResumoGeral() {
@@ -24,7 +19,6 @@ function montarResumoGeral() {
     ];
     const cards = indicadores.map(([rotulo, classe, icone, valor]) => {
         const card = document.createElement("div");
-        card.className = "card-resumo";
         const legenda = document.createElement("p");
         legenda.textContent = rotulo;
         const destaque = document.createElement("span");
@@ -39,21 +33,7 @@ function montarResumoGeral() {
         card.append(legenda, total);
         return card;
     });
-    resumo.replaceChildren(...cards);
-    mostraDivAtrasado(cards, 200);
-}
-
-function aparecerAnimado(div) {
-    $(div).css({
-        display: "none",
-        opacity: 0,
-        position: "relative",
-        top: "20px"
-    }).animate({
-        height: "show",
-        opacity: 1,
-        top: 0
-    }, 300, "linear");
+    exibirCardsResumo(resumo, cards);
 }
 
 const graficos = {
@@ -114,8 +94,7 @@ async function montarGraficoMetasPainel() {
                 indexAxis: "y",
                 interaction: { mode: "index", axis: "y", intersect: false },
                 maintainAspectRatio: false,
-                animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                    ? false : { duration: 650, easing: "easeOutQuart" },
+                animation: animacaoGrafico({ duration: 650, easing: "easeOutQuart" }),
                 scales: {
                     x: { stacked: true, beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 6 } },
                     y: { stacked: true, grid: { display: false } }
@@ -179,7 +158,7 @@ function montarGraficoVacinacao() {
         options: {
             ...opcoes,
             cutout: "60%",
-            animation: { animateRotate: true, animateScale: true, duration: 1200, easing: "easeOutQuart" }
+            animation: animacaoGrafico({ animateRotate: true, animateScale: true, duration: 1200, easing: "easeOutQuart" })
         }
     });
 }
@@ -210,11 +189,11 @@ function montarGraficoContagem(campo, idCanvas, titulo) {
                 x: { grid: { display: false } },
                 y: { grid: { color: corDoTema("grafico-grade") } }
             },
-            animation: {
+            animation: animacaoGrafico({
                 duration: 1200,
                 easing: "easeOutQuart",
                 delay: contexto => contexto.dataIndex * 120
-            }
+            })
         }
     });
 }

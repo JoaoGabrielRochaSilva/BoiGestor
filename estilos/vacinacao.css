@@ -16,7 +16,7 @@ div#resumoVacinação  > div {
     border-radius: var(--raio-12);
     border: 1px solid var(--cor-borda-suave);
     box-shadow: var(--sombra-card);
-    transition: var(--transicao-200);
+    transition: box-shadow var(--transicao-200);
 }
 
 div#resumoVacinação  > div:hover {

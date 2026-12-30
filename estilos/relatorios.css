@@ -432,12 +432,6 @@
 
 
 @media (prefers-reduced-motion: no-preference) {
-    #Relatório > :is(h1, h2, .relatorio-filtros, .relatorio-acoes),
-    #conteudoRelatorio:not([hidden]) :is(.relatorio-painel, #imgRelatorio),
-    #conteudoMatrizesRelatorio:not([hidden]) :is(.relatorio-painel, .relatorio-acoes) {
-        animation: aparecer-conteudo var(--transicao-300) ease-out backwards;
-    }
-
     #conteudoRelatorio .relatorio-paineis > .relatorio-painel + .relatorio-painel {
         animation-delay: 55ms;
     }
@@ -450,7 +444,7 @@
         animation-delay: 110ms;
     }
 
-    #conteudoRelatorio > .relatorio-painel {
+    #conteudoRelatorio > .relatorio-painel:not(#painelLactacao) {
         animation-delay: 165ms;
     }
 }
