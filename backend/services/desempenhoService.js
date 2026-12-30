@@ -55,7 +55,6 @@ async function opcoes(usuarioId) {
     return { animais: animais.map(formatarAnimal), lotes: lotes.filter(lote => FINALIDADES.includes(lote.finalidade)).map(formatarLote) };
 }
 
-
 function buscarPesagensDoPeriodo(usuarioId, ids, primeiroDia, ultimoDia) {
     if (!ids.length) return [];
     // Um dia de margem em cada ponta cobre a conversão dos registros legados para o fuso local.

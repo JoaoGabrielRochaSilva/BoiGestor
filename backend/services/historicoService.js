@@ -45,6 +45,7 @@ function cadastrar(id, usuarioId, { peso, producao, alimentacao, dataRegistro, d
             tipo_registro: "manual"
         }, session);
 
+        // Uma pesagem retroativa entra no histórico sem substituir um peso mais recente.
         const pesoDaFicha = !ultima || dataRegistro >= new Date(ultima.data_alteracao)
             ? { peso } : undefined;
         await boiDAO.registrarVinculos([boi._id], usuarioId, session, pesoDaFicha);
@@ -76,6 +77,7 @@ function alterarPesagem(usuarioId, boiId, id, corpo, remover) {
             validarDia(dia, animal.nascimento, fuso, "data");
             await historicoDAO.corrigirPesagem(registro, alvo, usuarioId, peso, session, data);
         }
+        // Mover ou remover uma pesagem pode mudar qual registro determina o peso da ficha.
         const ultima = await historicoDAO.buscarUltimaPesagem(alvo, usuarioId, session);
         if (!ultima) throw new ErroAplicacao(409, "Mantenha pelo menos uma pesagem. Você pode corrigir o peso atual.");
         await boiDAO.registrarVinculos([animal._id], usuarioId, session, { peso: pesoDaPesagem(ultima) });

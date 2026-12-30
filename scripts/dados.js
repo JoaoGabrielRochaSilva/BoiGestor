@@ -1,6 +1,4 @@
-/* 
-    Aqui ficam as funções que mexem com os dados do usuário e seu rebanho
-*/
+/* Consultas, alterações e filtros do rebanho ativo. */
 
 // Uma lista vazia só representa um rebanho consultado com sucesso.
 var bois = null;
@@ -9,19 +7,16 @@ function racaExibida(animal) {
     return animal.racaEstimada ? animal.racaEstimada + " (estimada)" : animal.raca;
 }
 
-//Conta algum campo do objeto boi (Raça, tipo ,etc...)
+// Agrupe pelo texto exibido para distinguir raças declaradas das estimadas.
 function contarPorCampo(campo) {
-
     const contagem = Object.create(null);
 
     for (const boi of bois) {
-
         const dado = campo === "raca" ? racaExibida(boi) : boi[campo];
         const valor = typeof dado === "string" ? dado.trim().toLowerCase() : "";
         if (!valor) continue;
 
         contagem[valor] = (contagem[valor] || 0) + 1;
-
     }
 
     return contagem;
@@ -41,6 +36,7 @@ async function carregarResumoVacinacao() {
     }
 }
 
+// Retorna true para uma lista válida, false para sessão expirada e null para falha recuperável.
 async function carregarBois() {
     try {
         const dados = await requisitarJson("/bois", { mensagem: "Não foi possível listar os animais." });
@@ -64,20 +60,19 @@ function contVacinaAlerta() {
     return totais ? totais["Aplicar hoje"] + totais.Atrasada : null;
 }
 
-// Retorna o peso médio dos animais do rebanho
 function calcPesoMédio() {
-    let Total = 0;
+    let total = 0;
 
-    for(let i=0; i < bois.length; i++) {
-        Total += bois[i].peso;
+    for (let i = 0; i < bois.length; i++) {
+        total += bois[i].peso;
     }
 
-    return bois.length > 0 ? Total / bois.length : 0;
+    return bois.length > 0 ? total / bois.length : 0;
 }
 
-// verifica se o id já esta sendo usando por outro boi
+// O ID de manejo pode vir como número na ficha e como texto no formulário.
 function validarID(id) {
-    for(let i=0; i < bois.length; i++) {
+    for (let i = 0; i < bois.length; i++) {
         if (id == bois[i].ID)
             return true;
     }

@@ -83,6 +83,7 @@ const relatorioInterface = (() => {
         return Object.fromEntries(new FormData($id("filtrosRelatorio")).entries());
     }
 
+    // Uma nova consulta substitui a anterior. Após uma gravação, a tentativa de recuperação só repete a leitura.
     async function carregar({ atualizarOpcoes = false, alteracaoSalva = false } = {}) {
         consulta?.abort();
         const filtros = lerFiltros();
@@ -279,6 +280,7 @@ const relatorioInterface = (() => {
         renderizarGrafico(dados.serie, filtros);
     }
 
+    // O filtro da tabela atua apenas nas linhas. Os indicadores e o gráfico usam o período e o lote da aba.
     function filtrarLinhas(linhas) {
         const nome = filtroTabela.nome.toLowerCase();
         const identificacao = filtroTabela.identificacao.toLowerCase();
@@ -520,14 +522,19 @@ const relatorioInterface = (() => {
                 : "Dieta não cadastrada.";
             const titulo = { engorda: "Pesagens", leite: "Registros de leite", reprodutor: "Registros de cobertura" };
             const engorda = filtros.finalidade === "engorda";
+            const colunas = ["Data", "Medição", "Observação"];
+            if (!engorda) colunas.push("Ações");
+            const linhas = detalhe.medidas.map(item => {
+                const observacao = item.valorManual === undefined
+                    ? item.observacao || "—"
+                    : `Total manual de ${item.valorManual} abaixo do registrado em Matrizes. Revise o lançamento. ${item.observacao || ""}`.trim();
+                const linha = [dataExibida(item.data), medida(item.valor, tipo.medida, tipo.casasMedida), observacao];
+                if (!engorda) linha.push(acoesRegistro(item));
+                return linha;
+            });
             conteudo.append(
                 elemento("p", dieta, "relatorio-nota"),
-                montarHistorico(titulo[filtros.finalidade], ["Data", "Medição", "Observação", ...(engorda ? [] : ["Ações"])], detalhe.medidas.map(item => [
-                    dataExibida(item.data), medida(item.valor, tipo.medida, tipo.casasMedida),
-                    item.valorManual === undefined ? item.observacao || "—" :
-                        `Total manual de ${item.valorManual} abaixo do registrado em Matrizes. Revise o lançamento. ${item.observacao || ""}`.trim(),
-                    ...(engorda ? [] : [acoesRegistro(item)])
-                ]), "Nenhuma medição registrada no período."),
+                montarHistorico(titulo[filtros.finalidade], colunas, linhas, "Nenhuma medição registrada no período."),
                 historicoTrato("Trato individual", detalhe.tratoIndividual)
             );
             if (engorda) {
@@ -643,7 +650,10 @@ const relatorioInterface = (() => {
         const campos = $id("formLancamentoRelatorio").elements;
         const { finalidade, lote } = $id("filtrosRelatorio").elements;
         const paraLote = modoLancamento === "trato" && campos.escopo.value === "lote";
-        const animais = animaisDaFinalidade(finalidade.value).filter(animal => registroEmEdicao || !lote.value || animal.loteId === lote.value);
+        // Na edição, o destino pode ficar fora do lote usado para consultar o relatório.
+        const animais = animaisDaFinalidade(finalidade.value).filter(animal =>
+            registroEmEdicao || !lote.value || animal.loteId === lote.value
+        );
         const itens = paraLote ? lotesDaFinalidade(finalidade.value) : rotularAnimais(animais);
         $id("rotuloAlvoRelatorio").textContent = paraLote ? "Lote" : "Animal";
         opcoesSelect(campos.alvo, itens, itens.length ? "Selecione" : "Nenhum cadastro para esta finalidade",
@@ -679,7 +689,12 @@ const relatorioInterface = (() => {
             ? "Escolha o animal para abrir o histórico e registrar a pesagem."
             : modoLancamento === "leite" ? "Informe um dia em lactação. Para corrigir uma medição, abra a ficha da leiteira e selecione Editar."
             : "Para o mesmo dia e animal ou lote, campos em branco mantêm os valores anteriores. Para limpar um campo, edite o lançamento no histórico.";
-        const rotulos = { trato: "Registrar trato", engorda: "Registrar pesagem", leite: "Registrar leite", reprodutor: "Registrar coberturas" };
+        const rotulos = {
+            trato: "Registrar trato",
+            engorda: "Registrar pesagem",
+            leite: "Registrar leite",
+            reprodutor: "Registrar coberturas"
+        };
         if (modoLancamento === "reprodutor") {
             $id("instrucoesLancamentoRelatorio").textContent = "Informe o total do dia, incluindo as coberturas já registradas em Matrizes. Um novo lançamento atualiza o total desse dia.";
         }

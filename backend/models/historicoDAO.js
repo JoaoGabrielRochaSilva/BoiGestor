@@ -88,4 +88,7 @@ function removerPesagem(registro, boiId, usuarioId, session) {
     return colecaoHistorico().deleteOne(filtro, { session });
 }
 
-module.exports = { buscarPesagem, removerPesagem, registrar, buscarPorBoiId, buscarUltimaPesagem, corrigirPesagem, buscarPesagensDeAnimais };
+module.exports = {
+    buscarPesagem, removerPesagem, registrar, buscarPorBoiId, buscarUltimaPesagem, corrigirPesagem,
+    buscarPesagensDeAnimais
+};

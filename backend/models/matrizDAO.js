@@ -65,4 +65,7 @@ function temComoReprodutor(id, usuarioId, session) {
     return eventos().findOne({ usuario_id: usuarioId, reprodutor_id: id }, { session, projection: { _id: 1 } });
 }
 
-module.exports = { temComoReprodutor, prepararColecao, listar, temEvento, buscarParto, listarPartos, listarCoberturas, contarCoberturas, salvar, remover };
+module.exports = {
+    temComoReprodutor, prepararColecao, listar, temEvento, buscarParto, listarPartos,
+    listarCoberturas, contarCoberturas, salvar, remover
+};

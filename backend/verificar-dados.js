@@ -1,9 +1,4 @@
-/*
-    Script de verificação
-    ----------------------
-    Só confere se os dados realmente estão no MongoDB Atlas.
-    Rode com: node verificar-dados.js
-*/
+// Diagnóstico de leitura das coleções, dos totais e do formato das senhas no banco configurado.
 
 require("dotenv").config();
 const { MongoClient } = require("mongodb");

@@ -1,22 +1,8 @@
 /*
-    Script de migração de dados: Supabase -> MongoDB Atlas
-    --------------------------------------------------------
-    Esse script é pra ser rodado UMA VEZ SÓ, manualmente, pelo terminal:
-
-        node migrar-dados.js
-
-    Ele faz o seguinte:
-    1. Conecta no Supabase (usando as mesmas credenciais que já
-       estavam no seu scripts/supabase.js antigo) e baixa todos os
-       registros das tabelas "usuarios" e "bois".
-    2. Conecta no MongoDB Atlas (usando o .env).
-    3. Insere os "usuarios" no Mongo, guardando qual "id" novo
-       (gerado pelo Mongo) corresponde a qual "id" antigo (do Supabase).
-    4. Insere os "bois", já trocando o campo usuario_id antigo
-       pelo novo id do Mongo, pra manter a ligação entre boi e dono.
-
-    IMPORTANTE: rode esse script só uma vez. Se rodar de novo, ele
-    vai duplicar os dados (ele não verifica se já rodou antes).
+    Importação manual do Supabase para o MongoDB. Execute uma única vez.
+    SUPABASE_URL e SUPABASE_KEY identificam a origem. MONGODB_URI e DB_NAME definem o destino.
+    A importação não é transacional. Após uma falha, confira os registros já inseridos
+    antes de repetir o processo para evitar duplicações ou conflitos de unicidade.
 */
 
 require("dotenv").config();
@@ -38,7 +24,7 @@ async function migrar() {
         const db = mongoClient.db(dbName);
         console.log("✅ Conectado no Mongo.");
 
-        // ---------- 1. USUÁRIOS ----------
+        // Importe os usuários antes de converter os vínculos dos animais.
         console.log("\nBuscando usuários no Supabase...");
         const { data: usuariosSupabase, error: erroUsuarios } = await supabase
             .from("usuarios")
@@ -47,7 +33,7 @@ async function migrar() {
         if (erroUsuarios) throw erroUsuarios;
         console.log(`Encontrados ${usuariosSupabase.length} usuário(s).`);
 
-        // Mapa: id antigo (Supabase) -> id novo (Mongo, como string)
+        // Os animais referenciam o novo identificador do usuário em formato de texto.
         const mapaIdsUsuarios = {};
 
         for (const usuarioAntigo of usuariosSupabase) {
@@ -60,7 +46,6 @@ async function migrar() {
         }
         console.log(`✅ ${usuariosSupabase.length} usuário(s) inserido(s) no Mongo.`);
 
-        // ---------- 2. BOIS ----------
         console.log("\nBuscando bois no Supabase...");
         const { data: boisSupabase, error: erroBois } = await supabase
             .from("bois")

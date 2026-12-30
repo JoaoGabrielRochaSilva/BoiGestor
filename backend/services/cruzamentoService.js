@@ -189,4 +189,7 @@ async function simular(usuarioId, paiId, maeId) {
     };
 }
 
-module.exports = { validarComposicao, combinar, resumo, estimar, incluirRacasEstimadas, parentesco, carregarIndice, preverCria, composicao, simular };
+module.exports = {
+    validarComposicao, combinar, resumo, estimar, incluirRacasEstimadas, parentesco,
+    carregarIndice, preverCria, composicao, simular
+};

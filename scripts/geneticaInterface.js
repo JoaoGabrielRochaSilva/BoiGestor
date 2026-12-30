@@ -166,6 +166,7 @@ const geneticaInterface = (() => {
         const aviso = painel.querySelector("[role=status]");
         const aceitar = painel.querySelector(".sugerir-pai");
         const { sexo, nascimento, paiId, maeId } = form.elements;
+        // O mesmo diálogo pode ser reaberto para outro animal antes de a lista de familiares chegar.
         const pedido = Symbol();
         painel.consulta = pedido;
         if (dialog.id !== "externoGenetica") composicaoInterface.preencher(form, "animal", animal.composicao, animal.raca);

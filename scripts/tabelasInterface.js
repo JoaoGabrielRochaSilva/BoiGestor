@@ -1,6 +1,6 @@
 /* Paginação e atualização das tabelas da área autenticada. */
 
-//Personaliza a tabela com a biblioteca e depois faz ela aparecer
+// Painel e Animais compartilham uma instância de paginação.
 let dataTable = null;
 function aparecerTabela(divTab, idTable) {
     if (dataTable)

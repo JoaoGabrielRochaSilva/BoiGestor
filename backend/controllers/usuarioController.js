@@ -15,9 +15,24 @@ function responder(acao, status, mensagem) {
 }
 
 module.exports = {
-    listar: responder(req => usuarioService.listar(req.usuarioId), 200, "Não foi possível listar os usuários."),
-    buscarPorId: responder(req => usuarioService.buscarPorId(req.params.id), 200, "Não foi possível buscar o usuário."),
-    cadastrar: responder(req => usuarioService.cadastrar(req.body), 201, "Não foi possível cadastrar o usuário."),
-    atualizar: responder(req => usuarioService.atualizar(req.params.id, req.body, req.versaoCredenciais), 200, "Não foi possível atualizar o usuário."),
-    remover: responder(req => usuarioService.remover(req.params.id, req.body, req.versaoCredenciais), 200, "Não foi possível remover o usuário.")
+    listar: responder(
+        req => usuarioService.listar(req.usuarioId),
+        200, "Não foi possível listar os usuários."
+    ),
+    buscarPorId: responder(
+        req => usuarioService.buscarPorId(req.params.id),
+        200, "Não foi possível buscar o usuário."
+    ),
+    cadastrar: responder(
+        req => usuarioService.cadastrar(req.body),
+        201, "Não foi possível cadastrar o usuário."
+    ),
+    atualizar: responder(
+        req => usuarioService.atualizar(req.params.id, req.body, req.versaoCredenciais),
+        200, "Não foi possível atualizar o usuário."
+    ),
+    remover: responder(
+        req => usuarioService.remover(req.params.id, req.body, req.versaoCredenciais),
+        200, "Não foi possível remover o usuário."
+    )
 };

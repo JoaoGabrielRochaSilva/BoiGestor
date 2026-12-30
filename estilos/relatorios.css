@@ -35,6 +35,7 @@
     font-weight: 400;
 }
 
+/* Os filtros da aba são brancos. Os diálogos seguem formularios.css. */
 #Relatório .relatorio-filtros :is(input, select) {
     height: auto;
     padding: var(--espaco-8) var(--espaco-10);

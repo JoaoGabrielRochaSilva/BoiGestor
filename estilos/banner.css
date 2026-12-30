@@ -45,7 +45,7 @@ div.img > h1 {
 }
 
 div.img > p {
-   width: 50%;
-   line-height: 25px;
-   color: var(--cor-texto-banner-secundario);
+    width: 50%;
+    line-height: 25px;
+    color: var(--cor-texto-banner-secundario);
 }

@@ -137,6 +137,20 @@ A aba Estatística incorpora um link do Power BI no modo público. Use somente d
 - **Mensagens.** Na área autenticada, use `notificarTexto(titulo, texto, tipo, dialog)` com `sucesso`, `erro` ou `aviso`. Identifique a operação e o registro afetado. Para erros de formulário, `notificarErroFormulario` usa o campo enviado pela API para levar o foco ao controle correspondente.
 - **API.** As rotas associam métodos, URLs e middlewares. Os controladores recebem os dados da requisição, delegam aos serviços e definem a resposta HTTP. Os serviços validam regras de negócio e coordenam as operações. Os DAOs em `models/` concentram consultas e escritas no MongoDB. A conta autenticada vem de `req.usuarioId`, preenchido pelo middleware de sessão.
 
+### Manutenção e testes
+
+O [EditorConfig](.editorconfig) define quatro espaços por nível e finais de linha LF para HTML, CSS e JavaScript. Ao comentar uma rotina, explique as decisões que o código sozinho não deixa claras. Por exemplo, uma pesagem retroativa pode entrar no histórico sem mudar o peso atual da ficha.
+
+Na raiz do repositório, execute os testes da interface e da API e verifique o diff antes de publicar.
+
+```bash
+node --test test/*.test.js
+npm --prefix backend test
+git diff --check
+```
+
+Mantenha o isolamento padrão entre os arquivos de teste do backend. As suítes HTTP substituem métodos de acesso aos dados e configuram o servidor para cenários diferentes. Executá-las no mesmo processo pode fazer uma suíte herdar a configuração da outra.
+
 ## Comandos do backend
 
 Execute os comandos abaixo dentro de `backend/`.
