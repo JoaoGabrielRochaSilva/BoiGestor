@@ -26,23 +26,29 @@ dialog > form > p {
 dialog > form > p > input,
 dialog > form > p > textarea,
 select {
-    width: 100%;
     font-size: 0.95em;
+    margin-bottom: 15px;
+}
+
+/* Mantém o espaçamento de cada formulário, inclusive nos campos aninhados. */
+select,
+dialog:not(.dialog-remocao) form :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    width: 100%;
+    min-width: 0;
     background-color: var(--cor-fundo-campo);
     height: 42px;
     border-radius: var(--raio-12);
     padding: var(--espaco-10);
     padding-left: 15px;
-    margin-bottom: 15px;
     border: 2px solid var(--cor-contorno-inicial);
     outline: none;
     transition: var(--transicao-400);
 }
 
-dialog > form > p > input:focus,
-dialog > form > p > textarea:focus,
-select:focus {
+select:focus,
+dialog:not(.dialog-remocao) form :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus {
     border: 2px solid var(--cor-marca);
+    outline: none;
 }
 
 #observacoesVacina {

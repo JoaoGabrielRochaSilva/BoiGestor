@@ -203,11 +203,7 @@ button.status-vacinacao:hover {
 
 #buscarAnimalLote {
     display: block;
-    width: 100%;
     margin: var(--espaco-6) 0;
-    padding: var(--espaco-8);
-    border: 1px solid var(--cor-borda-controle);
-    border-radius: var(--raio-8);
 }
 
 #opcoesAnimaisLote {

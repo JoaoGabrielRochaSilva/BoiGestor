@@ -3,7 +3,10 @@
 */
 const vacinacaoInterface = (() => {
     const aba = "Vacinação";
-    const paineis = ["resumoVacinação", "controleVacinacao", "catalogoVacinacao", "lotesVacinacao"];
+    const componentes = [
+        "abrirCadastroVacina", "catalogoVacinacao", "imgVacinacao",
+        "abrirCadastroLote", "lotesVacinacao", "controleVacinacao"
+    ];
     let dados;
     let detalhes;
     let registroSelecionado;
@@ -74,7 +77,7 @@ const vacinacaoInterface = (() => {
     function mostrarCards(animar) {
         const totais = vacinacaoDados.obterResumo().totais;
         const cards = Object.entries(vacinacaoDados.status).map(([status, estilo]) => {
-            const card = criarElemento("div");
+            const card = criarElemento("div", undefined, animar ? "card-resumo" : "");
             const simbolo = criarElemento("p");
             const fundo = criarElemento("span", undefined, estilo.classe);
             const icone = criarElemento("i", undefined, estilo.icone);
@@ -89,7 +92,7 @@ const vacinacaoInterface = (() => {
         });
 
         elemento("resumoVacinação").replaceChildren(...cards);
-        if (animar) cards.forEach(aparecerAnimado);
+        if (animar) mostraDivAtrasado(cards, 200);
     }
 
     // Atualiza o catálogo com as vacinas cadastradas pelo produtor.
@@ -467,6 +470,21 @@ const vacinacaoInterface = (() => {
         if (elemento("detalhesVacinacao").open) mostrarDetalhes();
     }
 
+    function ocultarConteudo(oculto) {
+        elemento("resumoVacinação").hidden = oculto;
+        for (const id of componentes) elemento(id).hidden = oculto;
+    }
+
+    // A cascata acompanha os cards sem redimensionar as tabelas durante a paginação.
+    function animarComponentes() {
+        componentes.forEach((id, indice) => {
+            elemento(id).animate([
+                { opacity: 0, transform: "translateY(20px)" },
+                { transform: "translateY(0)" }
+            ], { duration: 300, delay: indice * 100, fill: "backwards" });
+        });
+    }
+
     // Compartilha uma única leitura em caso de navegação ou atualização simultânea.
     async function carregarAba(animar, confirmacao) {
         if (carregamento) return carregamento;
@@ -474,14 +492,15 @@ const vacinacaoInterface = (() => {
         leituraDisponivel = false;
         atualizarBotoes();
         mostrarRecuperacao();
-        elemento("resumoVacinação").hidden = true;
+        ocultarConteudo(true);
         const orientacao = elemento("mensagemVacinacao");
         orientacao.textContent = "Carregando vacinação…";
         carregamento = (async () => {
             try {
                 dados = await vacinacaoDados.carregar();
-                for (const id of paineis) elemento(id).hidden = false;
+                ocultarConteudo(false);
                 renderizar(animar);
+                if (animar) animarComponentes();
                 leituraDisponivel = true;
                 orientacao.textContent = !dados.animais.length
                     ? "Sem animais ativos. O histórico de vacinação permanece disponível."
@@ -491,7 +510,7 @@ const vacinacaoInterface = (() => {
             } catch (erro) {
                 orientacao.textContent = "";
                 elemento("detalhesVacinacao").close();
-                for (const id of paineis) elemento(id).hidden = true;
+                ocultarConteudo(true);
                 dados = null;
                 mostrarRecuperacao(erro);
                 if (confirmacao && erro.status !== 401) {
@@ -559,8 +578,6 @@ const vacinacaoInterface = (() => {
 
     // Conecta os botões e formulários ao abrir a aba pela primeira vez.
     function configurarAba() {
-        for (const id of paineis) elemento(id).hidden = true;
-
         elemento(aba).addEventListener("click", acionarLinha);
         elemento("editarCadastroVacinacao").addEventListener("click", () => {
             const { tipo, registro } = registroSelecionado;
@@ -579,7 +596,7 @@ const vacinacaoInterface = (() => {
         elemento("abrirCadastroVacina").addEventListener("click", () => abrirCadastroVacina());
         elemento("abrirCadastroLote").addEventListener("click", () => abrirCadastroLote());
         elemento("abrirFiltroVacinacao").addEventListener("click", abrirFiltroAnimais);
-        elemento("recarregarVacinacao").addEventListener("click", () => carregarAba(false));
+        elemento("recarregarVacinacao").addEventListener("click", () => carregarAba(true));
         elemento("dosesLoteVacinacao").addEventListener("input", atualizarIntervalo);
         elemento("buscarAnimalLote").addEventListener("input", buscarAnimaisLote);
         elemento("opcoesAnimaisLote").addEventListener("change", atualizarSelecaoAnimais);
