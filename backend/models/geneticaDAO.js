@@ -46,4 +46,7 @@ function removerExterno(id, usuarioId, session) {
     return familiares().deleteOne({ _id: id, usuario_id: usuarioId, origem: "externo" }, { session });
 }
 
-module.exports = { prepararColecao, listar, nascimentosPorMae, temFilhos, cadastrar, buscarExterno, atualizarExterno, removerExterno };
+module.exports = {
+    prepararColecao, listar, nascimentosPorMae, temFilhos, cadastrar, buscarExterno,
+    atualizarExterno, removerExterno
+};

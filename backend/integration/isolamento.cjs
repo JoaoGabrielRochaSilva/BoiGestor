@@ -25,6 +25,7 @@ before(async () => {
     const conexao = await cliente.db("admin").command({ hello: 1 });
     assert.ok(conexao.setName, "O MongoDB local deve estar rodando como replica set.");
 
+    // Substitua o acesso ao banco antes de importar os DAOs que capturam essas funções.
     mock.method(database, "getDB", () => banco);
     mock.method(database, "executarTransacao", operacao =>
         cliente.withSession(session => session.withTransaction(operacao))

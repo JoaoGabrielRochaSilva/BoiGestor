@@ -217,4 +217,7 @@ function removerExterno(id, usuarioId, revisaoGenetica) {
     });
 }
 
-module.exports = { listar, validarReferencia, sincronizarRaca, preparar, preservar, validarArvore, atualizarExterno, removerExterno };
+module.exports = {
+    listar, validarReferencia, sincronizarRaca, preparar, preservar, validarArvore,
+    atualizarExterno, removerExterno
+};

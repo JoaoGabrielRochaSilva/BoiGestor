@@ -21,6 +21,7 @@ function prepararManejo(form, animal) {
     form.querySelector(".manejo-animal").open = Boolean(animal.procedencia || animal.desmama);
 }
 
+// Na edição, omitir um campo preserva o valor salvo. Enviar null solicita a remoção.
 function lerManejo(form) {
     const { procedencia, dataDesmama, pesoDesmama } = form.elements;
     const dados = {};

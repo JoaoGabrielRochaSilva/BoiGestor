@@ -51,7 +51,13 @@ function conferirRevisao(registro, revisao) {
 }
 
 function identificarVacina(vacina) {
-    return { id: vacina._id, revisao: vacina.revisao ?? 0, nome: vacina.nome, fabricante: vacina.fabricante ?? "", doenca_alvo: vacina.doenca_alvo ?? "" };
+    return {
+        id: vacina._id,
+        revisao: vacina.revisao ?? 0,
+        nome: vacina.nome,
+        fabricante: vacina.fabricante ?? "",
+        doenca_alvo: vacina.doenca_alvo ?? ""
+    };
 }
 
 // Antes da primeira edição, preservar a última identificação conhecida das doses legadas.

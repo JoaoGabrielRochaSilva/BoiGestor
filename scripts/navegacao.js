@@ -1,8 +1,5 @@
-/*
-    Aqui ficam as funções que mexem com a navegação do site
-*/
+/* Navegação e menus da área autenticada. */
 
-// Verifica se o user esta logado
 $(window).ready(function() {
     for (const botao of document.querySelectorAll("button[data-aba]")) {
         botao.addEventListener("click", () => clicou(botao.dataset.aba));
@@ -27,7 +24,7 @@ $(window).ready(function() {
     }
 });
 
-// Principal função de navegação do site
+// O menu só fica disponível após a primeira leitura válida do rebanho.
 function clicou(botao, cobertura) {
     if (!Array.isArray(bois)) return;
     fecharMenuAnimal();
@@ -39,31 +36,24 @@ function clicou(botao, cobertura) {
 
     if (botao == "Relatório") {
         relatorioInterface.abrir(cobertura);
-        return;
-
     } else if (botao == "Vacinação") {
         vacinacaoInterface.abrir();
-        return;
-
     } else if (botao === 'Estatistica') {
         const iframe = document.querySelector('#Estatistica iframe');
         if (!iframe.src) {
             iframe.src = "https://app.powerbi.com/view?r=eyJrIjoiNDg3M2FlMDktZjYxMS00YjczLWIxYzAtZTlhOTJjNTc5ZWVhIiwidCI6IjgzYmE0NWIzLTEwYWQtNDQ1Mi1hNDAxLTdiZmQwN2I3NDY4OCJ9&pageView=oneColumn";
         }
-    }else if (botao === 'perfilAnimal'){
-        //talvez mostrar os dados do animal por meio de uma tabela?
     }
 }
 
-
+// Aguarde o fim do redimensionamento antes de recalcular o menu.
 let resizeTimeout;
-//Debounce
 window.addEventListener('resize', () => {
     clearTimeout(resizeTimeout);
     resizeTimeout = setTimeout(redimensionarMenu, 250);
 });
 
-//Função que sincroniza a opção selecionada dos menus
+// O menu lateral e o menu móvel devem destacar a mesma aba.
 function sincronizarMenus() {
     const aba = QualAba();
     for (const botao of document.querySelectorAll("button[data-aba]")) {
@@ -71,10 +61,7 @@ function sincronizarMenus() {
     }
 }
 
-// Redimensiona o Menu para melhor responsividade
 function redimensionarMenu() {
-    // Essa função mexe no menu lateral, que só existe no index.html.
-    // Em páginas sem esse menu (ex: Login/login.html), não faz nada.
     if ($("#seta").length === 0) return;
 
     if (window.innerWidth <= 850) {
@@ -98,7 +85,7 @@ function redimensionarMenu() {
         }
     }
 
-    //Fecha o menu hamburguer caso a largura da janela aumente
+    // Feche o menu móvel ao voltar para o layout com barra lateral.
     const menuHamburguer = document.querySelector("#menu-hamburguer");
     if (window.innerWidth > 600 && menuHamburguer && menuHamburguer.matches(':popover-open'))
         menuHamburguer.hidePopover();
@@ -114,39 +101,32 @@ function QualAba() {
     }
 }
 
-//Aplica o filtro na tabela
-
-// Função que encolhe ou alonga o menu
 function encolherMenu(bot) {
-    // Elementos que serão modificados
-    let header = $("header");
-    let logo = $("#cabeçalho > img");
-    let body = $("body");
-    let titulo = $("#titulo");
-    let spanMenu = $(".span-menu");
-    let nav = $("header > nav");
+    const header = $("header");
+    const logo = $("#cabeçalho > img");
+    const body = $("body");
+    const titulo = $("#titulo");
+    const spanMenu = $(".span-menu");
+    const nav = $("header > nav");
 
-    // Encolher menu
     if (bot.classList[0] == `left`) {
         body.css("grid-template-columns", "5% 95%");
         header.css("width", "5%");
 
-        spanMenu.hide(); // Esconde as palavras do menu
-        titulo.hide(); // Esconde o titulo
+        spanMenu.hide();
+        titulo.hide();
         logo.css("width", "100%");
         nav.css("align-items", "center");
 
-        // Troca o simbolo da seta para direita
         bot.innerHTML = `<i class="fa-solid fa-angle-right"></i>`;
         bot.classList.remove("left");
         bot.classList.add("right");
-    } else if (bot.classList[0] == `right`) { // Alongar Menu
+    } else if (bot.classList[0] == `right`) {
         body.css("grid-template-columns", "19% 81%");
         header.css("width", "19%");
 
-        spanMenu.show(); // Mostra as palavras
+        spanMenu.show();
 
-        // Mostra o titulo com uma animação
         titulo.animate({
             height: "show"
         }, "slow", "swing");
@@ -154,23 +134,14 @@ function encolherMenu(bot) {
         logo.css("width", "25%");
         nav.css("align-items", "stretch");
 
-        // Troca o simbolo da seta para esquerda
-        bot.innerHTML = `<i class="fa-solid fa-angle-left"></i>`
+        bot.innerHTML = `<i class="fa-solid fa-angle-left"></i>`;
         bot.classList.remove("right");
         bot.classList.add("left");
     }
 }
 
-// Mostra a div correta
-function mostraDiv(botao) {
-    let divs = document.querySelectorAll(".divs");
-
-    //Mostrar a div correspondente
-    for(let i=0; i < divs.length; i++) {
-        if(botao == divs[i].id) {
-            divs[i].style.display = "block";
-        } else {
-            divs[i].style.display = "none";
-        }
+function mostraDiv(abaAtiva) {
+    for (const aba of document.querySelectorAll(".divs")) {
+        aba.style.display = abaAtiva == aba.id ? "block" : "none";
     }
 }

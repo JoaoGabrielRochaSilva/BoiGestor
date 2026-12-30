@@ -115,5 +115,8 @@ const geneticaDados = (() => {
         return candidatos.length === 1 ? candidatos[0] : null;
     }
 
-    return { desvincular, excluirExterno, listarRacas, familiares, idade, desempenho, atualizarGenetica, atualizarExterno, descendentes, sugerirPai, composicao, simular, calcular };
+    return {
+        desvincular, excluirExterno, listarRacas, familiares, idade, desempenho, atualizarGenetica,
+        atualizarExterno, descendentes, sugerirPai, composicao, simular, calcular
+    };
 })();

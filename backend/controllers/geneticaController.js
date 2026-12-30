@@ -122,4 +122,7 @@ async function desvincular(req, res) {
     return resultado.mensagem ? responderErro(res, resultado.status, resultado.mensagem) : res.json({ success: true });
 }
 
-module.exports = { removerExterno, desvincular, listarRacas, listar, atualizarGenetica, atualizarExterno, desempenho, composicao, simular, calcular };
+module.exports = {
+    removerExterno, desvincular, listarRacas, listar, atualizarGenetica, atualizarExterno,
+    desempenho, composicao, simular, calcular
+};

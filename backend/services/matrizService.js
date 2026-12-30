@@ -309,4 +309,7 @@ async function salvarEvento(usuarioId, id, dados, opcoes) {
     }
 }
 
-module.exports = { incluirLactacoes, tipos, montarRelatorio, situacaoDaMatriz, carregarOpcoes, listar, detalhe, cadastrarLote, vincularLote, salvarEvento };
+module.exports = {
+    incluirLactacoes, tipos, montarRelatorio, situacaoDaMatriz, carregarOpcoes, listar, detalhe,
+    cadastrarLote, vincularLote, salvarEvento
+};

@@ -5,16 +5,15 @@ function corDoTema(nome) {
     return getComputedStyle(document.documentElement).getPropertyValue("--cor-" + nome).trim();
 }
 
-//Mostra um conjunto de divs em efeito casacata
+// Painel e Vacinação compartilham a animação em cascata dos indicadores.
 function mostraDivAtrasado(divs, intervalo) {
-    divs.forEach((div, indice)=> {
+    divs.forEach((div, indice) => {
         setTimeout(() => {
             aparecerAnimado(div);
         }, indice * intervalo);
     });
 }
 
-// Resumo Geral do Painel
 function montarResumoGeral() {
     const resumo = document.getElementById("visaoGeral");
     const indicadores = [
@@ -44,7 +43,6 @@ function montarResumoGeral() {
     mostraDivAtrasado(cards, 200);
 }
 
-// Faz uma div aparecer de forma animada
 function aparecerAnimado(div) {
     $(div).css({
         display: "none",
@@ -59,19 +57,11 @@ function aparecerAnimado(div) {
 }
 
 const graficos = {
-        vacina: null,
-        raca: null,
-        tipo: null,
-        metas: null,
-        peso: null,
-        linhaTempo: null
-    };
-
-//Destruir graficos criados
-function DestruirGrafico(grafico) {
-    if (grafico)
-        grafico.destroy();
-}
+    vacina: null,
+    raca: null,
+    tipo: null,
+    metas: null
+};
 
 let consultaMetasPainel;
 
@@ -81,7 +71,7 @@ async function montarGraficoMetasPainel() {
     consultaMetasPainel = controle;
     const area = document.getElementById("areaGraficoMetasPainel");
     const mensagem = document.getElementById("mensagemMetasPainel");
-    DestruirGrafico(graficos.metas);
+    graficos.metas?.destroy();
     graficos.metas = null;
     area.hidden = true;
     mensagem.hidden = false;
@@ -144,280 +134,99 @@ async function montarGraficoMetasPainel() {
     }
 }
 
-//Monta os graficos dinamicamente no dashboard
+function opcoesGraficoPainel(titulo, obterRotulo) {
+    return {
+        responsive: true,
+        maintainAspectRatio: false,
+        resizeDelay: 200,
+        plugins: {
+            title: { display: true, text: titulo, font: { size: 20, weight: "bold" } },
+            tooltip: {
+                backgroundColor: corDoTema("grafico-tooltip"),
+                titleFont: { size: 15 },
+                bodyFont: { size: 14 },
+                callbacks: {
+                    label(contexto) {
+                        const total = contexto.dataset.data.reduce((soma, valor) => soma + valor, 0);
+                        const percentual = ((contexto.raw / total) * 100).toFixed(1);
+                        return `${obterRotulo(contexto)}: ${contexto.raw} (${percentual}%)`;
+                    }
+                }
+            }
+        }
+    };
+}
+
+function montarGraficoVacinacao() {
+    const status = Object.keys(vacinacaoDados.status);
+    const opcoes = opcoesGraficoPainel("Vacinação do Rebanho", contexto => contexto.label);
+    opcoes.plugins.legend = {
+        position: "bottom",
+        labels: { padding: 20, font: { size: 12 }, usePointStyle: true, pointStyle: "circle" }
+    };
+
+    graficos.vacina?.destroy();
+    graficos.vacina = new Chart(document.getElementById("graficoVacina"), {
+        type: "doughnut",
+        data: {
+            labels: status,
+            datasets: [{
+                data: status.map(situacao => contVacinacao(situacao)),
+                backgroundColor: Object.values(vacinacaoDados.status).map(estilo => corDoTema(estilo.corGrafico)),
+                borderWidth: 1
+            }]
+        },
+        options: {
+            ...opcoes,
+            cutout: "60%",
+            animation: { animateRotate: true, animateScale: true, duration: 1200, easing: "easeOutQuart" }
+        }
+    });
+}
+
+function montarGraficoContagem(campo, idCanvas, titulo) {
+    const contagem = contarPorCampo(campo);
+    graficos[campo]?.destroy();
+    graficos[campo] = new Chart(document.getElementById(idCanvas), {
+        type: "bar",
+        data: {
+            labels: Object.keys(contagem),
+            datasets: [{
+                label: "Quantidade",
+                data: Object.values(contagem),
+                backgroundColor: [
+                    corDoTema("grafico-azul"),
+                    corDoTema("grafico-verde"),
+                    corDoTema("grafico-amarelo"),
+                    corDoTema("grafico-vermelho"),
+                    corDoTema("grafico-roxo")
+                ],
+                borderRadius: 12
+            }]
+        },
+        options: {
+            ...opcoesGraficoPainel(titulo, contexto => contexto.dataset.label),
+            scales: {
+                x: { grid: { display: false } },
+                y: { grid: { color: corDoTema("grafico-grade") } }
+            },
+            animation: {
+                duration: 1200,
+                easing: "easeOutQuart",
+                delay: contexto => contexto.dataIndex * 120
+            }
+        }
+    });
+}
+
 function montarGraficos() {
     if (typeof Chart !== "function") {
         notificarTexto("Gráficos indisponíveis", "Não foi possível carregar a biblioteca de gráficos.", "erro");
         return;
     }
 
-    const vacina = document.getElementById("graficoVacina");
-    const raca = document.getElementById("graficoRaca");
-    const tipo = document.getElementById("graficoTipo");
-
-    DestruirGrafico(graficos.vacina);
-
-    graficos.vacina = new Chart(vacina, {
-        type: "doughnut",
-
-        data: {
-            labels: Object.keys(vacinacaoDados.status),
-            datasets: [{
-                data: Object.keys(vacinacaoDados.status).map(status => contVacinacao(status)),
-                backgroundColor: Object.values(vacinacaoDados.status).map(estilo => corDoTema(estilo.corGrafico)),
-                borderWidth: 1
-            }]
-        },
-
-        options: {
-            cutout: "60%",
-            responsive: true,
-            maintainAspectRatio: false,
-            resizeDelay: 200,
-            plugins: {
-                title: {
-                    display: true,
-                    text: "Vacinação do Rebanho",
-                    font: {
-                        size: 20,
-                        weight: "bold"
-                    }
-                },
-
-                legend: {
-                    position: "bottom",
-
-                    labels: {
-                        padding: 20,
-                        font: {
-                            size: 12
-                        },
-
-                        usePointStyle: true,
-                        pointStyle: "circle"
-                    }
-                },
-
-                tooltip: {
-
-                    backgroundColor: corDoTema("grafico-tooltip"),
-
-                    titleFont: {
-                        size: 15
-                    },
-
-                    bodyFont: {
-                        size: 14
-                    },
-
-                    callbacks: {
-                        label: function(context) {
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const value = context.raw;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${context.label}: ${value} (${percentage}%)`;
-                        }
-                    }
-
-                },
-
-            },
-            animation: {
-                animateRotate: true,
-                animateScale: true,
-                duration: 1200,
-                easing: "easeOutQuart"
-            }
-
-        }
-
-    });
-
+    montarGraficoVacinacao();
     montarGraficoMetasPainel();
-
-    const contraca = contarPorCampo("raca");
-
-    DestruirGrafico(graficos.raca);
-
-    graficos.raca = new Chart(raca, {
-        type: "bar",
-
-        data: {
-            labels: Object.keys(contraca),
-
-            datasets: [{
-                label: "Quantidade",
-
-                data: Object.values(contraca),
-
-                 backgroundColor: [
-                    corDoTema("grafico-azul"),
-                    corDoTema("grafico-verde"),
-                    corDoTema("grafico-amarelo"),
-                    corDoTema("grafico-vermelho"),
-                    corDoTema("grafico-roxo"),
-                ],
-
-                 borderRadius: 12
-            }]
-        },
-
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            resizeDelay: 200,
-            plugins: {
-                title: {
-                    display: true,
-                    text: "Quantidade de Raças",
-                    font: {
-                        size: 20,
-                        weight: "bold"
-                    }
-                },
-
-                tooltip: {
-
-                    backgroundColor: corDoTema("grafico-tooltip"),
-
-                    titleFont: {
-                        size: 15
-                    },
-
-                    bodyFont: {
-                        size: 14
-                    },
-
-                    callbacks: {
-                        label: function(context) {
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const value = context.raw;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${context.dataset.label}: ${value} (${percentage}%)`;
-                        }
-                    }
-
-                }
-            },
-
-            scales: {
-
-                x: {
-                    grid: {
-                        display: false
-                    }
-                },
-
-                y: {
-                    grid: {
-                        color: corDoTema("grafico-grade")
-                    }
-                }
-
-            },
-            animation: {
-                duration: 1200,
-                delay: 450,
-                easing: "easeOutQuart",
-
-                delay(context) {
-                    return context.dataIndex * 120;
-                }
-            }
-        }
-    });
-
-    const conttipo = contarPorCampo("tipo");
-
-    DestruirGrafico(graficos.tipo);
-
-    graficos.tipo = new Chart(tipo, {
-        type: "bar",
-
-        data: {
-            labels: Object.keys(conttipo),
-
-            datasets: [{
-                label: "Quantidade",
-
-                data: Object.values(conttipo),
-
-                backgroundColor: [
-                    corDoTema("grafico-azul"),
-                    corDoTema("grafico-verde"),
-                    corDoTema("grafico-amarelo"),
-                    corDoTema("grafico-vermelho"),
-                    corDoTema("grafico-roxo"),
-                ],
-
-                borderRadius: 12
-            }]
-        },
-
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            resizeDelay: 200,
-            plugins: {
-                title: {
-                    display: true,
-                    text: "Quantidade de Tipos",
-                    font: {
-                        size: 20,
-                        weight: "bold"
-                    }
-                },
-
-                tooltip: {
-
-                    backgroundColor: corDoTema("grafico-tooltip"),
-
-                    titleFont: {
-                        size: 15
-                    },
-
-                    bodyFont: {
-                        size: 14
-                    },
-
-                    callbacks: {
-                        label: function(context) {
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const value = context.raw;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${context.dataset.label}: ${value} (${percentage}%)`;
-                        }
-                    }
-
-                }
-
-            },
-
-            scales: {
-
-                x: {
-                    grid: {
-                        display: false
-                    }
-                },
-
-                y: {
-                    grid: {
-                        color: corDoTema("grafico-grade")
-                    }
-                }
-
-            },
-            animation: {
-                duration: 1200,
-                delay: 600,
-                easing: "easeOutQuart",
-
-                delay(context) {
-                    return context.dataIndex * 120;
-                }
-            }
-        }
-    });
-
+    montarGraficoContagem("raca", "graficoRaca", "Quantidade de Raças");
+    montarGraficoContagem("tipo", "graficoTipo", "Quantidade de Tipos");
 }

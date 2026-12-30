@@ -150,14 +150,14 @@ function aplicarFiltro() {
     else mostrarTabelaRebanho(aba);
 }
 
-//Limpa os filtros na tabela
 function limparFiltro() {
     document.getElementById("formFiltroAnimais").reset();
     aplicarFiltro();
 }
 
-//Edita ou Remove? Faz aparecer o menu de opções
-let animalSelecionado = null; //Animal selecionado para manipulação
+let animalSelecionado = null;
+
+// Na ativação por teclado, posicione o menu junto à linha em vez de usar as coordenadas do ponteiro.
 function EditaRemove(id, event) {
     animalSelecionado = bois.find(boi => boi.id === id);
     if (!animalSelecionado) return;
@@ -182,6 +182,7 @@ async function editarTela() {
     const animal = animalSelecionado;
     if (!animal) return;
 
+    // Ignore a resposta anterior se outra ficha for aberta durante a busca da pesagem.
     const consulta = Symbol();
     consultaEdicao = consulta;
     pesoEmEdicao = null;
@@ -226,7 +227,7 @@ async function editarTela() {
     }
 }
 
-//Graficos armazenados
+// Cada abertura cancela a consulta anterior para evitar misturar históricos.
 let consultaLinhaDoTempo;
 
 async function linhaDoTempo() {
@@ -295,7 +296,6 @@ async function linhaDoTempo() {
 
         divHistorico.replaceChildren(lista);
 
-        // Renderiza o gráfico
         const pesagens = historico.filter(registro => Number.isFinite(registro.peso_pesagem)).reverse();
         if (pesagens.length && typeof Chart === "function") {
             grafico.hidden = false;
@@ -325,12 +325,11 @@ function formatarDataHistorico(registro, incluirHora = false) {
 
 function renderizarGraficoLinhaTempo(historico) {
     const canvasGrafico = document.getElementById("graficoLinhaTempo");
-    
+
     const labels = historico.map(registro => formatarDataHistorico(registro));
-    
+
     const dados = historico.map(registro => registro.peso_pesagem);
 
-    // Salva a nova instância na variável global
     window.graficoLinhaTempoInstancia = new Chart(canvasGrafico, {
         type: 'line',
         data: {

@@ -133,5 +133,8 @@ const vacinacaoDados = (() => {
         return requisitar(`/aplicacoes/${encodeURIComponent(id)}`, "PATCH", { [campo]: data, fuso, ...referencias });
     }
 
-    return { status, hoje, formatarData, statusDaAplicacao, estaEmAberto, contarStatus, resumoLote, obterResumo, gerarIdCadastro, carregar, cadastrar, editar, excluir, atualizarAplicacao };
+    return {
+        status, hoje, formatarData, statusDaAplicacao, estaEmAberto, contarStatus, resumoLote,
+        obterResumo, gerarIdCadastro, carregar, cadastrar, editar, excluir, atualizarAplicacao
+    };
 })();

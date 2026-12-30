@@ -94,9 +94,9 @@ const lactacaoInterface = (() => {
         if (lactacao.semCiclo.quantidade) {
             const { quantidade, litros } = lactacao.semCiclo;
             const texto = quantidade === 1 ? "1 medição sem ciclo" : quantidade + " medições sem ciclo";
-            bloco.append(elemento("p", texto + " até " + data(fim) + " · " + relatorioDados.medida(litros, "L") +
-                ". Confira o último parto e a secagem antes de completar a situação inicial.",
-                "relatorio-situacao relatorio-situacao-atencao aviso-lactacao"));
+            const aviso = texto + " até " + data(fim) + " · " + relatorioDados.medida(litros, "L") +
+                ". Confira o último parto e a secagem antes de completar a situação inicial.";
+            bloco.append(elemento("p", aviso, "relatorio-situacao relatorio-situacao-atencao aviso-lactacao"));
         }
         const acoes = elemento("div", "", "acoes-historico");
         if (atual) {

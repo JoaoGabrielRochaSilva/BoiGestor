@@ -32,4 +32,7 @@ async function atualizarAplicacao(req, res) {
     return res.json(await servico.atualizarAplicacao(req.usuarioId, req.params.id, req.body));
 }
 
-module.exports = { listar, cadastrarVacina, atualizarVacina, excluirVacina, cadastrarLote, atualizarLote, excluirLote, atualizarAplicacao };
+module.exports = {
+    listar, cadastrarVacina, atualizarVacina, excluirVacina, cadastrarLote, atualizarLote,
+    excluirLote, atualizarAplicacao
+};
