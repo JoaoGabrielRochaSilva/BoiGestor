@@ -35,8 +35,8 @@ const matrizesDados = (() => {
         }),
         opcoes: signal => requisitar("/opcoes", { signal }),
         cadastrarLote: nome => requisitar("/lotes", { metodo: "POST", dados: { nome } }),
-        vincularLote: (matriz, loteId) => requisitar("/" + encodeURIComponent(matriz) + "/lote", {
-            metodo: "PUT", dados: { loteId }
+        vincularLote: (matriz, loteId, revisao) => requisitar("/" + encodeURIComponent(matriz) + "/lote", {
+            metodo: "PUT", dados: { loteId, revisao }
         })
     };
 })();

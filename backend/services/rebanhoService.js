@@ -81,14 +81,18 @@ function atualizar(id, campos, referencia, usuarioId) {
             const tipo = campos.tipo === original.tipo ? original.tipo : tipoDeCadastro(campos.tipo);
             if (!tipo) return { status: 400, mensagem: "Selecione Engorda, Leiteira, Reprodutor ou Matriz.", campo: "tipo" };
             dados.tipo = tipo;
-            if (finalidadeAnimal(original) !== finalidadeAnimal(dados)) dados.relatorio = null;
+            if (finalidadeAnimal(original) !== finalidadeAnimal(dados)) {
+                dados.relatorio = null;
+                dados.revisaoPerfil = (original.revisaoPerfil ?? 0) + 1;
+            }
             if (original.acompanhar_reproducao === true && finalidadeAnimal(dados) !== "leite") {
                 dados.acompanhar_reproducao = false;
             }
         }
 
-        if (original.lote_matrizes_id && acompanhaReproducao(original) && !acompanhaReproducao({ ...original, ...dados })) {
+        if (acompanhaReproducao(original) && !acompanhaReproducao({ ...original, ...dados })) {
             dados.lote_matrizes_id = null;
+            dados.revisaoLoteMatrizes = (original.revisaoLoteMatrizes ?? 0) + 1;
         }
 
         const mudouGenealogia = ["sexo", "nascimento", "paiId", "maeId", "tipo", "precisaoNascimento",
@@ -144,18 +148,20 @@ function atualizar(id, campos, referencia, usuarioId) {
     });
 }
 
-function remover(id, usuarioId, motivo) {
+function remover(id, usuarioId, motivo, revisaoGenetica) {
     return executarTransacao(async session => {
         const conta = await usuarioDAO.reservarEdicaoDoRebanho(usuarioId, session);
-        if (!conta.matchedCount) return false;
+        if (!conta.matchedCount) return contaIndisponivel;
         const animal = await boiDAO.buscarPorId(id, usuarioId, session);
-        if (!animal) return false;
+        if (!animal) return animalIndisponivel;
+        const conflito = geneticaService.validarReferencia(animal, { revisaoGenetica });
+        if (conflito) return conflito;
         await geneticaService.preservar(animal, usuarioId, session, motivo);
         const resultado = await boiDAO.remover(id, usuarioId, session);
-        if (!resultado.deletedCount) return false;
+        if (!resultado.deletedCount) return animalIndisponivel;
 
         await vacinacaoDAO.cancelarPendenciasAnimal(id, usuarioId, session);
-        return true;
+        return { success: true };
     });
 }
 

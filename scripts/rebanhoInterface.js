@@ -179,8 +179,10 @@ function salvarEdicaoAnimal() {
     });
 }
 
+let animalEmSaida;
+
 function removerAnimal(botao) {
-    const animal = animalSelecionado;
+    const animal = animalEmSaida;
     const dialog = document.getElementById("removerModal");
     if (!animal?.id) {
         notificarTexto("Nenhum animal selecionado", "Selecione novamente o animal que deseja remover.", "erro", dialog);
@@ -189,7 +191,7 @@ function removerAnimal(botao) {
 
     const motivo = document.getElementById("motivoSaida");
     if (!motivo.reportValidity()) return;
-    return enviarFichaAnimal(dialog, botao, () => excluirAnimal(animal.id, motivo.value), {
+    return enviarFichaAnimal(dialog, botao, () => excluirAnimal(animal.id, motivo.value, animal.revisaoGenetica ?? 0), {
         sucesso: "Animal removido", erro: "Erro ao remover animal",
         descricao: () => `${identificarAnimal(animal)} saiu da lista do rebanho.`
     }, () => {
@@ -245,7 +247,12 @@ document.addEventListener("DOMContentLoaded", () => {
         tipo.form.addEventListener("reset", () => queueMicrotask(() => atualizarCampoReproducao(sufixo)));
         atualizarCampoReproducao(sufixo);
     }
+    document.querySelector('[command="show-modal"][commandfor="removerModal"]').addEventListener("click", () => {
+        animalEmSaida = { ...animalSelecionado };
+        document.getElementById("identificacaoSaida").textContent = identificarAnimal(animalEmSaida);
+    });
     document.getElementById("removerModal").addEventListener("close", () => {
+        animalEmSaida = null;
         document.getElementById("motivoSaida").value = "";
     });
     for (const id of ["adicionarModal", "editarModal", "editarDadosGeneticos", "externoGenetica", "removerModal", "modalNovoRegistroTempo"]) {

@@ -82,7 +82,7 @@ function registrarVinculos(ids, usuarioId, session, campos) {
 function salvarPerfilRelatorio(id, usuarioId, tipo, relatorio, session) {
     return getDB().collection("bois").updateOne(
         { _id: id, tipo, ...filtroUsuario(usuarioId) },
-        { $set: { relatorio } }, { session }
+        { $set: { relatorio }, $inc: { revisaoPerfil: 1 } }, { session }
     );
 }
 

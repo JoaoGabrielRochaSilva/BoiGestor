@@ -135,14 +135,22 @@ function resumirMetas({ animais, lotes, pesagens, registros }) {
 }
 
 function incluirCoberturas(registros, coberturas) {
-    const manuais = new Set(registros.filter(item => item.tipo === "reprodutor")
-        .map(item => item.alvo_id + "/" + item.data));
-    const vinculadas = coberturas.filter(({ _id }) => !manuais.has(_id.reprodutor + "/" + _id.data))
-        .map(({ _id, valor }) => ({
+    const vinculadas = new Map(coberturas.map(item => [item._id.reprodutor + "/" + item._id.data, item]));
+    const resultado = registros.map(item => {
+        if (item.tipo !== "reprodutor") return item;
+        const chave = item.alvo_id + "/" + item.data;
+        const total = vinculadas.get(chave)?.valor ?? 0;
+        vinculadas.delete(chave);
+        // Para dados legados, preserve a referência editável sem ocultar eventos nem somá-los duas vezes.
+        return total > item.valor ? { ...item, valorManual: item.valor, valor: total } : item;
+    });
+    for (const { _id, valor } of vinculadas.values()) {
+        resultado.push({
             alvo_id: _id.reprodutor.toString(), data: _id.data, tipo: "reprodutor", valor,
             observacao: "Coberturas vinculadas no relatório de matrizes."
-        }));
-    return [...registros, ...vinculadas].sort((a, b) => a.data.localeCompare(b.data));
+        });
+    }
+    return resultado.sort((a, b) => a.data.localeCompare(b.data));
 }
 
 // As coberturas derivadas de eventos não possuem um lançamento manual para editar.
@@ -159,7 +167,8 @@ function montarRelatorio({ animais, lotes, finalidade, pesagens, registros, deta
         const medida = finalidade === "engorda"
             ? pesagens.get(animal.id) ?? []
             : (medidas.get(animal.id) ?? []).map(item => ({
-                ...referenciaRegistro(item), data: item.data, valor: item.valor, observacao: item.observacao
+                ...referenciaRegistro(item), data: item.data, valor: item.valor, observacao: item.observacao,
+                ...(item.valorManual !== undefined ? { valorManual: item.valorManual } : {})
             }));
         for (const { data, valor } of medida) {
             const ponto = seriePorDia.get(data) ?? { data, total: 0, animais: 0 };

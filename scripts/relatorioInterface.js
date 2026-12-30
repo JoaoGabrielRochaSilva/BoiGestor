@@ -523,7 +523,9 @@ const relatorioInterface = (() => {
             conteudo.append(
                 elemento("p", dieta, "relatorio-nota"),
                 montarHistorico(titulo[filtros.finalidade], ["Data", "Medição", "Observação", ...(engorda ? [] : ["Ações"])], detalhe.medidas.map(item => [
-                    dataExibida(item.data), medida(item.valor, tipo.medida, tipo.casasMedida), item.observacao || "—",
+                    dataExibida(item.data), medida(item.valor, tipo.medida, tipo.casasMedida),
+                    item.valorManual === undefined ? item.observacao || "—" :
+                        `Total manual de ${item.valorManual} abaixo do registrado em Matrizes. Revise o lançamento. ${item.observacao || ""}`.trim(),
                     ...(engorda ? [] : [acoesRegistro(item)])
                 ]), "Nenhuma medição registrada no período."),
                 historicoTrato("Trato individual", detalhe.tratoIndividual)
@@ -583,6 +585,7 @@ const relatorioInterface = (() => {
         const campos = form.elements;
         const animal = opcoes.animais.find(item => item.id === campos.animal.value);
         const finalidade = animal?.finalidade;
+        form.dataset.revisao = animal?.revisaoPerfil ?? 0;
         campos.finalidadeExibida.value = finalidades[finalidade]?.nome ?? "";
         campos.dieta.value = animal?.dieta ?? "";
         campos.meta.value = animal?.meta ?? "";
@@ -603,6 +606,7 @@ const relatorioInterface = (() => {
         const form = $id("formLoteRelatorio");
         const campos = form.elements;
         const lote = opcoes.lotes.find(item => item.id === campos.existente.value);
+        form.dataset.revisao = lote?.revisao ?? 0;
         campos.nome.value = lote?.nome ?? "";
         configurarExclusaoLote(form, lote);
         campos.dieta.value = lote?.dieta ?? "";
@@ -676,6 +680,9 @@ const relatorioInterface = (() => {
             : modoLancamento === "leite" ? "Informe um dia em lactação. Para corrigir uma medição, abra a ficha da leiteira e selecione Editar."
             : "Um novo lançamento para o mesmo dia e o mesmo animal ou lote atualiza os valores daquele dia.";
         const rotulos = { trato: "Registrar trato", engorda: "Registrar pesagem", leite: "Registrar leite", reprodutor: "Registrar coberturas" };
+        if (modoLancamento === "reprodutor") {
+            $id("instrucoesLancamentoRelatorio").textContent = "Informe o total do dia, incluindo as coberturas já registradas em Matrizes. Um novo lançamento atualiza o total desse dia.";
+        }
         $id("tituloLancamentoRelatorio").textContent = rotulos[modoLancamento];
         form.querySelector('button[type="submit"]').textContent = peso ? "Abrir histórico" : "Salvar lançamento";
         atualizarAlvo();
@@ -840,7 +847,10 @@ const relatorioInterface = (() => {
         perfil.addEventListener("submit", evento => salvarFormulario(evento, async campos => {
             const animal = opcoes.animais.find(item => item.id === campos.animal.value);
             const lote = opcoes.lotes.find(item => item.id === campos.lote.value);
-            const dados = { loteId: campos.lote.value || null, meta: numeroOpcional(campos.meta), dieta: campos.dieta.value.trim() };
+            const dados = {
+                revisao: Number(perfil.dataset.revisao), finalidade: animal.finalidade,
+                loteId: campos.lote.value || null, meta: numeroOpcional(campos.meta), dieta: campos.dieta.value.trim()
+            };
             await requisitar("/animais/" + encodeURIComponent(animal.id), { dados });
             return {
                 titulo: "Perfil de desempenho atualizado",
@@ -854,7 +864,7 @@ const relatorioInterface = (() => {
         lote.addEventListener("submit", evento => salvarFormulario(evento, async campos => {
             const dados = {
                 loteId: campos.existente.value || null, finalidade: campos.finalidade.value, nome: campos.nome.value.trim(),
-                revisao: opcoes.lotes.find(item => item.id === campos.existente.value)?.revisao,
+                revisao: campos.existente.value ? Number(lote.dataset.revisao) : undefined,
                 dieta: campos.dieta.value.trim(), meta: numeroOpcional(campos.meta)
             };
             const finalidade = campos.finalidade.selectedOptions[0].textContent;

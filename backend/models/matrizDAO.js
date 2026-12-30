@@ -34,6 +34,12 @@ function listarPartos(usuarioId, ate) {
         { projection: { matriz_id: 1, data: 1 } }).sort({ data: 1 }).toArray();
 }
 
+function contarCoberturas(usuarioId, reprodutorId, data, session, excetoId) {
+    const filtro = { usuario_id: usuarioId, reprodutor_id: reprodutorId, tipo: "cobertura", metodo: "cobertura", data };
+    if (excetoId) filtro._id = { $ne: excetoId };
+    return eventos().countDocuments(filtro, { session });
+}
+
 function listarCoberturas(usuarioId, reprodutores, inicio, fim) {
     return eventos().aggregate([
         { $match: {
@@ -59,4 +65,4 @@ function temComoReprodutor(id, usuarioId, session) {
     return eventos().findOne({ usuario_id: usuarioId, reprodutor_id: id }, { session, projection: { _id: 1 } });
 }
 
-module.exports = { temComoReprodutor, prepararColecao, listar, temEvento, buscarParto, listarPartos, listarCoberturas, salvar, remover };
+module.exports = { temComoReprodutor, prepararColecao, listar, temEvento, buscarParto, listarPartos, listarCoberturas, contarCoberturas, salvar, remover };

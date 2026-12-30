@@ -23,6 +23,7 @@ function diaAdiante(data, dias) {
 function ficha(animal) {
     return {
         leiteira: finalidadeAnimal(animal) === "leite",
+        revisaoLote: animal.revisaoLoteMatrizes ?? 0,
         id: animal._id.toString(), nome: animal.nome, identificacao: animal.ID, raca: animal.raca,
         racaEstimada: animal.racaEstimada, loteId: animal.lote_matrizes_id?.toString() ?? null
     };
@@ -171,14 +172,19 @@ async function cadastrarLote(usuarioId, nome) {
     return estado === "duplicado" ? { status: 409, mensagem: "Já existe um lote de matrizes com esse nome.", campo: "nome" } : {};
 }
 
-function vincularLote(usuarioId, id, loteId) {
+function vincularLote(usuarioId, id, loteId, revisao) {
     return executarTransacao(async session => {
         const animal = await boiDAO.buscarPorId(id, usuarioId, session);
         if (!animal || !acompanhaReproducao(animal)) return matrizIndisponivel;
+        if (revisao !== (animal.revisaoLoteMatrizes ?? 0)) {
+            return { status: 409, mensagem: "O lote da matriz mudou. Atualize o relatório e confira o vínculo atual." };
+        }
         const lote = loteId && await relatorioDAO.reservarLote(loteId, usuarioId, session);
         if (loteId && lote?.finalidade !== "matriz") return loteInvalido;
 
-        await boiDAO.registrarVinculos([animal._id], usuarioId, session, { lote_matrizes_id: lote?._id ?? null });
+        await boiDAO.registrarVinculos([animal._id], usuarioId, session, {
+            lote_matrizes_id: lote?._id ?? null, revisaoLoteMatrizes: revisao + 1
+        });
         return {};
     });
 }
@@ -215,7 +221,7 @@ async function salvarEvento(usuarioId, id, dados, opcoes) {
             let historico = await matrizDAO.listar(usuarioId, [origem._id], null, session);
             const anterior = eventoId && historico.find(item => item._id.equals(eventoId));
             if (eventoId && !anterior) return { status: 404, mensagem: "Lançamento reprodutivo não encontrado." };
-            if (anterior && revisao !== undefined && revisao !== (anterior.revisao ?? 0)) {
+            if (anterior && revisao !== (anterior.revisao ?? 0)) {
                 return { status: 409, mensagem: "O evento mudou. Reabra a linha do tempo." };
             }
             const transferir = !origem._id.equals(destino);
@@ -277,6 +283,18 @@ async function salvarEvento(usuarioId, id, dados, opcoes) {
             }
             const falha = await validarHistorico(usuarioId, matriz, historico, [...outros, registro], session);
             if (falha) return falha;
+
+            // A escrita no reprodutor também serializa a operação com o total manual do dia.
+            if (registro.metodo === "cobertura" && registro.reprodutor_id) {
+                const manual = await relatorioDAO.totalManualCoberturas(usuarioId, registro.reprodutor_id, registro.data, session);
+                if (manual) {
+                    const outras = await matrizDAO.contarCoberturas(usuarioId, registro.reprodutor_id, registro.data, session, eventoId);
+                    if (outras + 1 > manual.valor) {
+                        return { status: 409, campo: "data",
+                            mensagem: "Esta cobertura ultrapassa o total do dia. Corrija ou exclua o lançamento manual em Reprodutores." };
+                    }
+                }
+            }
 
             if (novoDoador) await geneticaDAO.cadastrar(novoDoador, usuarioId, session);
             await boiDAO.registrarVinculos(animaisVinculados, usuarioId, session);

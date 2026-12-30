@@ -149,8 +149,8 @@ async function remover(req, res) {
         if (motivo !== undefined && !["venda", "morte", "outra"].includes(motivo)) {
             return responderErro(res, 400, "Selecione o motivo da saída.", "motivoSaida");
         }
-        const removido = await rebanhoService.remover(new ObjectId(id), req.usuarioId, motivo);
-        if (!removido) return responderErro(res, 404, "Animal não encontrado.");
+        const resultado = await rebanhoService.remover(new ObjectId(id), req.usuarioId, motivo, req.body?.revisaoGenetica);
+        if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem);
         return res.status(200).json({ success: true, message: "Animal removido com sucesso!" });
     } catch (erro) {
         registrarFalha("Erro ao remover animal:", erro);
