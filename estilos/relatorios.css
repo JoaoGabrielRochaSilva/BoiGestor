@@ -29,15 +29,18 @@
     min-width: 0;
     min-height: 40px;
     max-width: none;
-    height: auto;
     margin: 0;
+    color: var(--cor-texto-relatorio);
+    font: inherit;
+    font-weight: 400;
+}
+
+#Relatório .relatorio-filtros :is(input, select) {
+    height: auto;
     padding: var(--espaco-8) var(--espaco-10);
     border: 1px solid var(--cor-borda-relatorio);
     border-radius: var(--raio-8);
     background: var(--cor-superficie);
-    color: var(--cor-texto-relatorio);
-    font: inherit;
-    font-weight: 400;
 }
 
 #Relatório :where(.relatorio-filtros, .relatorio-acoes, .relatorio-painel) button {
