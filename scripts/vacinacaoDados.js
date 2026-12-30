@@ -124,13 +124,13 @@ const vacinacaoDados = (() => {
     }
 
     // Arquiva o registro removido da tabela sem apagar o histórico.
-    function excluir(tipo, id) {
-        return requisitar(`/${tipo}/${encodeURIComponent(id)}`, "DELETE");
+    function excluir(tipo, id, revisao) {
+        return requisitar(`/${tipo}/${encodeURIComponent(id)}`, "DELETE", { revisao });
     }
 
-    // Encaminha apenas a data que o produtor está confirmando ou reagendando.
-    function atualizarAplicacao(id, campo, data, revisao) {
-        return requisitar(`/aplicacoes/${encodeURIComponent(id)}`, "PATCH", { [campo]: data, fuso, revisao });
+    // Vincula a data às referências exibidas ao abrir a dose.
+    function atualizarAplicacao(id, campo, data, referencias) {
+        return requisitar(`/aplicacoes/${encodeURIComponent(id)}`, "PATCH", { [campo]: data, fuso, ...referencias });
     }
 
     return { status, hoje, formatarData, statusDaAplicacao, estaEmAberto, contarStatus, resumoLote, obterResumo, gerarIdCadastro, carregar, cadastrar, editar, excluir, atualizarAplicacao };

@@ -90,7 +90,20 @@ async function salvarRegistro(usuarioId, dados, session, id) {
     }
     const { tipo, alvo_id, data, ...campos } = dados;
     const filtro = { usuario_id: usuarioId, tipo, alvo_id, data };
-    await getDB().collection("relatorioRegistros").updateOne(filtro, { $set: campos, $inc: { revisao: 1 } }, { upsert: true, session });
+    const atualizacao = { $set: campos, $inc: { revisao: 1 } };
+    if (tipo === "trato_animal" || tipo === "trato_lote") {
+        // No relançamento, só inicializa campos vazios se o dia ainda não existir.
+        // A edição por id e revisão acima permite limpar um valor explicitamente.
+        const iniciais = {};
+        for (const chave of ["planejado", "fornecido", "observacao"]) {
+            if (campos[chave] === null || campos[chave] === "") {
+                iniciais[chave] = campos[chave];
+                delete campos[chave];
+            }
+        }
+        if (Object.keys(iniciais).length) atualizacao.$setOnInsert = iniciais;
+    }
+    await getDB().collection("relatorioRegistros").updateOne(filtro, atualizacao, { upsert: true, session });
 }
 
 function listarRegistros(usuarioId, animais, lotes, inicio, fim, tipo) {

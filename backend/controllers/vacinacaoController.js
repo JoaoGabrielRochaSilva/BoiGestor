@@ -13,7 +13,7 @@ async function atualizarVacina(req, res) {
 }
 
 async function excluirVacina(req, res) {
-    return res.json(await servico.excluirVacina(req.usuarioId, req.params.id));
+    return res.json(await servico.excluirVacina(req.usuarioId, req.params.id, req.body?.revisao));
 }
 
 async function cadastrarLote(req, res) {
@@ -25,7 +25,7 @@ async function atualizarLote(req, res) {
 }
 
 async function excluirLote(req, res) {
-    return res.json(await servico.excluirLote(req.usuarioId, req.params.id));
+    return res.json(await servico.excluirLote(req.usuarioId, req.params.id, req.body?.revisao));
 }
 
 async function atualizarAplicacao(req, res) {

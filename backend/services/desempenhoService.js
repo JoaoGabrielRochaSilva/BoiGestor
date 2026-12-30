@@ -245,6 +245,15 @@ async function salvarRegistro(usuarioId, corpo, registroId) {
         await executarTransacao(async session => {
             const anterior = registroId && await obterRegistro(usuarioId, registroId, corpo.revisao, session);
             if (anterior && anterior.tipo !== tipo) throw new ErroAplicacao(400, "Mantenha o tipo do lançamento.");
+            if (anterior && trato) {
+                // Só um campo enviado explicitamente pode limpar o valor na edição.
+                if (corpo.planejado === undefined) dados.planejado = anterior.planejado ?? null;
+                if (corpo.fornecido === undefined) dados.fornecido = anterior.fornecido ?? null;
+                if (corpo.observacao === undefined) dados.observacao = anterior.observacao ?? "";
+                if (dados.fornecido !== null && !dataAteHoje(data, corpo.fuso)) {
+                    throw new ErroAplicacao(400, "Para datas futuras, informe apenas a quantidade planejada.", "data");
+                }
+            }
             if (tipo === "trato_lote") {
                 const lote = await relatorioDAO.reservarLote(new ObjectId(alvoId), usuarioId, session);
                 if (!lote || !FINALIDADES.includes(lote.finalidade)) throw new ErroAplicacao(404, "Lote não encontrado.");

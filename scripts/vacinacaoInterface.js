@@ -303,6 +303,7 @@ const vacinacaoInterface = (() => {
         formulario.dataset.tipo = tipo;
         formulario.dataset.registroId = registro._id;
         formulario.dataset.nomeRegistro = registro.nome;
+        formulario.dataset.revisao = registro.revisao ?? 0;
         elemento("tituloExclusaoVacinacao").textContent = vacina ? "Excluir vacina" : "Excluir lote";
         elemento("descricaoExclusaoVacinacao").textContent = vacina
             ? `Excluir “${registro.nome}” do catálogo? Os lotes existentes e suas aplicações continuam disponíveis.`
@@ -321,6 +322,11 @@ const vacinacaoInterface = (() => {
         const nascimento = animal?.nascimento || "";
         const ultima = anterior?.data_aplicacao || "";
         formulario.elements.data.min = ultima > nascimento ? ultima : nascimento;
+        const lote = dados.lotes.find(item => item._id === aplicacao.lote_vacinacao_id);
+        const vacina = dados.vacinas.find(item => item._id === lote?.vacina_id);
+        formulario.dataset.vacinaId = vacina?._id ?? "";
+        formulario.dataset.revisaoVacina = vacina?.revisao ?? 0;
+        formulario.dataset.revisaoAnimal = animal?.revisaoGenetica ?? 0;
         formulario.dataset.revisao = aplicacao.revisao ?? 0;
         formulario.dataset.aplicacaoId = aplicacao._id;
         formulario.dataset.campo = campo;
@@ -641,7 +647,7 @@ const vacinacaoInterface = (() => {
         configurarEnvio("formExclusaoVacinacao", "Erro ao excluir o cadastro de vacinação", async formulario => {
             const { tipo, registroId, nomeRegistro } = formulario.dataset;
             const vacina = tipo === "vacinas";
-            await vacinacaoDados.excluir(tipo, registroId);
+            await vacinacaoDados.excluir(tipo, registroId, Number(formulario.dataset.revisao));
             return {
                 titulo: vacina ? "Vacina excluída" : "Lote excluído",
                 descricao: `“${nomeRegistro}” saiu ${vacina ? "do catálogo" : "da lista de lotes"}. As aplicações continuam disponíveis no histórico.`
@@ -649,10 +655,12 @@ const vacinacaoInterface = (() => {
         });
 
         configurarEnvio("formEditarAplicacao", "Erro ao atualizar a dose", async formulario => {
-            const { aplicacaoId, campo } = formulario.dataset;
+            const { aplicacaoId, campo, vacinaId, revisao, revisaoVacina, revisaoAnimal } = formulario.dataset;
             const data = formulario.elements.data.value;
             const resumo = elemento("resumoEditarAplicacao").textContent;
-            await vacinacaoDados.atualizarAplicacao(aplicacaoId, campo, data, Number(formulario.dataset.revisao));
+            await vacinacaoDados.atualizarAplicacao(aplicacaoId, campo, data, {
+                vacinaId, revisao: Number(revisao), revisaoVacina: Number(revisaoVacina), revisaoAnimal: Number(revisaoAnimal)
+            });
             const dataFormatada = vacinacaoDados.formatarData(data);
             if (campo === "data_aplicacao") {
                 return {

@@ -34,8 +34,9 @@ async function listar(usuarioId) {
         rebanhoService.listar(usuarioId)
     ]);
 
-    const animais = bois.map(({ _id, nome, ID, raca, racaEstimada, tipo, peso, nascimento, producao, alimentacao }) => ({
-        id: _id.toString(), nome, ID, raca, racaEstimada, tipo, peso, nascimento, producao, alimentacao
+    const animais = bois.map(({ _id, nome, ID, raca, racaEstimada, tipo, peso, nascimento, producao, alimentacao, revisaoGenetica }) => ({
+        id: _id.toString(), nome, ID, raca, racaEstimada, tipo, peso, nascimento, producao, alimentacao,
+        revisaoGenetica: revisaoGenetica ?? 0
     }));
     const animaisAtivos = new Set(animais.map(boi => boi.id));
     // Inclui pendências antigas de animais que foram removidos antes do cancelamento ser registrado.
@@ -96,10 +97,10 @@ async function atualizarVacina(usuarioId, identificador, corpo) {
 }
 
 // Retira uma vacina do catálogo ativo usando a mesma referência no histórico.
-async function excluirVacina(usuarioId, identificador) {
+async function excluirVacina(usuarioId, identificador, revisao) {
     const id = lerId(identificador);
     if (!id) throw new ErroAplicacao(400, "Identificador da vacina inválido.");
-    const vacina = await vacinacaoDAO.arquivarCadastro("vacinas", id, usuarioId);
+    const vacina = await vacinacaoDAO.arquivarCadastro("vacinas", id, usuarioId, revisao);
     if (!vacina) throw new ErroAplicacao(404, "Vacina não encontrada.");
     return { success: true };
 }
@@ -163,10 +164,10 @@ async function atualizarLote(usuarioId, identificador, corpo) {
 }
 
 // Retira um lote do planejamento ativo mantendo as aplicações registradas.
-async function excluirLote(usuarioId, identificador) {
+async function excluirLote(usuarioId, identificador, revisao) {
     const id = lerId(identificador);
     if (!id) throw new ErroAplicacao(400, "Identificador do lote inválido.");
-    const lote = await vacinacaoDAO.arquivarCadastro("lotes_vacinacao", id, usuarioId);
+    const lote = await vacinacaoDAO.arquivarCadastro("lotes_vacinacao", id, usuarioId, revisao);
     if (!lote) throw new ErroAplicacao(404, "Lote não encontrado.");
     return { success: true };
 }
@@ -186,7 +187,8 @@ async function atualizarAplicacao(usuarioId, identificador, corpo) {
         throw new ErroAplicacao(400, "Informe uma data de aplicação até hoje.", "data_aplicacao");
     }
     const aplicacao = await vacinacaoDAO.atualizarAplicacao(id, usuarioId, {
-        data: confirmar ? data_aplicacao : data_prevista, confirmar, revisao: corpo.revisao ?? 0
+        data: confirmar ? data_aplicacao : data_prevista, confirmar, revisao: corpo.revisao ?? 0,
+        vacinaId: lerId(corpo.vacinaId), revisaoVacina: corpo.revisaoVacina, revisaoAnimal: corpo.revisaoAnimal ?? 0
     }, somarDias);
     if (!aplicacao) throw new ErroAplicacao(404, "Aplicação não encontrada.");
     return { aplicacao };

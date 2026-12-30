@@ -678,7 +678,7 @@ const relatorioInterface = (() => {
         $id("instrucoesLancamentoRelatorio").textContent = peso
             ? "Escolha o animal para abrir o histórico e registrar a pesagem."
             : modoLancamento === "leite" ? "Informe um dia em lactação. Para corrigir uma medição, abra a ficha da leiteira e selecione Editar."
-            : "Um novo lançamento para o mesmo dia e o mesmo animal ou lote atualiza os valores daquele dia.";
+            : "Para o mesmo dia e animal ou lote, campos em branco mantêm os valores anteriores. Para limpar um campo, edite o lançamento no histórico.";
         const rotulos = { trato: "Registrar trato", engorda: "Registrar pesagem", leite: "Registrar leite", reprodutor: "Registrar coberturas" };
         if (modoLancamento === "reprodutor") {
             $id("instrucoesLancamentoRelatorio").textContent = "Informe o total do dia, incluindo as coberturas já registradas em Matrizes. Um novo lançamento atualiza o total desse dia.";
