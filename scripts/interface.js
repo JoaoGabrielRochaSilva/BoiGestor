@@ -30,6 +30,15 @@ async function tentarResumoVacinacao() {
     }
 }
 
+// A ordem dos indicadores pode variar conforme os dados retornados pela API.
+function exibirCardsResumo(container, cards) {
+    cards.forEach((card, indice) => {
+        card.classList.add("card-resumo");
+        card.style.setProperty("--indice-card", indice);
+    });
+    container.replaceChildren(...cards);
+}
+
 // Renderiza a tabela compartilhada por Painel e Animais com o filtro atual.
 function mostrarTabelaRebanho(aba) {
     const filtro = filtrosPorAba.get(aba);
@@ -39,7 +48,7 @@ function mostrarTabelaRebanho(aba) {
 
     $("#Painel, #Animais").children(".divtable").remove();
     document.getElementById(aba).append(divtab);
-    aparecerTabela(divtab, "#tableAnimais");
+    aparecerTabela("#tableAnimais");
 }
 
 // Atualiza a aba após o cadastro, a edição ou a remoção de um animal.
@@ -347,6 +356,7 @@ function renderizarGraficoLinhaTempo(historico) {
             }]
         },
         options: {
+            animation: animacaoGrafico(),
             responsive: true,
             maintainAspectRatio: false,
             plugins: {

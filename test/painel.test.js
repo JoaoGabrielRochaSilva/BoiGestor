@@ -7,7 +7,9 @@ const { runInNewContext } = require("node:vm");
 test("o painel separa as contagens por raça e tipo e recria os gráficos ao atualizar", () => {
     const graficos = new Map();
     const destruidos = [];
+    let reduzirMovimento = false;
     const painel = {
+        window: { matchMedia: () => ({ matches: reduzirMovimento }) },
         document: { getElementById: id => id },
         Chart: class {
             constructor(id, configuracao) {
@@ -37,6 +39,8 @@ test("o painel separa as contagens por raça e tipo e recria os gráficos ao atu
     assert.equal(rotulo(raca)({ dataset: raca.data.datasets[0], raw: 2 }), "Quantidade: 2 (66.7%)");
     assert.equal(rotulo(vacina)({ dataset: vacina.data.datasets[0], raw: 3, label: "Pendente" }), "Pendente: 3 (75.0%)");
 
+    reduzirMovimento = true;
     painel.montarGraficos();
+    for (const grafico of graficos.values()) assert.equal(grafico.options.animation, false);
     assert.deepEqual(destruidos.sort(), ["graficoRaca", "graficoTipo", "graficoVacina"]);
 });

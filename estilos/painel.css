@@ -18,11 +18,7 @@ div#visaoGeral > div {
     border-radius: var(--raio-12);
     padding: var(--espaco-20);
     box-shadow: var(--sombra-card);
-    transition: var(--transicao-200);
-}
-
-.card-resumo {
-    opacity: 0;
+    transition: box-shadow var(--transicao-200);
 }
 
 div#visaoGeral > div:hover {
@@ -66,12 +62,21 @@ div#graficos > .card-grafico {
     padding: var(--espaco-20);
 
     box-shadow: var(--sombra-grafico);
-    transition: var(--transicao-400) ease-in-out;
+    transition: box-shadow var(--transicao-400) ease-in-out;
 }
 
 div#graficos > .card-grafico:hover {
     box-shadow: var(--sombra-grafico-hover);
-    transform: translateY(-8px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    div#graficos > .card-grafico {
+        transition-property: box-shadow, transform;
+    }
+
+    div#graficos > .card-grafico:hover {
+        transform: translateY(-8px);
+    }
 }
 
 .card-grafico canvas {

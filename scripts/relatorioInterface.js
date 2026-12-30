@@ -203,8 +203,7 @@ const relatorioInterface = (() => {
             },
             options: {
                 maintainAspectRatio: false,
-                animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                    ? false : { duration: 550, easing: "easeOutQuart" },
+                animation: animacaoGrafico({ duration: 550, easing: "easeOutQuart" }),
                 scales: {
                     x: {
                         type: "linear",

@@ -49,11 +49,12 @@ const lactacaoInterface = (() => {
         $id("tituloLactacao").textContent = "Lactação em " + data(fim);
         const { totais, media, agenda } = lactacao;
         const nomes = { total: "Leiteiras", lactacao: "Em lactação", seca: "Secas", novilha: "Novilhas", desconhecida: "Sem informação" };
-        $id("resumoLactacao").replaceChildren(...Object.entries(totais).map(([chave, valor]) => {
+        const cards = Object.entries(totais).map(([chave, valor]) => {
             const item = document.createElement("div");
             item.append(elemento("dt", nomes[chave]), elemento("dd", valor));
             return item;
-        }));
+        });
+        exibirCardsResumo($id("resumoLactacao"), cards);
         $id("mediaLactacao").textContent = "Média das vacas em lactação no período · " +
             relatorioDados.medida(media, "L/vaca/dia", 1);
         $id("agendaLactacao").hidden = !agenda.length;

@@ -69,7 +69,26 @@ main {
     min-height: 40vh;
 }
 
-@media (prefers-reduced-motion: no-preference) {
+/* A entrada se repete quando a aba volta a ser exibida ou a consulta revela seu conteúdo. */
+@media screen and (prefers-reduced-motion: no-preference) {
+    .divs > :is(h1, h2, .img, .divtable, button, [role="status"], iframe),
+    .divs :where(.card-resumo, .card-grafico, .relatorio-filtros, .relatorio-acoes, .relatorio-painel, #imgRelatorio),
+    #Genética > :is(.genetica-secoes, .genetica-painel),
+    #Genética :is(.genetica-ramos, .genetica-cartao.principal, .genetica-crias,
+        .genetica-alerta, .composicao-resumo, .coeficiente-genetica, .descendentes-tabela),
+    .composicao-editor .composicao-linha {
+        animation: aparecer-conteudo var(--transicao-300) ease-out backwards;
+    }
+
+    /* O Painel já tem os dados ao abrir. Dê tempo para exibir a aba antes do primeiro card. */
+    #visaoGeral {
+        --inicio-cascata: 120ms;
+    }
+
+    .divs .card-resumo {
+        animation-delay: calc(var(--inicio-cascata, 0ms) + var(--indice-card, 0) * var(--transicao-200));
+    }
+
     #carregamentoInicial:has(button[hidden])::before {
         content: "";
         width: 1.2em;

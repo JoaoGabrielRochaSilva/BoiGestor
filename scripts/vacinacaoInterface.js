@@ -73,11 +73,10 @@ const vacinacaoInterface = (() => {
         return grupos;
     }
 
-    // Reaproveita o efeito dos cards originais ao abrir a aba.
-    function mostrarCards(animar) {
+    function mostrarCards() {
         const totais = vacinacaoDados.obterResumo().totais;
         const cards = Object.entries(vacinacaoDados.status).map(([status, estilo]) => {
-            const card = criarElemento("div", undefined, animar ? "card-resumo" : "");
+            const card = criarElemento("div");
             const simbolo = criarElemento("p");
             const fundo = criarElemento("span", undefined, estilo.classe);
             const icone = criarElemento("i", undefined, estilo.icone);
@@ -91,8 +90,7 @@ const vacinacaoInterface = (() => {
             return card;
         });
 
-        elemento("resumoVacinação").replaceChildren(...cards);
-        if (animar) mostraDivAtrasado(cards, 200);
+        exibirCardsResumo(elemento("resumoVacinação"), cards);
     }
 
     // Atualiza o catálogo com as vacinas cadastradas pelo produtor.
@@ -460,10 +458,10 @@ const vacinacaoInterface = (() => {
     }
 
     // Atualiza os quatro status, os cadastros e um histórico que já esteja aberto.
-    function renderizar(animar = false) {
+    function renderizar() {
         elemento("menuAcoesVacinacao").hidePopover();
         dataExibida = vacinacaoDados.hoje();
-        mostrarCards(animar);
+        mostrarCards();
         mostrarAnimais();
         mostrarVacinas();
         mostrarLotes();
@@ -475,18 +473,8 @@ const vacinacaoInterface = (() => {
         for (const id of componentes) elemento(id).hidden = oculto;
     }
 
-    // A cascata acompanha os cards sem redimensionar as tabelas durante a paginação.
-    function animarComponentes() {
-        componentes.forEach((id, indice) => {
-            elemento(id).animate([
-                { opacity: 0, transform: "translateY(20px)" },
-                { transform: "translateY(0)" }
-            ], { duration: 300, delay: indice * 100, fill: "backwards" });
-        });
-    }
-
     // Compartilha uma única leitura em caso de navegação ou atualização simultânea.
-    async function carregarAba(animar, confirmacao) {
+    async function carregarAba(confirmacao) {
         if (carregamento) return carregamento;
 
         leituraDisponivel = false;
@@ -499,8 +487,7 @@ const vacinacaoInterface = (() => {
             try {
                 dados = await vacinacaoDados.carregar();
                 ocultarConteudo(false);
-                renderizar(animar);
-                if (animar) animarComponentes();
+                renderizar();
                 leituraDisponivel = true;
                 orientacao.textContent = !dados.animais.length
                     ? "Sem animais ativos. O histórico de vacinação permanece disponível."
@@ -551,7 +538,7 @@ const vacinacaoInterface = (() => {
                 const confirmacao = await salvar(formulario);
                 dialog.close();
                 notificar(confirmacao.titulo, confirmacao.descricao, "sucesso");
-                await carregarAba(false, confirmacao);
+                await carregarAba(confirmacao);
             } catch (erro) {
                 if (erro.status === 401) mostrarRecuperacao(erro);
                 notificarErroFormulario(formulario, tituloErro, erro,
@@ -596,7 +583,7 @@ const vacinacaoInterface = (() => {
         elemento("abrirCadastroVacina").addEventListener("click", () => abrirCadastroVacina());
         elemento("abrirCadastroLote").addEventListener("click", () => abrirCadastroLote());
         elemento("abrirFiltroVacinacao").addEventListener("click", abrirFiltroAnimais);
-        elemento("recarregarVacinacao").addEventListener("click", () => carregarAba(true));
+        elemento("recarregarVacinacao").addEventListener("click", () => carregarAba());
         elemento("dosesLoteVacinacao").addEventListener("input", atualizarIntervalo);
         elemento("buscarAnimalLote").addEventListener("input", buscarAnimaisLote);
         elemento("opcoesAnimaisLote").addEventListener("change", atualizarSelecaoAnimais);
@@ -701,7 +688,7 @@ const vacinacaoInterface = (() => {
             configurarAba();
             inicializada = true;
         }
-        return carregarAba(true);
+        return carregarAba();
     }
 
     return { abrir, aplicarFiltro };

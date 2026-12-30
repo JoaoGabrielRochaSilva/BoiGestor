@@ -41,6 +41,10 @@ function clicou(botao, cobertura) {
     } else if (botao === 'Estatistica') {
         const iframe = document.querySelector('#Estatistica iframe');
         if (!iframe.src) {
+            iframe.addEventListener("load", () => {
+                document.querySelector("#Estatistica [role=status]").hidden = true;
+                iframe.hidden = false;
+            }, { once: true });
             iframe.src = "https://app.powerbi.com/view?r=eyJrIjoiNDg3M2FlMDktZjYxMS00YjczLWIxYzAtZTlhOTJjNTc5ZWVhIiwidCI6IjgzYmE0NWIzLTEwYWQtNDQ1Mi1hNDAxLTdiZmQwN2I3NDY4OCJ9&pageView=oneColumn";
         }
     }
