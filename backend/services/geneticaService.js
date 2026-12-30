@@ -157,7 +157,7 @@ function validarReferencia(original, { vinculo, revisaoGenetica }) {
     if (vinculo && original[vinculo.campo] !== vinculo.id) {
         return { status: 409, mensagem: "O vínculo mudou. Atualize a árvore." };
     }
-    if (revisaoGenetica !== undefined && revisaoGenetica !== (original.revisaoGenetica ?? 0)) {
+    if (revisaoGenetica !== (original.revisaoGenetica ?? 0)) {
         return { status: 409, mensagem: "A ficha do animal mudou. Atualize a página antes de continuar." };
     }
 }

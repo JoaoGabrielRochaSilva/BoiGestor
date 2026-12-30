@@ -67,7 +67,7 @@ async function vincularLote(req, res) {
     if (!idValido(id) || (loteId !== null && !idValido(loteId))) {
         return responderErro(res, 400, "Confira a matriz e o lote selecionado.");
     }
-    const resultado = await matrizService.vincularLote(req.usuarioId, id, loteId && new ObjectId(loteId));
+    const resultado = await matrizService.vincularLote(req.usuarioId, id, loteId && new ObjectId(loteId), req.body.revisao);
     if (resultado.mensagem) return responder(res, resultado);
     return res.json({ success: true, message: "Lote reprodutivo atualizado." });
 }

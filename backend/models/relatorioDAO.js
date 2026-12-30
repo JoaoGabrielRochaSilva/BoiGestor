@@ -44,11 +44,13 @@ async function salvarLote(usuarioId, id, dados, revisao) {
     const lotes = getDB().collection("relatorioLotes");
     try {
         if (id) {
-            const filtro = { _id: id, usuario_id: usuarioId, finalidade: dados.finalidade };
-            if (revisao !== undefined) filtro.revisao = revisao === 0 ? { $in: [null, 0] } : revisao;
+            const filtro = {
+                _id: id, usuario_id: usuarioId, finalidade: dados.finalidade,
+                revisao: revisao === 0 ? { $in: [null, 0] } : revisao
+            };
             const resultado = await lotes.updateOne(filtro, { $set: dados, $inc: { revisao: 1 } });
             if (resultado.matchedCount) return "salvo";
-            if (revisao !== undefined && (await buscarLote(id, usuarioId))?.finalidade === dados.finalidade) {
+            if ((await buscarLote(id, usuarioId))?.finalidade === dados.finalidade) {
                 return "desatualizado";
             }
             return "inexistente";
@@ -63,6 +65,13 @@ async function salvarLote(usuarioId, id, dados, revisao) {
 
 function buscarRegistro(id, usuarioId, session) {
     return getDB().collection("relatorioRegistros").findOne({ _id: id, usuario_id: usuarioId }, { session });
+}
+
+function totalManualCoberturas(usuarioId, reprodutorId, data, session) {
+    return getDB().collection("relatorioRegistros").findOne(
+        { usuario_id: usuarioId, tipo: "reprodutor", alvo_id: String(reprodutorId), data },
+        { session, projection: { valor: 1 } }
+    );
 }
 
 function removerRegistro(id, usuarioId, session) {
@@ -125,7 +134,7 @@ function temMedicao(usuarioId, alvoId, tipo, session, ate) {
 }
 
 module.exports = {
-    temMedicao, temTratoAnterior, listarLeite,
+    temMedicao, temTratoAnterior, listarLeite, totalManualCoberturas,
     prepararColecoes, listarLotes, buscarLote, reservarLote, salvarLote, removerLote, temTrato,
     buscarRegistro, salvarRegistro, removerRegistro, listarRegistros, listarMedicoes
 };

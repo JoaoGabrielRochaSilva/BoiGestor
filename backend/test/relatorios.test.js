@@ -232,7 +232,7 @@ test("API delimita consultas e lançamentos a animais e lotes da sessão", async
     assert.equal((await fetch(url + consulta({ lote: terceiroId }), { headers })).status, 404);
     assert.equal((await put("/animais/" + terceiroId, { finalidade: "engorda" })).status, 404);
     assert.equal((await put("/animais/" + animalId, { finalidade: "leite", loteId })).status, 400);
-    assert.equal((await put("/animais/" + animalId, { loteId })).status, 200);
+    assert.equal((await put("/animais/" + animalId, { loteId, revisao: 0 })).status, 200);
     assert.equal(salvarPerfil.mock.callCount(), 1);
     for (const alvoId of [terceiroId, animalId]) {
         const status = alvoId === terceiroId ? 404 : 400;

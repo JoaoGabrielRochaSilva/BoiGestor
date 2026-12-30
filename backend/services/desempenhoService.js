@@ -39,6 +39,7 @@ function formatarAnimal(animal) {
         finalidade,
         ...(finalidade === "leite" ? { acompanhaReproducao: animal.acompanhar_reproducao === true } : {}),
         loteId: perfil?.lote_id?.toString() ?? null,
+        revisaoPerfil: animal.revisaoPerfil ?? 0,
         meta: perfil?.meta ?? null,
         dieta: perfil?.dieta ?? ""
     };
@@ -162,7 +163,7 @@ function salvarPerfil(usuarioId, id, corpo) {
 }
 
 async function atualizarPerfil(usuarioId, id, corpo, session) {
-    const { finalidade: finalidadeEnviada, loteId = null, meta = null, dieta = "" } = corpo ?? {};
+    const { finalidade: finalidadeEnviada, loteId = null, meta = null, dieta = "", revisao } = corpo ?? {};
     const dietaValidada = texto(dieta, 160);
     if (!idValido(id) || dietaValidada === null || (loteId !== null && !idValido(loteId))) {
         throw new ErroAplicacao(400, "Confira o animal, o lote e a dieta.");
@@ -175,6 +176,9 @@ async function atualizarPerfil(usuarioId, id, corpo, session) {
         throw new ErroAplicacao(400, "A finalidade deve corresponder ao tipo cadastrado do animal.");
     }
     if (!metaValida(meta, finalidade)) throw new ErroAplicacao(400, "Confira a meta do animal.", "meta");
+    if (revisao !== (animal.revisaoPerfil ?? 0)) {
+        throw new ErroAplicacao(409, "O perfil de desempenho mudou. Atualize o relatório e reabra a configuração do animal.");
+    }
     const lote = loteId && await relatorioDAO.reservarLote(new ObjectId(loteId), usuarioId, session);
     if (loteId && (!lote || lote.finalidade !== finalidade)) {
         throw new ErroAplicacao(404, "Lote não encontrado para esta finalidade.");
@@ -197,6 +201,7 @@ async function salvarLote(usuarioId, corpo) {
         !metaValida(meta, finalidade) || (loteId !== null && !idValido(loteId))) {
         throw new ErroAplicacao(400, "Informe o nome, a finalidade e uma meta válida para o lote.");
     }
+    if (loteId && revisao === undefined) throw new ErroAplicacao(409, "Atualize o relatório para carregar a versão do lote.");
     const status = await relatorioDAO.salvarLote(usuarioId, loteId ? new ObjectId(loteId) : null, {
         finalidade, nome: nomeValidado, chave: nomeValidado.normalize("NFC").toLowerCase(),
         dieta: finalidade === "matriz" ? "" : dietaValidada, meta: finalidade === "matriz" ? null : meta
@@ -257,6 +262,12 @@ async function salvarRegistro(usuarioId, corpo, registroId) {
                     throw new ErroAplicacao(400, "O trato não pode ser anterior ao nascimento.", "data");
                 }
                 if (tipo === "leite") await lactacao.validarMedicao(usuarioId, animal, data, session);
+                if (tipo === "reprodutor") {
+                    const vinculadas = await matrizDAO.contarCoberturas(usuarioId, animal._id, data, session);
+                    if (valor < vinculadas) {
+                        throw new ErroAplicacao(409, `O total do dia deve incluir as coberturas registradas em Matrizes. Informe pelo menos ${vinculadas}.`, "valor");
+                    }
+                }
                 await boiDAO.registrarVinculos([animal._id], usuarioId, session);
             }
             await relatorioDAO.salvarRegistro(usuarioId, dados, session, anterior?._id);

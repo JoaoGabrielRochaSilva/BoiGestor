@@ -94,9 +94,9 @@ function atualizarAnimal(id, dados) {
     });
 }
 
-function excluirAnimal(id, motivoSaida) {
+function excluirAnimal(id, motivoSaida, revisaoGenetica) {
     return requisitarJson("/bois/" + encodeURIComponent(id), {
-        metodo: "DELETE", dados: { motivoSaida }, mensagem: "Não foi possível remover o animal."
+        metodo: "DELETE", dados: { motivoSaida, revisaoGenetica }, mensagem: "Não foi possível remover o animal."
     });
 }
 

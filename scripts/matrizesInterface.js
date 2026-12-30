@@ -311,8 +311,10 @@ const matrizesInterface = (() => {
     }
 
     function atualizarVinculo() {
-        const { matriz, lote } = $id("formVinculoMatrizes").elements;
+        const form = $id("formVinculoMatrizes");
+        const { matriz, lote } = form.elements;
         const animal = opcoes.matrizes.find(item => item.id === matriz.value);
+        form.dataset.revisao = animal?.revisaoLote ?? 0;
         selecionar(lote, opcoes.lotes, "Sem lote", animal?.loteId);
     }
 
@@ -330,6 +332,7 @@ const matrizesInterface = (() => {
         const loteSelecionado = () => opcoes.lotes.find(item => item.id === loteForm.elements.existente.value);
         function preencherLote() {
             const lote = loteSelecionado();
+            loteForm.dataset.revisao = lote?.revisao ?? 0;
             loteForm.elements.nome.value = lote?.nome ?? "";
             configurarExclusaoLote(loteForm, lote);
         }
@@ -359,7 +362,9 @@ const matrizesInterface = (() => {
             const nome = campos.nome.value.trim();
             const lote = loteSelecionado();
             if (lote) {
-                await relatorioDados.requisitar("/lotes", { dados: { nome, finalidade: "matriz", loteId: lote.id, revisao: lote.revisao } });
+                await relatorioDados.requisitar("/lotes", { dados: {
+                    nome, finalidade: "matriz", loteId: lote.id, revisao: Number(loteForm.dataset.revisao)
+                } });
             } else {
                 await matrizesDados.cadastrarLote(nome);
             }
@@ -372,7 +377,7 @@ const matrizesInterface = (() => {
             const matriz = campos.matriz.selectedOptions[0].textContent;
             const loteId = campos.lote.value || null;
             const lote = campos.lote.selectedOptions[0].textContent;
-            await matrizesDados.vincularLote(campos.matriz.value, loteId);
+            await matrizesDados.vincularLote(campos.matriz.value, loteId, Number(vinculo.dataset.revisao));
             return {
                 titulo: loteId ? "Lote da matriz atualizado" : "Vínculo reprodutivo removido",
                 descricao: loteId ? `${matriz} está no lote “${lote}”.` : `${matriz} ficou sem lote reprodutivo.`
