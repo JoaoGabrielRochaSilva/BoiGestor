@@ -201,7 +201,7 @@ const vacinacaoInterface = (() => {
         const linhas = aplicacoes.map(aplicacao => {
             const boi = animais.get(aplicacao.boi_id);
             const lote = lotes.get(aplicacao.lote_vacinacao_id);
-            const vacina = vacinas.get(lote?.vacina_id) || "—";
+            const vacina = aplicacao.vacina_aplicada?.nome ?? vacinas.get(lote?.vacina_id) ?? "—";
             const status = vacinacaoDados.statusDaAplicacao(aplicacao, dataExibida);
             const classe = vacinacaoDados.status[status]?.classe || "span-cinza";
             const emAberto = vacinacaoDados.estaEmAberto(aplicacao);
@@ -217,6 +217,9 @@ const vacinacaoInterface = (() => {
                 criarElemento("span", status, `status-vacinacao ${classe}`),
                 emAberto ? acoes : "—"
             );
+            if (aplicacao.vacina_aplicada?.fabricante) {
+                linha.cells[1].title = aplicacao.vacina_aplicada.fabricante;
+            }
             linha.cells[4].dataset.order = aplicacao.data_prevista;
             linha.cells[5].dataset.order = aplicacao.data_aplicacao || "";
 
@@ -312,6 +315,13 @@ const vacinacaoInterface = (() => {
         const formulario = elemento("formEditarAplicacao");
         const confirmar = campo === "data_aplicacao";
         const hoje = vacinacaoDados.hoje();
+        const animal = dados.animais.find(item => item.id === aplicacao.boi_id);
+        const anterior = dados.aplicacoes.find(item => item.boi_id === aplicacao.boi_id &&
+            item.lote_vacinacao_id === aplicacao.lote_vacinacao_id && item.numero_dose === aplicacao.numero_dose - 1);
+        const nascimento = animal?.nascimento || "";
+        const ultima = anterior?.data_aplicacao || "";
+        formulario.elements.data.min = ultima > nascimento ? ultima : nascimento;
+        formulario.dataset.revisao = aplicacao.revisao ?? 0;
         formulario.dataset.aplicacaoId = aplicacao._id;
         formulario.dataset.campo = campo;
         formulario.elements.data.value = confirmar ? hoje : aplicacao.data_prevista;
@@ -328,6 +338,7 @@ const vacinacaoInterface = (() => {
     // Prepara os campos para incluir um cadastro novo ou editar um registro existente.
     function prepararCadastro(formulario, registro) {
         formulario.reset();
+        formulario.dataset.revisao = registro?.revisao ?? 0;
         formulario.dataset.edicaoId = registro?._id || "";
         formulario.dataset.cadastroId = registro ? "" : vacinacaoDados.gerarIdCadastro();
         const botao = formulario.querySelector("[type=submit]");
@@ -357,7 +368,13 @@ const vacinacaoInterface = (() => {
 
     // Atualiza a quantidade de animais marcados, incluindo os que a busca está ocultando.
     function atualizarSelecaoAnimais() {
-        const quantidade = elemento("opcoesAnimaisLote").querySelectorAll(":checked").length;
+        const selecionados = elemento("opcoesAnimaisLote").querySelectorAll(":checked");
+        const quantidade = selecionados.length;
+        let inicio = "";
+        for (const caixa of selecionados) {
+            if (!caixa.disabled && caixa.dataset.nascimento > inicio) inicio = caixa.dataset.nascimento;
+        }
+        elemento("formCadastroLote").elements.data_primeira_dose.min = inicio;
         elemento("selecaoAnimaisLote").textContent = `${quantidade} ${quantidade === 1 ? "animal selecionado" : "animais selecionados"}`;
     }
 
@@ -401,6 +418,7 @@ const vacinacaoInterface = (() => {
             caixa.type = "checkbox";
             caixa.name = "animais_ids";
             caixa.value = boi.id;
+            caixa.dataset.nascimento = boi.nascimento || "";
             caixa.checked = vinculados.has(boi.id);
             caixa.disabled = caixa.checked;
             rotulo.append(caixa, `${boi.nome} · #${boi.ID}`);
@@ -568,7 +586,7 @@ const vacinacaoInterface = (() => {
             const { edicaoId, cadastroId } = formulario.dataset;
             const nome = campos.nome.trim();
             if (edicaoId) {
-                await vacinacaoDados.editar("vacinas", edicaoId, campos);
+                await vacinacaoDados.editar("vacinas", edicaoId, { ...campos, revisao: Number(formulario.dataset.revisao) });
                 return {
                     titulo: "Vacina atualizada",
                     descricao: `“${nome}” · ${campos.fabricante.trim() || "Sem fabricante"} · ${campos.doenca_alvo.trim() || "Sem doença-alvo"}.`
@@ -601,7 +619,7 @@ const vacinacaoInterface = (() => {
             const primeira = vacinacaoDados.formatarData(campos.data_primeira_dose);
             const agendamento = `${vacina} · ${quantidade} · ${doses} por animal · primeira dose em ${primeira}.`;
             if (edicaoId) {
-                await vacinacaoDados.editar("lotes", edicaoId, campos);
+                await vacinacaoDados.editar("lotes", edicaoId, { ...campos, revisao: Number(formulario.dataset.revisao) });
                 return {
                     titulo: "Lote de vacinação atualizado",
                     descricao: `“${nome}” · ${agendamento}`
@@ -634,7 +652,7 @@ const vacinacaoInterface = (() => {
             const { aplicacaoId, campo } = formulario.dataset;
             const data = formulario.elements.data.value;
             const resumo = elemento("resumoEditarAplicacao").textContent;
-            await vacinacaoDados.atualizarAplicacao(aplicacaoId, campo, data);
+            await vacinacaoDados.atualizarAplicacao(aplicacaoId, campo, data, Number(formulario.dataset.revisao));
             const dataFormatada = vacinacaoDados.formatarData(data);
             if (campo === "data_aplicacao") {
                 return {

@@ -40,7 +40,7 @@ async function buscarPorId(id, usuarioId, session) {
 async function buscarPorIds(ids, usuarioId, session) {
     return getDB().collection("bois").find(
         { _id: { $in: ids }, ...filtroUsuario(usuarioId) },
-        { session, projection: { nome: 1, ID: 1 } }
+        { session, projection: { nome: 1, ID: 1, nascimento: 1 } }
     ).toArray();
 }
 

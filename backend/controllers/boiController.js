@@ -119,7 +119,7 @@ async function atualizar(req, res) {
         const { erro, campo, campos } = validarAnimal(req.body, { exigirPeso: false });
         if (erro) return responderErro(res, 400, erro, campo);
 
-        const { pesagemId, pesoAnterior, revisaoGenetica } = req.body;
+        const { pesagemId, pesoAnterior, revisaoGenetica = 0 } = req.body;
         if (pesagemId !== undefined && ((pesagemId !== null &&
             (typeof pesagemId !== "string" || !ObjectId.isValid(pesagemId))) ||
             typeof pesoAnterior !== "number" || !Number.isFinite(pesoAnterior) || campos.peso === undefined)) {

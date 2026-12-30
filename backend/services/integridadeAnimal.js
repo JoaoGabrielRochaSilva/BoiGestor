@@ -1,3 +1,4 @@
+const vacinacaoDAO = require("../models/vacinacaoDAO");
 const historicoDAO = require("../models/historicoDAO");
 const lactacaoDAO = require("../models/lactacaoDAO");
 const matrizDAO = require("../models/matrizDAO");
@@ -49,6 +50,15 @@ async function validarAlteracao(original, animal, usuarioId, session) {
     if (problema) return erro(problema);
     if (await relatorioDAO.temMedicao(usuarioId, String(id), "leite", session, nascimento)) {
         return erro("O nascimento deve ser anterior à primeira produção de leite.");
+    }
+    if (await relatorioDAO.temMedicao(usuarioId, String(id), "reprodutor", session, nascimento)) {
+        return erro("O nascimento deve ser anterior à primeira cobertura registrada.");
+    }
+    if (await relatorioDAO.temTratoAnterior(usuarioId, String(id), nascimento, session)) {
+        return erro("Há tratos individuais anteriores ao nascimento informado.");
+    }
+    if (await vacinacaoDAO.temDoseAnterior(id, usuarioId, nascimento, session)) {
+        return erro("Há doses aplicadas ou agendadas antes do nascimento informado. Confira a vacinação.");
     }
     const historico = await historicoDAO.buscarPorBoiId(String(id), usuarioId, session);
     if (historico.some(registro => {
