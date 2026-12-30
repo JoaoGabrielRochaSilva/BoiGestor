@@ -1552,7 +1552,7 @@ test("vacinação respeita nascimento, dose anterior e revisões ao reagendar e 
     await requisitar("PATCH", rotaLote, { conta, dados: { ...plano, animais_ids: [id, novo] }, status: 400 });
     assert.equal((await doses()).length, 1);
     const aplicar = (dose, dados, status = 200) => requisitar("PATCH", "/vacinacao/aplicacoes/" + dose._id,
-        { conta, dados, status });
+        { conta, dados: { vacinaId: vacina._id, revisaoVacina: 0, ...dados }, status });
     const [primeira] = await doses();
     for (const campo of ["data_aplicacao", "data_prevista"]) {
         await aplicar(primeira, { [campo]: "2025-01-09" }, 400);
@@ -1590,7 +1590,8 @@ test("vacinação respeita nascimento, dose anterior e revisões ao reagendar e 
         assert.equal(dose.vacina_aplicada.nome, "Vacina A");
         assert.equal(dose.vacina_aplicada.fabricante, "Original");
     }
-    await aplicar(todas[2], { data_aplicacao: "2025-01-31" });
+    await aplicar(todas[2], { data_aplicacao: "2025-01-31" }, 409);
+    await aplicar(todas[2], { data_aplicacao: "2025-01-31", revisaoVacina: 1 });
     assert.equal((await doses())[2].vacina_aplicada.nome, "Vacina B");
 });
 
@@ -1611,10 +1612,12 @@ test("a correção do nascimento e a confirmação simultânea de dose não inve
         body: JSON.stringify(dados)
     });
     const respostas = await Promise.all([
-        alterar("/vacinacao/aplicacoes/" + (await dose())._id, { data_aplicacao: data }),
+        alterar("/vacinacao/aplicacoes/" + (await dose())._id, { data_aplicacao: data, vacinaId: vacina._id, revisaoVacina: 0 }),
         alterar("/bois/" + id + "/genealogia", { revisaoGenetica: 0, nascimento: "2025-01-16" })
     ]);
-    assert.deepEqual(respostas.map(r => r.status).sort(), [200, 400]);
+    // Se a ficha mudar primeiro, a confirmação tem uma referência desatualizada.
+    const [aplicacao, fichaAnimal] = respostas;
+    assert.deepEqual([aplicacao.status, fichaAnimal.status], aplicacao.ok ? [200, 400] : [409, 200]);
     const animal = (await requisitar("GET", "/bois", { conta })).find(x => x.id === id);
     const atual = await dose();
     assert.ok(animal.nascimento <= (atual.data_aplicacao || atual.data_prevista));
@@ -1827,4 +1830,126 @@ test("um total manual zerado não pode coexistir com uma cobertura gravada simul
     const detalhe = await requisitar("GET", rota + "?ate=" + data, { conta });
     const consulta = "/relatorios?finalidade=reprodutor&animal=" + touro + "&inicio=" + data + "&fim=" + data;
     assert.equal((await requisitar("GET", consulta, { conta })).linhas[0].indicador, detalhe.eventos.length);
+});
+
+test("a dose aberta não muda de produto e a exclusão exige a revisão do cadastro exibido", async () => {
+    const conta = segundaConta;
+    const animal = await cadastrarParaCorrecao("qa-troca-dose", {}, conta);
+    const catalogo = "/vacinacao/vacinas";
+    const cadastrar = async nome => (await requisitar("POST", catalogo, {
+        conta, dados: { id: new ObjectId().toString(), nome }, status: 201
+    })).vacina._id;
+    const a = await cadastrar("Produto A");
+    const b = await cadastrar("Produto B");
+    const plano = {
+        id: new ObjectId().toString(), vacina_id: a, animais_ids: [animal], nome: "Troca",
+        data_primeira_dose: data, quantidade_doses: 2, intervalo_dias: 7
+    };
+    await requisitar("POST", "/vacinacao/lotes", { conta, dados: plano, status: 201 });
+    const lote = "/vacinacao/lotes/" + plano.id;
+    const lista = () => requisitar("GET", "/vacinacao", { conta });
+    const doses = async () => (await lista()).aplicacoes.filter(x => x.lote_vacinacao_id === plano.id);
+    const [original] = await doses();
+    const aplicar = (campos, status) => requisitar("PATCH", "/vacinacao/aplicacoes/" + original._id, {
+        conta, dados: { data_aplicacao: data, revisao: 0, ...campos }, status
+    });
+    await requisitar("PATCH", lote, { conta, dados: { ...plano, vacina_id: b, revisao: 0 } });
+    await aplicar({ vacinaId: a, revisaoVacina: 0 }, 409);
+    await aplicar({}, 409);
+    await requisitar("PATCH", catalogo + "/" + b, { conta, dados: { nome: "B corrigida", revisao: 0 } });
+    await aplicar({ vacinaId: b, revisaoVacina: 0 }, 409);
+    await aplicar({ vacinaId: b }, 409);
+    assert.deepEqual(await doses(), [original]);
+    const atual = { vacinaId: b, revisaoVacina: 1 };
+    await aplicar({ ...atual, revisaoAnimal: 1 }, 409);
+    await aplicar(atual, 200);
+    await aplicar(atual, 200);
+    await aplicar({ vacinaId: a, revisaoVacina: 0 }, 409);
+    const historico = await doses();
+    assert.equal(historico.length, 2);
+    assert.equal(historico[0].vacina_aplicada.nome, "B corrigida");
+    for (const [rota, revisao] of [[lote, 2], [catalogo + "/" + b, 1]]) {
+        for (const dados of [{}, { revisao: 0 }, { revisao: revisao - 1 }]) {
+            await requisitar("DELETE", rota, { conta, dados, status: 409 });
+        }
+        await requisitar("DELETE", rota, { conta, dados: { revisao } });
+    }
+    const resultado = await lista();
+    assert.equal(resultado.lotes.find(x => x._id === plano.id).ativo, false);
+    assert.equal(resultado.vacinas.find(x => x._id === b).ativo, false);
+    assert.deepEqual(await doses(), historico);
+});
+
+test("relançar trato individual ou coletivo preserva campos vazios e aceita zero e edição explícita", async () => {
+    const conta = segundaConta;
+    const animal = await cadastrarParaCorrecao("qa-trato-parcial", {}, conta);
+    const nome = "Trato parcial";
+    await requisitar("PUT", "/relatorios/lotes", { conta, dados: { nome, finalidade: "engorda" } });
+    const lote = (await requisitar("GET", "/relatorios/opcoes", { conta })).lotes.find(x => x.nome === nome);
+    const rota = "/relatorios/registros";
+    for (const [tipo, alvoId] of [["trato_animal", animal], ["trato_lote", lote.id]]) {
+        const base = { tipo, alvoId, data };
+        const salvar = campos => requisitar("PUT", rota, { conta, dados: { ...base, ...campos } });
+        const consultar = () => banco.collection("relatorioRegistros").findOne({ tipo, alvo_id: alvoId, data });
+        await salvar({ planejado: 12, fornecido: 8, observacao: "Feno" });
+        await salvar({ planejado: 20, fornecido: null, observacao: "" });
+        const parcial = await consultar();
+        assert.equal(parcial.fornecido, 8);
+        assert.equal(parcial.observacao, "Feno");
+        await salvar({ fornecido: 0 });
+        const atual = await consultar();
+        assert.equal(atual.planejado, 20);
+        assert.equal(atual.fornecido, 0);
+        const editar = (revisao, status) => requisitar("PUT", rota + "/" + atual._id, {
+            conta, dados: { ...base, revisao, planejado: null, fornecido: 5, observacao: "" }, status
+        });
+        await editar(parcial.revisao, 409);
+        const ajuste = { ...base, revisao: atual.revisao, planejado: 30 };
+        await requisitar("PUT", rota + "/" + atual._id, {
+            conta, dados: { ...ajuste, data: "2099-01-01" }, status: 400
+        });
+        await requisitar("PUT", rota + "/" + atual._id, { conta, dados: ajuste });
+        const ajustado = await consultar();
+        assert.equal(ajustado.fornecido, 0);
+        assert.equal(ajustado.observacao, "Feno");
+        await editar(ajustado.revisao, 200);
+        assert.equal((await consultar()).planejado, null);
+        assert.equal((await consultar()).observacao, "");
+        await Promise.all([salvar({ planejado: 3 }), salvar({ fornecido: 2 })]);
+        const final = await consultar();
+        assert.equal(final.planejado, 3);
+        assert.equal(final.fornecido, 2);
+    }
+});
+
+test("a troca de vacina e a confirmação simultânea nunca gravam o produto errado", async () => {
+    const conta = segundaConta;
+    const id = await cadastrarParaCorrecao("qa-dose-simultanea", {}, conta);
+    const cadastrar = async nome => (await requisitar("POST", "/vacinacao/vacinas", {
+        conta, dados: { id: new ObjectId().toString(), nome }, status: 201
+    })).vacina._id;
+    const original = await cadastrar("Original");
+    const substituta = await cadastrar("Substituta");
+    const plano = {
+        id: new ObjectId().toString(), vacina_id: original, nome: "Aplicação simultânea",
+        animais_ids: [id], data_primeira_dose: data, quantidade_doses: 2, intervalo_dias: 7
+    };
+    await requisitar("POST", "/vacinacao/lotes", { conta, dados: plano, status: 201 });
+    const consultar = () => requisitar("GET", "/vacinacao", { conta });
+    const dose = (await consultar()).aplicacoes.find(x => x.lote_vacinacao_id === plano.id);
+    const alterar = (rota, dados) => fetch(api + "/vacinacao/" + rota, {
+        method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + conta.token },
+        body: JSON.stringify({ revisao: 0, ...dados })
+    });
+    const [troca, aplicacao] = await Promise.all([
+        alterar("lotes/" + plano.id, { ...plano, vacina_id: substituta }),
+        alterar("aplicacoes/" + dose._id, { data_aplicacao: data, vacinaId: original, revisaoVacina: 0 })
+    ]);
+    assert.deepEqual([troca.status, aplicacao.status].sort(), [200, 409]);
+    const resultado = await consultar();
+    const doses = resultado.aplicacoes.filter(x => x.lote_vacinacao_id === plano.id);
+    assert.equal(resultado.lotes.find(x => x._id === plano.id).vacina_id, troca.ok ? substituta : original);
+    assert.equal(doses.length, troca.ok ? 1 : 2);
+    assert.equal(doses[0].data_aplicacao, troca.ok ? null : data);
+    assert.equal(doses[0].vacina_aplicada?.id, troca.ok ? undefined : original);
 });
