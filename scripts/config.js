@@ -11,15 +11,22 @@ const API_BASE_URL = ["localhost", "127.0.0.1", "[::1]"].includes(window.locatio
     ? "http://localhost:3000/api"
     : "https://boigestor-backend.onrender.com/api";
 
-// Reutiliza a sessão já emitida no login para acessar as rotas privadas.
+const chaveSessao = "sessao_vacinacao";
+const sessaoDaPagina = obterTokenSessao();
+
 function obterTokenSessao() {
-    return localStorage.getItem("sessao_vacinacao");
+    return localStorage.getItem(chaveSessao);
+}
+
+function sessaoDaPaginaAtiva() {
+    return Boolean(sessaoDaPagina) && sessaoDaPagina === obterTokenSessao();
 }
 
 function requisitarComSessao(caminho, opcoes = {}) {
+    // Uma ficha antiga nunca deve ser enviada com a sessão de um novo login.
+    if (!sessaoDaPaginaAtiva()) throw new Error("Sessão encerrada.");
     const headers = new Headers(opcoes.headers);
-    const token = obterTokenSessao();
-    if (token) headers.set("Authorization", `Bearer ${token}`);
+    headers.set("Authorization", `Bearer ${sessaoDaPagina}`);
     return fetch(`${API_BASE_URL}${caminho}`, { ...opcoes, headers });
 }
 

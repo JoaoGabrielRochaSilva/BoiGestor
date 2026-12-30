@@ -28,7 +28,7 @@ async function login() {
             throw new Error(mensagemPadrao);
         }
 
-        localStorage.setItem("sessao_vacinacao", resultado.token);
+        localStorage.setItem(chaveSessao, resultado.token);
         window.location.href = "../index.html";
     } catch (erro) {
         mostrarErroAutenticacao(erro.message);
@@ -37,15 +37,49 @@ async function login() {
     }
 }
 
+let redirecionandoParaLogin = false;
+
+function redirecionarParaLogin() {
+    if (redirecionandoParaLogin) return;
+    redirecionandoParaLogin = true;
+    document.documentElement.hidden = true;
+    window.location.replace("Login/login.html");
+}
+
+function acompanharSessao() {
+    function conferirSessao() {
+        if (!sessaoDaPaginaAtiva()) redirecionarParaLogin();
+    }
+
+    window.addEventListener("storage", evento => {
+        if (evento.storageArea === localStorage && (evento.key === chaveSessao || evento.key === null)) {
+            conferirSessao();
+        }
+    });
+    document.addEventListener("visibilitychange", conferirSessao);
+
+    // Uma página suspensa no histórico pode perder o evento de saída de outra aba.
+    window.addEventListener("pagehide", evento => {
+        if (evento.persisted) document.documentElement.hidden = true;
+    });
+    window.addEventListener("pageshow", () => {
+        conferirSessao();
+        if (!redirecionandoParaLogin) document.documentElement.hidden = false;
+    });
+}
+
 function limparSessaoLocal() {
-    localStorage.removeItem("logado");
-    localStorage.removeItem("usuario_id");
-    localStorage.removeItem("sessao_vacinacao");
-    window.location.href = "Login/login.html";
+    // Uma resposta atrasada de logout ou de sessão expirada não invalida um novo login.
+    if (sessaoDaPaginaAtiva()) {
+        localStorage.removeItem("logado");
+        localStorage.removeItem("usuario_id");
+        localStorage.removeItem(chaveSessao);
+    }
+    redirecionarParaLogin();
 }
 
 async function loginOut() {
-    if (obterTokenSessao()) {
+    if (sessaoDaPaginaAtiva()) {
         const mensagemPadrao = "Não foi possível encerrar a sessão. Tente novamente.";
 
         try {

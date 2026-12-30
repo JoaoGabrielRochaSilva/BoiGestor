@@ -17,8 +17,9 @@ $(window).ready(function() {
         aplicarFiltro();
     });
 
-    if (!obterTokenSessao()) {
-        window.location.href = "Login/login.html";
+    acompanharSessao();
+    if (!sessaoDaPaginaAtiva()) {
+        redirecionarParaLogin();
     } else {
         iniciarSistema();
     }
