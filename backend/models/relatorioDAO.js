@@ -111,6 +111,13 @@ function listarLeite(usuarioId, alvoId, fim, session) {
         { session, projection: { _id: 0, data: 1, valor: 1 } }).toArray();
 }
 
+function temTratoAnterior(usuarioId, alvoId, dia, session) {
+    return getDB().collection("relatorioRegistros").findOne(
+        { usuario_id: usuarioId, alvo_id: alvoId, tipo: "trato_animal", data: { $lt: dia } },
+        { session, projection: { _id: 1 } }
+    );
+}
+
 function temMedicao(usuarioId, alvoId, tipo, session, ate) {
     const filtro = { usuario_id: usuarioId, alvo_id: alvoId, tipo };
     if (ate) filtro.data = { $lte: ate };
@@ -118,7 +125,7 @@ function temMedicao(usuarioId, alvoId, tipo, session, ate) {
 }
 
 module.exports = {
-    temMedicao, listarLeite,
+    temMedicao, temTratoAnterior, listarLeite,
     prepararColecoes, listarLotes, buscarLote, reservarLote, salvarLote, removerLote, temTrato,
     buscarRegistro, salvarRegistro, removerRegistro, listarRegistros, listarMedicoes
 };

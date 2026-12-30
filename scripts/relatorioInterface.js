@@ -625,6 +625,16 @@ const relatorioInterface = (() => {
         mostrarDialog("loteRelatorio");
     }
 
+    function atualizarDatasLancamento() {
+        const { alvo, data, escopo, fornecido } = $id("formLancamentoRelatorio").elements;
+        const trato = modoLancamento === "trato";
+        const animal = trato && escopo.value === "lote" ? null : opcoes.animais.find(item => item.id === alvo.value);
+        const nascimento = animal?.nascimento;
+        data.min = !nascimento ? "" : trato ? nascimento :
+            new Date(Date.parse(nascimento) + 86400000).toISOString().slice(0, 10);
+        data.max = trato && fornecido.value === "" ? "" : vacinacaoDados.hoje();
+    }
+
     function atualizarAlvo() {
         const campos = $id("formLancamentoRelatorio").elements;
         const { finalidade, lote } = $id("filtrosRelatorio").elements;
@@ -634,6 +644,7 @@ const relatorioInterface = (() => {
         $id("rotuloAlvoRelatorio").textContent = paraLote ? "Lote" : "Animal";
         opcoesSelect(campos.alvo, itens, itens.length ? "Selecione" : "Nenhum cadastro para esta finalidade",
             paraLote ? lote.value : "");
+        atualizarDatasLancamento();
     }
 
     function abrirLancamento(modo, registro = null) {
@@ -653,7 +664,6 @@ const relatorioInterface = (() => {
         $id("campoDataLancamentoRelatorio").hidden = peso;
         $id("campoObservacaoRelatorio").hidden = peso;
         $id("campoValorRelatorio").hidden = trato || peso;
-        campos.data.max = modoLancamento === "leite" ? vacinacaoDados.hoje() : "";
         campos.data.required = !peso;
         campos.data.value = vacinacaoDados.hoje();
         campos.valor.required = !trato && !peso;
@@ -676,6 +686,7 @@ const relatorioInterface = (() => {
             for (const campo of ["data", "valor", "planejado", "fornecido", "observacao"]) {
                 campos[campo].value = registro[campo] ?? "";
             }
+            atualizarDatasLancamento();
         }
         mostrarDialog("lancamentoRelatorio");
     }
@@ -859,6 +870,8 @@ const relatorioInterface = (() => {
         matrizesInterface.iniciar({ salvarFormulario, confirmarExclusao, configurarExclusaoLote, aoFalhar: sinalizarErro });
         const lancamento = $id("formLancamentoRelatorio");
         lancamento.elements.escopo.addEventListener("change", atualizarAlvo);
+        lancamento.elements.alvo.addEventListener("change", atualizarDatasLancamento);
+        lancamento.elements.fornecido.addEventListener("input", atualizarDatasLancamento);
         lancamento.addEventListener("submit", salvarLancamento);
         atualizarAcoes();
     }

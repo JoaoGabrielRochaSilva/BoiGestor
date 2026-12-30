@@ -32,6 +32,7 @@ function formatarAnimal(animal) {
         id: animal._id.toString(),
         identificacao: animal.ID,
         nome: animal.nome,
+        nascimento: animal.nascimento,
         raca: animal.raca,
         racaEstimada: animal.racaEstimada,
         tipo: animal.tipo,
@@ -214,10 +215,12 @@ async function salvarRegistro(usuarioId, corpo, registroId) {
         throw new ErroAplicacao(400, "Confira o tipo, o animal ou lote e a data do lançamento.");
     }
 
-    if (tipo === "leite" && !dataAteHoje(data, corpo.fuso)) {
-        throw new ErroAplicacao(400, "Informe uma data de produção até hoje.", "data");
-    }
     const trato = tipo === "trato_animal" || tipo === "trato_lote";
+    if ((!trato || fornecido !== null) && !dataAteHoje(data, corpo.fuso)) {
+        throw new ErroAplicacao(400, trato
+            ? "Para datas futuras, informe apenas a quantidade planejada."
+            : "Informe uma data de produção ou cobertura até hoje.", "data");
+    }
     if (trato) {
         const invalido = Object.entries({ planejado, fornecido })
             .find(([, valor]) => valor !== null && numero(valor, 1_000_000, true) === null);
@@ -246,6 +249,12 @@ async function salvarRegistro(usuarioId, corpo, registroId) {
                 const finalidade = finalidadeAnimal(animal);
                 if (!FINALIDADES.includes(finalidade) || (!trato && finalidade !== tipo)) {
                     throw new ErroAplicacao(400, "O lançamento não corresponde à finalidade do animal.");
+                }
+                if (animal.nascimento && tipo === "reprodutor" && data <= animal.nascimento) {
+                    throw new ErroAplicacao(400, "A cobertura deve ocorrer após o nascimento do reprodutor.", "data");
+                }
+                if (animal.nascimento && trato && data < animal.nascimento) {
+                    throw new ErroAplicacao(400, "O trato não pode ser anterior ao nascimento.", "data");
                 }
                 if (tipo === "leite") await lactacao.validarMedicao(usuarioId, animal, data, session);
                 await boiDAO.registrarVinculos([animal._id], usuarioId, session);

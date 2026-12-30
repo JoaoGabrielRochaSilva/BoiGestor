@@ -54,8 +54,9 @@ async function ajustarPeso(animal, peso, { pesagemId, pesoAnterior }, usuarioId,
     const boiId = animal._id.toString();
     const ultima = await historicoDAO.buscarUltimaPesagem(boiId, usuarioId, session);
     const pesoAtual = ultima ? pesoDaPesagem(ultima) : Number(animal.peso);
-    if (pesagemId !== undefined &&
-        (pesagemId !== (ultima?._id.toString() ?? null) || (pesoAnterior !== pesoAtual && peso !== pesoAtual))) {
+    // Uma ficha sem referência à pesagem só pode repetir o peso atual.
+    const referenciaAntiga = pesagemId !== undefined && pesagemId !== (ultima?._id.toString() ?? null);
+    if (referenciaAntiga || (peso !== pesoAtual && (pesagemId === undefined || pesoAnterior !== pesoAtual))) {
         return { status: 409, mensagem: "A última pesagem mudou. Reabra a edição para atualizá-la." };
     }
 
@@ -113,19 +114,21 @@ function atualizar(id, campos, referencia, usuarioId) {
             externos = familia.externos;
         }
 
-        if (mudouGenealogia || dados.composicao !== undefined || (dados.raca && dados.raca !== original.raca)) {
-            dados.revisaoGenetica = (original.revisaoGenetica ?? 0) + 1;
-        }
         if (dados.peso !== undefined) {
             const erro = await ajustarPeso(original, dados.peso, referencia, usuarioId, session);
             if (erro) return erro;
         }
 
         for (const externo of externos) await geneticaDAO.cadastrar(externo, usuarioId, session);
+        // A edição completa também reenvia nome, brinco e manejo. Ambos os editores
+        // compartilham a versão da ficha, inclusive quando a árvore não mudou.
+        const alterouFicha = Object.entries(dados).some(([campo, valor]) => campo !== "peso" && original[campo] !== valor);
+        if (alterouFicha) {
+            dados.revisaoGenetica = (original.revisaoGenetica ?? 0) + 1;
+        }
         const alteracao = await boiDAO.atualizar(original._id, usuarioId, dados, session);
         if (!alteracao.matchedCount) return animalIndisponivel;
         const boi = { ...original, ...dados };
-        const alterouFicha = Object.entries(dados).some(([campo, valor]) => campo !== "peso" && original[campo] !== valor);
         if (alterouFicha) {
             await historicoDAO.registrar({
                 boi_id: original._id.toString(),

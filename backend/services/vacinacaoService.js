@@ -1,7 +1,7 @@
 const { ErroAplicacao } = require("../utils/ErroAplicacao");
 const { ObjectId } = require("mongodb");
 const rebanhoService = require("./rebanhoService");
-const boiDAO = require("../models/boiDAO");
+const { dataAteHoje } = require("./validacaoGenealogia");
 const vacinacaoDAO = require("../models/vacinacaoDAO");
 
 // Converte os identificadores recebidos no JSON para referências do MongoDB.
@@ -27,18 +27,6 @@ function somarDias(data, dias) {
     return resultado.toISOString().slice(0, 10);
 }
 
-// Obtém o dia atual no fuso selecionado pelo navegador do produtor.
-function obterHoje(fuso) {
-    const partes = new Intl.DateTimeFormat("pt-BR", {
-        timeZone: fuso,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-    }).formatToParts(new Date());
-    const campos = Object.fromEntries(partes.map(parte => [parte.type, parte.value]));
-    return `${campos.year}-${campos.month}-${campos.day}`;
-}
-
 // Entrega os dados usados no catálogo, na agenda e no cadastro de lotes.
 async function listar(usuarioId) {
     const [dados, bois] = await Promise.all([
@@ -46,8 +34,8 @@ async function listar(usuarioId) {
         rebanhoService.listar(usuarioId)
     ]);
 
-    const animais = bois.map(({ _id, nome, ID, raca, racaEstimada, tipo, peso, producao, alimentacao }) => ({
-        id: _id.toString(), nome, ID, raca, racaEstimada, tipo, peso, producao, alimentacao
+    const animais = bois.map(({ _id, nome, ID, raca, racaEstimada, tipo, peso, nascimento, producao, alimentacao }) => ({
+        id: _id.toString(), nome, ID, raca, racaEstimada, tipo, peso, nascimento, producao, alimentacao
     }));
     const animaisAtivos = new Set(animais.map(boi => boi.id));
     // Inclui pendências antigas de animais que foram removidos antes do cancelamento ser registrado.
@@ -102,7 +90,7 @@ async function atualizarVacina(usuarioId, identificador, corpo) {
     const ficha = validarVacina(corpo || {});
     if (!id || ficha.erro) throw new ErroAplicacao(400, ficha.erro || "Identificador da vacina inválido.");
 
-    const vacina = await vacinacaoDAO.atualizarVacina(id, usuarioId, ficha.campos);
+    const vacina = await vacinacaoDAO.atualizarVacina(id, usuarioId, ficha.campos, corpo.revisao ?? 0);
     if (!vacina) throw new ErroAplicacao(404, "Vacina não encontrada.");
     return { vacina };
 }
@@ -169,7 +157,7 @@ async function atualizarLote(usuarioId, identificador, corpo) {
     const plano = validarLote(corpo || {});
     if (!id || plano.erro) throw new ErroAplicacao(400, plano.erro || "Identificador do lote inválido.", plano.campo);
 
-    const resultado = await vacinacaoDAO.atualizarLote(id, usuarioId, plano.campos, somarDias);
+    const resultado = await vacinacaoDAO.atualizarLote(id, usuarioId, plano.campos, somarDias, corpo.revisao ?? 0);
     if (resultado.erro) throw new ErroAplicacao(resultado.status, resultado.erro);
     return { lote: resultado.lote };
 }
@@ -194,40 +182,14 @@ async function atualizarAplicacao(usuarioId, identificador, corpo) {
         throw new ErroAplicacao(400, "Informe uma data válida para aplicar ou reagendar a dose.");
     }
 
-    const aplicacao = await vacinacaoDAO.buscarAplicacao(id, usuarioId);
+    if (confirmar && !dataAteHoje(data_aplicacao, fuso)) {
+        throw new ErroAplicacao(400, "Informe uma data de aplicação até hoje.", "data_aplicacao");
+    }
+    const aplicacao = await vacinacaoDAO.atualizarAplicacao(id, usuarioId, {
+        data: confirmar ? data_aplicacao : data_prevista, confirmar, revisao: corpo.revisao ?? 0
+    }, somarDias);
     if (!aplicacao) throw new ErroAplicacao(404, "Aplicação não encontrada.");
-
-    if (!confirmar) {
-        if (aplicacao.cancelada_em || !await boiDAO.buscarPorId(aplicacao.boi_id, usuarioId)) {
-            throw new ErroAplicacao(409, "Esta dose foi cancelada porque o animal saiu do rebanho.");
-        }
-        const atualizada = await vacinacaoDAO.reagendarAplicacao(id, usuarioId, data_prevista);
-        if (!atualizada) throw new ErroAplicacao(409, "A dose foi aplicada ou cancelada. Atualize a lista.");
-        return { aplicacao: atualizada };
-    }
-
-    let hoje;
-    if (fuso != null && (typeof fuso !== "string" || fuso.length > 80)) {
-        throw new ErroAplicacao(400, "Fuso horário inválido.");
-    }
-    try {
-        hoje = obterHoje(fuso ?? "UTC");
-    } catch (error) {
-        if (!(error instanceof RangeError)) throw error;
-        throw new ErroAplicacao(400, "Fuso horário inválido.");
-    }
-
-    if (data_aplicacao > hoje) throw new ErroAplicacao(400, "A data de aplicação não pode estar no futuro.", "data_aplicacao");
-
-    const resultado = await vacinacaoDAO.confirmarAplicacao(id, usuarioId, data_aplicacao, somarDias);
-    if (!resultado) throw new ErroAplicacao(404, "Aplicação não encontrada.");
-    if (resultado.cancelada) throw new ErroAplicacao(409, "Esta dose foi cancelada porque o animal saiu do rebanho.");
-    if (resultado.conflito) throw new ErroAplicacao(409, "Esta dose já foi confirmada em outra data.");
-    if (resultado.ordemInvalida) throw new ErroAplicacao(400, "A aplicação deve ocorrer na data da dose anterior ou depois.", "data_aplicacao");
-    if (resultado.proximaDataInvalida) {
-        throw new ErroAplicacao(400, "O intervalo do lote ultrapassa as datas disponíveis na agenda.", "data_aplicacao");
-    }
-    return { aplicacao: resultado.aplicacao };
+    return { aplicacao };
 }
 
 module.exports = {

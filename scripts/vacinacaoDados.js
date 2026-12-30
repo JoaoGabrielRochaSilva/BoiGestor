@@ -129,8 +129,8 @@ const vacinacaoDados = (() => {
     }
 
     // Encaminha apenas a data que o produtor está confirmando ou reagendando.
-    function atualizarAplicacao(id, campo, data) {
-        return requisitar(`/aplicacoes/${encodeURIComponent(id)}`, "PATCH", { [campo]: data, fuso });
+    function atualizarAplicacao(id, campo, data, revisao) {
+        return requisitar(`/aplicacoes/${encodeURIComponent(id)}`, "PATCH", { [campo]: data, fuso, revisao });
     }
 
     return { status, hoje, formatarData, statusDaAplicacao, estaEmAberto, contarStatus, resumoLote, obterResumo, gerarIdCadastro, carregar, cadastrar, editar, excluir, atualizarAplicacao };
