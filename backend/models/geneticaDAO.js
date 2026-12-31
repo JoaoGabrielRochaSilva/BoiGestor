@@ -12,9 +12,20 @@ function prepararColecao() {
 }
 
 function listarArquivados(usuarioId) {
-    const projection = { nome: 1, ID: 1, tipo: 1, raca: 1, motivoSaida: 1, arquivadoEm: 1 };
+    const projection = { nome: 1, ID: 1, tipo: 1, raca: 1, motivoSaida: 1, arquivadoEm: 1, revisaoArquivo: 1 };
     return familiares().find({ usuario_id: usuarioId, origem: "arquivado" }, { projection })
         .sort({ arquivadoEm: -1 }).toArray();
+}
+
+function buscarParaRestaurar(_id, usuarioId, session) {
+    return familiares().findOne({ _id, usuario_id: usuarioId, origem: "arquivado" }, { session });
+}
+
+function retirarArquivo(_id, usuarioId, revisao, session) {
+    return familiares().deleteOne({
+        _id, usuario_id: usuarioId, origem: "arquivado",
+        revisaoArquivo: revisao === 0 ? { $in: [null, 0] } : revisao
+    }, { session });
 }
 
 function buscarArquivado(_id, usuarioId) {
@@ -74,7 +85,7 @@ function removerExterno(id, usuarioId, session) {
 }
 
 module.exports = {
-    listarArquivados, buscarArquivado, identificarFamiliares,
+    buscarParaRestaurar, retirarArquivo, listarArquivados, buscarArquivado, identificarFamiliares,
     prepararColecao, listar, nascimentosPorMae, identificarArquivados, temFilhos, cadastrar, buscarExterno,
     atualizarExterno, removerExterno
 };

@@ -39,5 +39,52 @@ const arquivadosDados = (() => {
         });
     }
 
-    return { listar, consultar, filtrar, diaSaida, motivos };
+    function referencia(animal) {
+        return { id: animal.id, revisaoArquivo: animal.revisaoArquivo ?? 0 };
+    }
+
+    async function processarGrupos(acao, animais, signal, progresso) {
+        const resultados = [];
+        for (let i = 0; i < animais.length; i += 50) {
+            const grupo = animais.slice(i, i + 50).map(referencia);
+            const resposta = await requisitarJson("/bois/arquivados/" + acao, {
+                metodo: "POST", dados: { animais: grupo }, signal
+            });
+            if (!Array.isArray(resposta) || resposta.length !== grupo.length ||
+                resposta.some((item, indice) => item.id !== grupo[indice].id)) {
+                throw new Error("Resposta inválida. Atualize a lista antes de tentar novamente.");
+            }
+            resultados.push(...resposta);
+            progresso?.(resultados.length);
+        }
+        return resultados;
+    }
+
+    async function analisar(animais, emLote, signal) {
+        const itens = await processarGrupos("analisar-lote", animais, signal);
+        const contagem = new Map();
+        for (const item of itens) contagem.set(item.ID, (contagem.get(item.ID) ?? 0) + 1);
+        return itens.map((item, indice) => {
+            const avisos = item.avisos || [];
+            const impedimentos = item.erro ? [item.erro] : [];
+            if (emLote && !item.erro) {
+                impedimentos.push(...avisos);
+                if (item.conflitoID) impedimentos.push("ID ausente ou em uso.");
+                else if (contagem.get(item.ID) > 1) impedimentos.push("ID repetido na seleção.");
+            }
+            return { ...item, animal: animais[indice], avisos, impedimentos };
+        });
+    }
+
+    function restaurar(item, novoID) {
+        return requisitarJson("/bois/arquivados/" + item.id + "/restaurar", {
+            metodo: "POST", dados: { ...referencia(item.animal), novoID, avisosConfirmados: item.avisos }
+        });
+    }
+
+    function restaurarLote(animais, progresso) {
+        return processarGrupos("restaurar-lote", animais, undefined, progresso);
+    }
+
+    return { listar, consultar, filtrar, diaSaida, motivos, analisar, restaurar, restaurarLote };
 })();

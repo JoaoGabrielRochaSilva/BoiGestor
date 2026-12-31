@@ -256,3 +256,36 @@ table > tbody > tr:hover {
     outline: 2px solid var(--cor-marca);
     outline-offset: 2px;
 }
+
+.botao-restaurar, #cancelarRestauracao {
+    border: 1px solid var(--cor-borda-controle);
+    border-radius: var(--raio-10);
+    padding: var(--espaco-10) var(--espaco-12);
+    font-weight: bold;
+    cursor: pointer;
+    color: var(--cor-marca);
+    background: var(--cor-superficie);
+}
+
+#restaurarTodos, #formRestauracao .botao-restaurar {
+    background: var(--cor-marca);
+    color: var(--cor-superficie);
+    border-color: var(--cor-marca);
+    box-shadow: var(--sombra-botao-secao);
+}
+
+#restaurarTodos {
+    margin-left: auto;
+    padding: var(--espaco-12) var(--espaco-16);
+    font-size: .9rem;
+}
+
+#restaurarTodos:hover:not(:disabled), .botao-restaurar:hover:not(:disabled) {
+    background: var(--cor-marca-hover);
+    color: var(--cor-superficie);
+}
+
+.botao-restaurar:disabled, #cancelarRestauracao:disabled {
+    opacity: .6;
+    cursor: default;
+}

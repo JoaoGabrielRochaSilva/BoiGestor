@@ -3,6 +3,7 @@ const arquivadosInterface = (() => {
     const data = dia => dia ? vacinacaoDados.formatarData(dia) : "Não registrada";
     const motivo = animal => arquivadosDados.motivos[animal.motivoSaida] || "Não informado";
     let animais = null;
+    let exibidos = [];
     let leitura;
     let consultaFicha;
     let erro = "";
@@ -17,6 +18,7 @@ const arquivadosInterface = (() => {
         elemento("verAtivos").setAttribute("aria-pressed", String(!arquivados));
         elemento("verArquivados").setAttribute("aria-pressed", String(arquivados));
         elemento("novoAnimal").hidden = arquivados;
+        elemento("restaurarTodos").hidden = !arquivados;
         elemento("listaArquivados").hidden = !arquivados;
         if (arquivados) renderizar();
     }
@@ -41,6 +43,12 @@ const arquivadosInterface = (() => {
             const etiqueta = texto("span", motivo(animal));
             etiqueta.className = "span-cinza";
             linha.insertCell().append(etiqueta);
+            const restaurar = texto("button", "Restaurar");
+            restaurar.type = "button";
+            restaurar.className = "botao-restaurar";
+            restaurar.setAttribute("aria-haspopup", "dialog");
+            restaurar.setAttribute("aria-label", "Restaurar " + identificacao(animal));
+            linha.insertCell().append(restaurar);
         }
         return resultado.length > 0;
     }
@@ -50,6 +58,11 @@ const arquivadosInterface = (() => {
         const filtros = Object.fromEntries(new FormData(elemento("filtrosArquivados")));
         const periodoInvalido = filtros.inicio && filtros.fim && filtros.inicio > filtros.fim;
         const resultado = animais && !periodoInvalido ? arquivadosDados.filtrar(animais, filtros) : [];
+        exibidos = resultado;
+        const lote = elemento("restaurarTodos");
+        lote.disabled = !resultado.length;
+        const escopo = Object.values(filtros).some(Boolean) ? "Restaurar filtrados" : "Restaurar todos";
+        lote.textContent = resultado.length ? escopo + " (" + resultado.length + ")" : escopo;
         let aviso = erro || "Carregando animais arquivados…";
         if (animais) {
             aviso = `Exibindo ${resultado.length} de ${animais.length}`;
@@ -139,6 +152,10 @@ const arquivadosInterface = (() => {
     }
 
     function iniciar() {
+        restauracaoInterface.iniciar();
+        elemento("restaurarTodos").addEventListener("click", () => {
+            restauracaoInterface.abrir(exibidos, true);
+        });
         elemento("verAtivos").addEventListener("click", () => alternar(false));
         elemento("verArquivados").addEventListener("click", () => alternar(true));
         elemento("relerArquivados").addEventListener("click", atualizar);
@@ -148,7 +165,11 @@ const arquivadosInterface = (() => {
         form.addEventListener("submit", evento => evento.preventDefault());
         elemento("conteudoArquivados").addEventListener("click", evento => {
             const linha = evento.target.closest("tr[data-arquivo]");
-            if (linha) abrirFicha(linha.dataset.arquivo);
+            if (!linha) return;
+            if (evento.target.closest(".botao-restaurar")) {
+                const animal = exibidos.find(item => item.id === linha.dataset.arquivo);
+                if (animal) restauracaoInterface.abrir([animal], false);
+            } else abrirFicha(linha.dataset.arquivo);
         });
         elemento("fichaArquivado").addEventListener("close", () => consultaFicha?.abort());
     }

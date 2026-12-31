@@ -33,3 +33,19 @@ test("aceita brinco numérico legado e saída sem motivo nem campos opcionais", 
     assert.equal(arquivo.motivoSaida, null);
     assert.deepEqual(arquivo.dadosRestauracao, {});
 });
+
+test("restaurar e arquivar novamente invalida as revisões anteriores sem importar metadados", () => {
+    const { recuperarFicha } = require("../services/arquivadosService");
+    const original = { _id: new ObjectId(), nome: "Sol", revisaoGenetica: 4, revisaoPerfil: 2, revisaoLoteMatrizes: 3 };
+    const arquivo = prepararArquivo(original, "venda");
+    arquivo.dadosRestauracao.usuario_id = "outra conta";
+    const ficha = recuperarFicha(arquivo);
+    assert.equal(ficha._id, original._id);
+    assert.equal(ficha.revisaoGenetica, 5);
+    assert.equal(ficha.revisaoPerfil, 3);
+    assert.equal(ficha.revisaoLoteMatrizes, 4);
+    assert.equal(ficha.usuario_id, undefined);
+    assert.equal(ficha.origem, undefined);
+    assert.equal(ficha.motivoSaida, undefined);
+    assert.ok(prepararArquivo(ficha, "outra").revisaoArquivo > arquivo.revisaoArquivo);
+});

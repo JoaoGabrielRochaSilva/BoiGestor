@@ -41,6 +41,7 @@
     <script defer src="scripts/matrizesInterface.js"></script>
     <script defer src="scripts/relatorioInterface.js"></script>
     <script defer src="scripts/arquivadosDados.js"></script>
+    <script defer src="scripts/restauracaoInterface.js"></script>
     <script defer src="scripts/arquivadosInterface.js"></script>
     <script defer src="scripts/navegacao.js"></script>
 </head>
@@ -186,6 +187,9 @@
                         Arquivados <span id="totalArquivados">—</span>
                     </button>
                 </div>
+                <button type="button" id="restaurarTodos" class="botao-restaurar" aria-haspopup="dialog" hidden>
+                    Restaurar todos
+                </button>
                 <button type="button" id="novoAnimal" command="show-modal" commandfor="adicionarModal">
                     <i class="fa-regular fa-square-plus"></i> Cadastrar Animal
                 </button>
@@ -217,7 +221,7 @@
                         <table id="tabelaArquivados" aria-label="Animais arquivados">
                             <thead><tr>
                                 <th>ID</th><th>NOME</th><th>RAÇA</th><th>TIPO</th>
-                                <th>SAÍDA</th><th>MOTIVO</th>
+                                <th>SAÍDA</th><th>MOTIVO</th><th data-sortable="false">AÇÃO</th>
                             </tr></thead>
                             <tbody></tbody>
                         </table>
@@ -225,6 +229,27 @@
                 </div>
             </section>
         </div>
+
+        <dialog id="restaurarArquivados" aria-labelledby="tituloRestauracao">
+            <h2 id="tituloRestauracao">Restaurar animal</h2>
+            <p id="resumoRestauracao" role="status"></p>
+            <ul id="itensRestauracao"></ul>
+            <form id="formRestauracao">
+                <label id="campoNovoID" hidden>Novo ID de manejo
+                    <input name="novoID" autocomplete="off">
+                </label>
+                <label id="revisaoRestauracao" hidden>
+                    <input type="checkbox" name="confirmarAvisos">
+                    Revisei os avisos e confirmo a correção da saída ou dos vínculos indicados.
+                </label>
+                <p id="notaRestauracao">O histórico será mantido. As doses canceladas continuarão canceladas. Revise a agenda de vacinação após o retorno.</p>
+                <p id="erroRestauracao" role="alert"></p>
+                <div>
+                    <button type="button" id="cancelarRestauracao" autofocus>Cancelar</button>
+                    <button type="submit" class="botao-restaurar" disabled>Restaurar</button>
+                </div>
+            </form>
+        </dialog>
 
         <dialog id="fichaArquivado" aria-labelledby="tituloFichaArquivado">
             <button type="button" command="close" commandfor="fichaArquivado" aria-label="Fechar ficha">

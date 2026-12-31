@@ -1,5 +1,6 @@
 const { ObjectId } = require("mongodb");
 const { ErroAplicacao } = require("../utils/ErroAplicacao");
+const restauracao = require("../services/restauracaoService");
 const servico = require("../services/arquivadosService");
 
 async function listar(req, res) {
@@ -12,4 +13,17 @@ async function consultar(req, res) {
     res.json(await servico.consultar(new ObjectId(id), req.usuarioId));
 }
 
-module.exports = { listar, consultar };
+async function analisar(req, res) {
+    res.json(await restauracao.analisar(req.usuarioId, req.body?.animais));
+}
+
+async function restaurar(req, res) {
+    const resultado = await restauracao.restaurar(req.usuarioId, { ...req.body, id: req.params.id });
+    res.json(resultado);
+}
+
+async function restaurarLote(req, res) {
+    res.json(await restauracao.restaurarLote(req.usuarioId, req.body?.animais));
+}
+
+module.exports = { listar, consultar, analisar, restaurar, restaurarLote };

@@ -381,6 +381,13 @@ async function linhaDoTempo() {
                     ? (registro.peso_corrigido_em ? "Peso inicial corrigido" : "Peso inicial do cadastro")
                     : (registro.peso_corrigido_em ? "Pesagem corrigida" : "Pesagem");
                 descricao.textContent = rotulo + " · " + peso;
+            } else if (registro.tipo_registro === "retorno") {
+                const saida = registro.arquivadoEm && new Date(registro.arquivadoEm).toLocaleDateString("pt-BR");
+                const motivo = arquivadosDados.motivos[registro.motivoSaida];
+                const anterior = String(registro.IDAnterior) !== registro.ID && registro.IDAnterior != null
+                    ? "ID anterior #" + registro.IDAnterior : "";
+                descricao.textContent = ["Retorno ao rebanho", saida && "Saída em " + saida, motivo, anterior]
+                    .filter(Boolean).join(" · ");
             } else if (registro.pesagem_removida) {
                 descricao.textContent = "Pesagem removida. Demais dados do registro preservados.";
             } else {

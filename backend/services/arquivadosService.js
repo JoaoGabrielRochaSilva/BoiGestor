@@ -14,21 +14,39 @@ const camposRestauracao = [
     "revisaoGenetica", "revisaoPerfil", "revisaoLoteMatrizes", "revisao_vinculos"
 ];
 
-function prepararArquivo(animal, motivoSaida) {
-    const { _id, nome, ID, raca, nascimento, paiId, maeId, composicao, precisaoNascimento,
-        filiacaoPai, filiacaoMae, procedencia, desmama, peso, tipo, acompanhar_reproducao } = animal;
-    const dadosRestauracao = {};
-    for (const campo of camposRestauracao) {
-        if (animal[campo] !== undefined) dadosRestauracao[campo] = animal[campo];
-    }
+const camposFicha = [
+    "_id", "nome", "ID", "raca", "nascimento", "paiId", "maeId", "composicao", "precisaoNascimento",
+    "filiacaoPai", "filiacaoMae", "procedencia", "desmama", "peso", "tipo", "acompanhar_reproducao", "sexo"
+];
 
+function copiarCampos(origem, campos) {
+    const dados = {};
+    for (const campo of campos) {
+        if (origem?.[campo] !== undefined) dados[campo] = origem[campo];
+    }
+    return dados;
+}
+
+function prepararArquivo(animal, motivoSaida) {
     return {
-        _id, nome, ID, raca, nascimento, paiId, maeId, composicao, precisaoNascimento,
-        filiacaoPai, filiacaoMae, procedencia, desmama, peso, tipo, acompanhar_reproducao,
+        ...copiarCampos(animal, camposFicha),
         sexo: animal.sexo || sexoDoTipo(animal), origem: "arquivado",
         motivoSaida: motivoSaida ?? null, arquivadoEm: new Date(),
-        versaoArquivo: 1, revisaoArquivo: 1, dadosRestauracao
+        versaoArquivo: 1, revisaoArquivo: (animal.revisaoGenetica ?? 0) + 1,
+        dadosRestauracao: copiarCampos(animal, camposRestauracao)
     };
+}
+
+// Uma ficha aberta antes da saída não pode sobrescrever o cadastro restaurado.
+function recuperarFicha(arquivo) {
+    const animal = {
+        ...copiarCampos(arquivo, camposFicha),
+        ...copiarCampos(arquivo.dadosRestauracao, camposRestauracao)
+    };
+    for (const campo of ["revisaoGenetica", "revisaoPerfil", "revisaoLoteMatrizes", "revisao_vinculos"]) {
+        animal[campo] = (animal[campo] ?? 0) + 1;
+    }
+    return animal;
 }
 
 function formatar({ _id, ...campos }) {
@@ -70,4 +88,4 @@ async function consultar(id, usuarioId) {
     return { ...formatar(animal), ...pais, pesagens, vacinacoes };
 }
 
-module.exports = { prepararArquivo, listar, consultar };
+module.exports = { prepararArquivo, recuperarFicha, listar, consultar };

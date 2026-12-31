@@ -297,3 +297,72 @@ button.acao-historico:enabled:is(:hover, :focus-visible) {
 .relatorio-lista-matrizes .acoes-historico {
     margin-top: var(--espaco-8);
 }
+
+#restaurarArquivados {
+    width: min(94vw, 560px);
+    max-height: 90vh;
+    overflow-wrap: anywhere;
+    color: var(--cor-texto-card);
+    line-height: 1.45;
+}
+
+#tituloRestauracao {
+    color: var(--cor-marca);
+}
+
+#resumoRestauracao, #formRestauracao p {
+    padding: 0;
+    width: 100%;
+    color: var(--cor-texto-secundario);
+    font-size: .925rem;
+}
+
+#itensRestauracao {
+    list-style: none;
+    max-height: 32vh;
+    overflow: auto;
+    margin: var(--espaco-16) 0;
+    background: var(--cor-fundo);
+    border-radius: var(--raio-10);
+    font-size: .925rem;
+}
+
+#itensRestauracao li {
+    padding: var(--espaco-12);
+    border-bottom: 1px solid var(--cor-borda-tabela);
+}
+
+#formRestauracao {
+    margin-top: var(--espaco-12);
+    gap: var(--espaco-12);
+}
+
+#campoNovoID {
+    width: 100%;
+}
+
+#revisaoRestauracao:not([hidden]) {
+    display: flex;
+    align-items: baseline;
+    gap: var(--espaco-8);
+}
+
+#revisaoRestauracao input {
+    accent-color: var(--cor-marca);
+}
+
+#formRestauracao #erroRestauracao {
+    color: var(--cor-perigo-vacinacao);
+}
+
+#erroRestauracao:empty {
+    display: none;
+}
+
+#formRestauracao > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: var(--espaco-8);
+    width: 100%;
+}
