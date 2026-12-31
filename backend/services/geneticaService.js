@@ -3,7 +3,7 @@ const { ObjectId } = require("mongodb");
 const { executarTransacao } = require("../config/database");
 const usuarioDAO = require("../models/usuarioDAO");
 const partos = require("./partosService");
-const { validarAlteracao } = require("./integridadeAnimal");
+const { validarAlteracao, erroPartos } = require("./integridadeAnimal");
 const matrizDAO = require("../models/matrizDAO");
 const boiDAO = require("../models/boiDAO");
 const geneticaDAO = require("../models/geneticaDAO");
@@ -43,7 +43,7 @@ function invalido(campo, mensagem) {
 }
 
 // Percorre cada ramo sem recursão, inclusive quando há gerações sem data.
-function validarArvore(animal, registros) {
+function validarArvore(animal, registros, original) {
     const id = animal._id.toString();
     const indice = new Map(registros.map(item => [item._id.toString(), item]));
     const filhos = new Map();
@@ -74,6 +74,10 @@ function validarArvore(animal, registros) {
     if (limite && animal.nascimento && limite <= animal.nascimento) {
         return invalido("nascimento", "O nascimento deve ser anterior ao dos descendentes.");
     }
+    if (animal.nascimento && animal.nascimento !== original?.nascimento) {
+        const problema = erroPartos(animal.nascimento, [], crias.filter(cria => cria.maeId === id));
+        if (problema) return invalido("nascimento", problema);
+    }
 
     limite = animal.nascimento || limite;
     for (const [campo, esperado] of [["paiId", "Macho"], ["maeId", "Fêmea"]]) {
@@ -102,6 +106,15 @@ function validarArvore(animal, registros) {
             }
             ancestrais.push(indice.get(item.paiId), indice.get(item.maeId));
         }
+    }
+
+    if (animal.maeId && animal.nascimento && (animal.maeId !== original?.maeId ||
+        animal.nascimento !== original?.nascimento || animal.filiacaoMae !== original?.filiacaoMae)) {
+        const mae = indice.get(animal.maeId);
+        const outrasCrias = (filhos.get(animal.maeId) || []).filter(cria =>
+            cria.maeId === animal.maeId && cria._id.toString() !== id);
+        const problema = erroPartos(mae.nascimento, [animal.nascimento], outrasCrias);
+        if (problema) return invalido("nascimento", problema);
     }
 }
 
@@ -143,7 +156,7 @@ async function preparar(campos, original, usuarioId, session, opcoesParto) {
     if (original || dados.paiId || dados.maeId) {
         const registros = await boiDAO.listarGenealogia(usuarioId, session);
         const familiares = await geneticaDAO.listar(usuarioId, session);
-        const erro = validarArvore({ _id: new ObjectId(), ...original, ...dados }, registros.concat(familiares, externos));
+        const erro = validarArvore({ _id: new ObjectId(), ...original, ...dados }, registros.concat(familiares, externos), original);
         if (erro) return erro;
     }
     if (!original?.origem) {

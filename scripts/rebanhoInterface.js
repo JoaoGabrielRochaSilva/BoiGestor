@@ -171,6 +171,7 @@ function salvarEdicaoAnimal() {
         dados.peso = peso;
         dados.pesoAnterior = pesoEmEdicao.peso;
         dados.pesagemId = pesoEmEdicao.pesagemId;
+        dados.revisaoPesagem = pesoEmEdicao.revisao;
     }
 
     return enviarFichaAnimal(dialog, botao, () => atualizarAnimal(animal.id, dados), {

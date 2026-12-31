@@ -22,6 +22,11 @@ function nascimentosPorMae(maeId, usuarioId, session) {
         { session, projection: { nascimento: 1, paiId: 1 } }).toArray();
 }
 
+function identificarArquivados(usuarioId, ids) {
+    return familiares().find({ usuario_id: usuarioId, origem: "arquivado", _id: { $in: ids } },
+        { projection: { nome: 1, ID: 1 } }).toArray();
+}
+
 function temFilhos(id, usuarioId, session) {
     return familiares().findOne(
         { usuario_id: usuarioId, $or: [{ paiId: id }, { maeId: id }] },
@@ -47,6 +52,6 @@ function removerExterno(id, usuarioId, session) {
 }
 
 module.exports = {
-    prepararColecao, listar, nascimentosPorMae, temFilhos, cadastrar, buscarExterno,
+    prepararColecao, listar, nascimentosPorMae, identificarArquivados, temFilhos, cadastrar, buscarExterno,
     atualizarExterno, removerExterno
 };

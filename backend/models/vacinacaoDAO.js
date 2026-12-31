@@ -128,11 +128,12 @@ async function prepararPrimeirasDoses(lote, animaisIds, session) {
     }));
 }
 
-// Cria a dose seguinte mantendo as referências e a identificação da aplicação anterior.
-function criarProximaDose(aplicacao, dataPrevista) {
-    const { usuario_id, lote_vacinacao_id, boi_id, boi_nome, boi_identificacao, numero_dose } = aplicacao;
+// O brinco pode ter mudado desde a dose anterior.
+function criarProximaDose(aplicacao, animal, dataPrevista) {
+    const { usuario_id, lote_vacinacao_id, boi_id, numero_dose } = aplicacao;
     return {
-        usuario_id, lote_vacinacao_id, boi_id, boi_nome, boi_identificacao,
+        usuario_id, lote_vacinacao_id, boi_id,
+        boi_nome: animal.nome, boi_identificacao: animal.ID,
         numero_dose: numero_dose + 1,
         data_prevista: dataPrevista,
         data_aplicacao: null
@@ -211,7 +212,7 @@ async function atualizarLote(id, usuarioId, campos, calcularProximaData, revisao
             const dose = ultimasDoses.get(String(animal._id));
             const data = calcularProximaData(dose.data_aplicacao, campos.intervalo_dias);
             if (!data) return { erro: "O intervalo ultrapassa as datas disponíveis na agenda.", status: 400 };
-            novasDoses.push(criarProximaDose(dose, data));
+            novasDoses.push(criarProximaDose(dose, animal, data));
         }
 
         if (animaisAtivos.length) {
@@ -223,10 +224,15 @@ async function atualizarLote(id, usuarioId, campos, calcularProximaData, revisao
     });
 }
 
-// Encerra somente as doses pendentes na mesma transação que remove o animal.
-async function cancelarPendenciasAnimal(boiId, usuarioId, session) {
-    return getDB().collection("aplicacoes_vacina").updateMany(
-        { boi_id: boiId, usuario_id: usuarioId, data_aplicacao: null, cancelada_em: null },
+// A identificação de saída vale para todo o histórico. Só as pendências são canceladas.
+async function registrarSaidaAnimal(animal, usuarioId, session) {
+    const aplicacoes = getDB().collection("aplicacoes_vacina");
+    const filtro = { boi_id: animal._id, usuario_id: usuarioId };
+    await aplicacoes.updateMany(filtro, {
+        $set: { boi_nome: animal.nome, boi_identificacao: animal.ID }
+    }, { session });
+    return aplicacoes.updateMany(
+        { ...filtro, data_aplicacao: null, cancelada_em: null },
         { $set: { cancelada_em: new Date() } },
         { session }
     );
@@ -295,14 +301,15 @@ function atualizarAplicacao(id, usuarioId, dados, calcularProximaData) {
             throw new ErroAplicacao(409, "O cadastro da vacina mudou. Atualize a lista e confira a dose.");
         }
         await boiDAO.registrarVinculos([animal._id], usuarioId, session);
-        const campos = { [campo]: data };
+        const campos = { [campo]: data, boi_nome: animal.nome, boi_identificacao: animal.ID };
         if (confirmar) {
             campos.vacina_aplicada = identificarVacina(vacina);
+            campos.animal_aplicado = { nome: animal.nome, ID: animal.ID };
             await lotes.updateOne(filtroLote, { $inc: { revisao: 1 } }, { session });
             if (lote.ativo !== false && aplicacao.numero_dose < lote.quantidade_doses) {
                 const proxima = calcularProximaData(data, lote.intervalo_dias);
                 if (!proxima) throw new ErroAplicacao(400, "O intervalo do lote excede as datas disponíveis.", campo);
-                await aplicacoes.insertOne(criarProximaDose(aplicacao, proxima), { session });
+                await aplicacoes.insertOne(criarProximaDose(aplicacao, animal, proxima), { session });
             }
         }
         return aplicacoes.findOneAndUpdate(filtro, { $set: campos, $inc: { revisao: 1 } },
@@ -318,7 +325,7 @@ module.exports = {
     arquivarCadastro,
     cadastrarLote,
     atualizarLote,
-    cancelarPendenciasAnimal,
+    registrarSaidaAnimal,
     temDoseAnterior,
     atualizarAplicacao
 };

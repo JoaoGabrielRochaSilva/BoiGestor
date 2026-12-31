@@ -3,6 +3,7 @@ const { ObjectId } = require("mongodb");
 const rebanhoService = require("./rebanhoService");
 const { dataAteHoje } = require("./validacaoGenealogia");
 const vacinacaoDAO = require("../models/vacinacaoDAO");
+const geneticaDAO = require("../models/geneticaDAO");
 
 // Converte os identificadores recebidos no JSON para referências do MongoDB.
 function lerId(valor) {
@@ -38,12 +39,22 @@ async function listar(usuarioId) {
         id: _id.toString(), nome, ID, raca, racaEstimada, tipo, peso, nascimento, producao, alimentacao,
         revisaoGenetica: revisaoGenetica ?? 0
     }));
-    const animaisAtivos = new Set(animais.map(boi => boi.id));
-    // Inclui pendências antigas de animais que foram removidos antes do cancelamento ser registrado.
-    const aplicacoes = dados.aplicacoes.map(aplicacao => ({
-        ...aplicacao,
-        cancelada: !aplicacao.data_aplicacao && (Boolean(aplicacao.cancelada_em) || !animaisAtivos.has(String(aplicacao.boi_id)))
-    }));
+    const ativos = new Map(animais.map(boi => [boi.id, boi]));
+    // Doses antigas podem ter apenas o brinco da criação do lote. Consulte a ficha
+    // de saída pelo identificador interno, mesmo que o brinco tenha sido reutilizado.
+    const removidos = new Set(dados.aplicacoes.map(dose => String(dose.boi_id)).filter(id => !ativos.has(id)));
+    const arquivos = removidos.size
+        ? await geneticaDAO.identificarArquivados(usuarioId, [...removidos].map(lerId).filter(Boolean)) : [];
+    const arquivados = new Map(arquivos.map(boi => [String(boi._id), boi]));
+    const aplicacoes = dados.aplicacoes.map(aplicacao => {
+        const id = String(aplicacao.boi_id);
+        const animal = ativos.get(id) ?? arquivados.get(id);
+        return {
+            ...aplicacao,
+            ...(animal && { boi_nome: animal.nome, boi_identificacao: animal.ID }),
+            cancelada: !aplicacao.data_aplicacao && (Boolean(aplicacao.cancelada_em) || !ativos.has(id))
+        };
+    });
     return { ...dados, aplicacoes, animais };
 }
 

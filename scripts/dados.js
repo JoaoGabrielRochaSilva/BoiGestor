@@ -31,8 +31,8 @@ function contVacinacao(status) {
 async function carregarResumoVacinacao() {
     try {
         await vacinacaoDados.carregar();
-    } catch (erro) {
-        if (erro.status === 401) limparSessaoLocal();
+    } catch {
+        // O painel permite tentar novamente quando o resumo estiver indisponível.
     }
 }
 
@@ -44,10 +44,7 @@ async function carregarBois() {
         bois = dados;
         return true;
     } catch (erro) {
-        if (erro.status === 401) {
-            limparSessaoLocal();
-            return false;
-        }
+        if (erro.status === 401) return false;
 
         if (bois) notificarTexto("Erro ao carregar o rebanho", erro.message, "erro");
         return null;

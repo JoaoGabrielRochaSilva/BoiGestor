@@ -19,6 +19,12 @@ function validarDia(dia, nascimento, fuso, campo) {
     }
 }
 
+async function recalcularPeso(animalId, usuarioId, session) {
+    const ultima = await historicoDAO.buscarUltimaPesagem(String(animalId), usuarioId, session);
+    if (!ultima) throw new ErroAplicacao(409, "Mantenha pelo menos uma pesagem. Você pode corrigir o peso atual.");
+    await boiDAO.registrarVinculos([animalId], usuarioId, session, { peso: pesoDaPesagem(ultima) });
+}
+
 function cadastrar(id, usuarioId, { peso, producao, alimentacao, dataRegistro, dataCivil, fuso = "UTC" }) {
     if (!dataCivil) {
         try {
@@ -33,7 +39,6 @@ function cadastrar(id, usuarioId, { peso, producao, alimentacao, dataRegistro, d
 
         validarDia(dataCivil, boi.nascimento, fuso, "data_alteracao");
         const boiId = boi._id.toString();
-        const ultima = await historicoDAO.buscarUltimaPesagem(boiId, usuarioId, session);
         const registro = await historicoDAO.registrar({
             boi_id: boiId,
             usuario_id: usuarioId,
@@ -45,10 +50,7 @@ function cadastrar(id, usuarioId, { peso, producao, alimentacao, dataRegistro, d
             tipo_registro: "manual"
         }, session);
 
-        // Uma pesagem retroativa entra no histórico sem substituir um peso mais recente.
-        const pesoDaFicha = !ultima || dataRegistro >= new Date(ultima.data_alteracao)
-            ? { peso } : undefined;
-        await boiDAO.registrarVinculos([boi._id], usuarioId, session, pesoDaFicha);
+        await recalcularPeso(boi._id, usuarioId, session);
         return registro;
     });
 }
@@ -77,10 +79,7 @@ function alterarPesagem(usuarioId, boiId, id, corpo, remover) {
             validarDia(dia, animal.nascimento, fuso, "data");
             await historicoDAO.corrigirPesagem(registro, alvo, usuarioId, peso, session, data);
         }
-        // Mover ou remover uma pesagem pode mudar qual registro determina o peso da ficha.
-        const ultima = await historicoDAO.buscarUltimaPesagem(alvo, usuarioId, session);
-        if (!ultima) throw new ErroAplicacao(409, "Mantenha pelo menos uma pesagem. Você pode corrigir o peso atual.");
-        await boiDAO.registrarVinculos([animal._id], usuarioId, session, { peso: pesoDaPesagem(ultima) });
+        await recalcularPeso(animal._id, usuarioId, session);
         return { success: true };
     });
 }

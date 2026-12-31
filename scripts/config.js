@@ -54,6 +54,7 @@ async function requisitarJson(caminho, {
         throw new Error("Não foi possível conectar ao servidor. Tente novamente.");
     }
 
+    if (autenticada && resposta.status === 401) limparSessaoLocal();
     if (resposta.ok && resposta.status === 204) return null;
 
     const resultado = await resposta.json().catch(() => null);

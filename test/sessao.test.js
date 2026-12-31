@@ -121,3 +121,39 @@ test("falha de rede mantém a sessão e avisa que a saída não foi confirmada",
     assert.equal(dados.getItem("sessao_vacinacao"), "original");
     assert.deepEqual(aba.destinos, []);
 });
+
+test("a primeira recusa de sessão oculta todas as abas mesmo sem corpo JSON", async () => {
+    const dados = armazenamento();
+    const primeira = abrirAba(dados, async () => new Response(null, { status: 401 }));
+    const segunda = abrirAba(dados);
+    await assert.rejects(primeira.requisitarJson("/matrizes/opcoes"), { status: 401 });
+    assert.equal(dados.getItem("sessao_vacinacao"), null);
+    notificar(segunda, "sessao_vacinacao");
+    for (const aba of [primeira, segunda]) {
+        assert.equal(aba.document.documentElement.hidden, true);
+        assert.deepEqual(aba.destinos, ["Login/login.html"]);
+    }
+});
+
+test("uma recusa atrasada não encerra o login mais recente", async () => {
+    const dados = armazenamento();
+    let concluir;
+    const aba = abrirAba(dados, () => new Promise(resolve => { concluir = resolve; }));
+    const consulta = aba.requisitarJson("/vacinacao");
+    dados.setItem("sessao_vacinacao", "nova");
+    const nova = abrirAba(dados);
+    concluir(new Response(null, { status: 401 }));
+    await assert.rejects(consulta, { status: 401 });
+    assert.equal(dados.getItem("sessao_vacinacao"), "nova");
+    assert.deepEqual(aba.destinos, ["Login/login.html"]);
+    assert.deepEqual(nova.destinos, []);
+});
+
+test("erro de login e falta de permissão não encerram a sessão", async () => {
+    const dados = armazenamento();
+    const aba = abrirAba(dados, async url => new Response(null, { status: url.endsWith("/login") ? 401 : 403 }));
+    await assert.rejects(aba.requisitarJson("/auth/login", { autenticada: false }), { status: 401 });
+    await assert.rejects(aba.requisitarJson("/relatorios"), { status: 403 });
+    assert.equal(dados.getItem("sessao_vacinacao"), "original");
+    assert.deepEqual(aba.destinos, []);
+});

@@ -223,7 +223,7 @@ async function editarTela() {
         if (consultaEdicao !== consulta) return;
         const ultima = historico.find(registro => Number.isFinite(registro.peso_pesagem));
         const peso = ultima?.peso_pesagem ?? Number(animal.peso);
-        pesoEmEdicao = { animalId: animal.id, pesagemId: ultima?.id ?? null, peso };
+        pesoEmEdicao = { animalId: animal.id, pesagemId: ultima?.id ?? null, revisao: ultima?.revisao ?? 0, peso };
         campoPeso.value = peso;
         orientacaoPeso.textContent = ultima ? "Corrige a última pesagem e mantém a data."
             : "Atualiza o peso na ficha do animal.";

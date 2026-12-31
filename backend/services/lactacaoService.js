@@ -117,12 +117,11 @@ async function validarMedicao(usuarioId, animal, data, session) {
     }
 }
 
-async function conferir(usuarioId, animal, ficha, eventos, session, anteriores) {
+async function conferir(usuarioId, animal, ficha, eventos, session, anteriores, crias) {
     const ciclos = ciclosDe(eventos, ficha);
-    const problema = erroPartos(animal.nascimento, ciclos.map(c => c.inicio));
+    const problema = erroPartos(animal.nascimento, ciclos.map(c => c.inicio), crias);
     if (problema) throw new ErroAplicacao(409, problema, "data");
     if (ficha?.inicial?.situacao === "novilha") {
-        const crias = await partosService.nascimentos(String(animal._id), usuarioId, session);
         if (crias.some(cria => !ciclos.length || (cria.nascimento && cria.nascimento < ciclos[0].inicio))) {
             throw new ErroAplicacao(409, "Há crias vinculadas antes do primeiro parto. Confira a situação inicial e a genealogia.");
         }
@@ -151,7 +150,7 @@ async function conferir(usuarioId, animal, ficha, eventos, session, anteriores) 
     }
 }
 
-async function validarPartos(usuarioId, animal, antes, depois, session) {
+async function validarPartos(usuarioId, animal, antes, depois, session, crias) {
     const partos = lista => lista.filter(e => e.tipo === "parto");
     const anteriores = partos(antes);
     const atuais = partos(depois);
@@ -169,11 +168,11 @@ async function validarPartos(usuarioId, animal, antes, depois, session) {
         ciclosAnteriores[0].partoId = String(atuais[0]._id);
         ficha.inicial = null;
         if (inicial.secagem) ficha.secagens.push({ partoId: String(atuais[0]._id), data: inicial.secagem });
-        await conferir(usuarioId, animal, ficha, atuais, session, ciclosAnteriores);
+        await conferir(usuarioId, animal, ficha, atuais, session, ciclosAnteriores, crias);
         await lactacaoDAO.salvar(usuarioId, animal._id, null, ficha.secagens, session);
         return;
     }
-    await conferir(usuarioId, animal, ficha, atuais, session, ciclosAnteriores);
+    await conferir(usuarioId, animal, ficha, atuais, session, ciclosAnteriores, crias);
 }
 
 async function salvar(usuarioId, id, corpo) {
@@ -207,7 +206,8 @@ async function salvar(usuarioId, id, corpo) {
             ficha.secagens = ficha.secagens.filter(s => s.partoId !== partoId);
             if (secagem) ficha.secagens.push({ partoId, data: secagem });
         }
-        await conferir(usuarioId, animal, ficha, eventos, session, anteriores);
+        const crias = await partosService.nascimentos(String(animal._id), usuarioId, session);
+        await conferir(usuarioId, animal, ficha, eventos, session, anteriores, crias);
         await lactacaoDAO.salvar(usuarioId, animal._id, ficha.inicial, ficha.secagens, session);
         return { success: true };
     });
