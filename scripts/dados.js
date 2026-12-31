@@ -36,19 +36,10 @@ async function carregarResumoVacinacao() {
     }
 }
 
-// Retorna true para uma lista válida, false para sessão expirada e null para falha recuperável.
 async function carregarBois() {
-    try {
-        const dados = await requisitarJson("/bois", { mensagem: "Não foi possível listar os animais." });
-        if (!Array.isArray(dados)) throw new Error("A lista de animais recebida está inválida.");
-        bois = dados;
-        return true;
-    } catch (erro) {
-        if (erro.status === 401) return false;
-
-        if (bois) notificarTexto("Erro ao carregar o rebanho", erro.message, "erro");
-        return null;
-    }
+    const dados = await requisitarJson("/bois", { mensagem: "Não foi possível listar os animais." });
+    if (!Array.isArray(dados)) throw new Error("A lista de animais recebida está inválida.");
+    return dados;
 }
 
 // Conta as aplicações que exigem atenção hoje ou já passaram do prazo.

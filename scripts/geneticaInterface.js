@@ -448,7 +448,7 @@ const geneticaInterface = (() => {
         renderizar();
     }
 
-    async function abrir() {
+    async function abrir({ manterBusca = false } = {}) {
         const pedido = Symbol();
         consulta = pedido;
         const estado = $id("estadoGenetica");
@@ -463,7 +463,7 @@ const geneticaInterface = (() => {
             animais = new Map([...bois, ...familiares].map(item => [item.id, item]));
             cruzamentoInterface.carregar([...animais.values()], opcoes);
             $id("buscaGenetica").disabled = false;
-            $id("buscaGenetica").value = "";
+            if (!manterBusca) $id("buscaGenetica").value = "";
             filtrar();
         } catch (erro) {
             if (consulta !== pedido) return;

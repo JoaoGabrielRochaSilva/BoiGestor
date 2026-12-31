@@ -541,6 +541,7 @@ const vacinacaoInterface = (() => {
             atualizarBotoes();
             try {
                 const confirmacao = await salvar(formulario);
+                avisarAlteracao("vacinacao");
                 dialog.close();
                 notificar(confirmacao.titulo, confirmacao.descricao, "sucesso");
                 await carregarAba(confirmacao);
@@ -696,5 +697,11 @@ const vacinacaoInterface = (() => {
         return carregarAba();
     }
 
-    return { abrir, aplicarFiltro };
+    // Uma consulta iniciada antes da gravação em outra aba não cobre a mudança.
+    async function revalidar() {
+        if (carregamento) await carregamento;
+        if (QualAba() === aba && sessaoDaPaginaAtiva()) return carregarAba();
+    }
+
+    return { abrir, aplicarFiltro, revalidar };
 })();
