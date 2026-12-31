@@ -76,3 +76,32 @@ test("restauração individual envia apenas a revisão, o novo brinco e os aviso
     } });
     await dados.restaurar({ id: "abc", animal: { id: "abc", nome: "Sol" }, avisos: ["Arquivo antigo"] }, "001");
 });
+
+test("a prévia de exclusão recusa outro animal, revisão desatualizada ou resposta incompleta", async () => {
+    const animal = { id: "a", revisaoArquivo: 2 };
+    const previa = { ...animal, bloqueios: [], quantidades: { historico: 1, pesagens: 1, lotes: 0, canceladas: 0 } };
+    for (const alteracao of [{ id: "b" }, { revisaoArquivo: 1 }, { bloqueios: null }, { quantidades: null }, { quantidades: {} }]) {
+        const dados = carregar({ requisitarJson: async () => ({ ...previa, ...alteracao }) });
+        await assert.rejects(dados.impactoExclusao(animal), /ficha mudou/);
+    }
+});
+
+test("exclusão individual envia a referência e o impacto confirmados, sem dados de conta", async () => {
+    const animal = { id: "abc", usuario_id: "outra" };
+    const quantidades = { historico: 2, pesagens: 1, canceladas: 1, lotes: 1 };
+    const signal = new AbortController().signal;
+    const dados = carregar({ requisitarJson: async (rota, opcoes) => {
+        if (!opcoes.metodo) {
+            assert.equal(rota, "/bois/arquivados/abc/impacto");
+            assert.equal(opcoes.signal, signal);
+            return { ...animal, revisaoArquivo: 0, quantidades, bloqueios: [] };
+        }
+        assert.equal(rota, "/bois/arquivados/abc");
+        assert.equal(opcoes.metodo, "DELETE");
+        assert.deepEqual(JSON.parse(JSON.stringify(opcoes.dados)), {
+            id: "abc", revisaoArquivo: 0, quantidades, confirmar: true
+        });
+        return { id: "abc", success: true };
+    } });
+    await dados.excluirPermanentemente(await dados.impactoExclusao(animal, signal));
+});

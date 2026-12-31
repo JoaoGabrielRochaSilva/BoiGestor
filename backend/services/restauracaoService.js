@@ -51,7 +51,7 @@ async function lerArvore(usuarioId, session) {
 
 async function preparar(usuarioId, item, session, previa) {
     const id = new ObjectId(item.id);
-    const arquivo = await geneticaDAO.buscarParaRestaurar(id, usuarioId, session);
+    const arquivo = await geneticaDAO.buscarArquivoCompleto(id, usuarioId, session);
     if (!arquivo) throw new ErroAplicacao(404, "Animal arquivado não encontrado.");
     if (item.revisaoArquivo !== (arquivo.revisaoArquivo ?? 0)) {
         throw new ErroAplicacao(409, "O arquivo mudou. Atualize a lista e confira a saída.");

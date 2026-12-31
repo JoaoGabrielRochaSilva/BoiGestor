@@ -48,7 +48,14 @@ const arquivadosInterface = (() => {
             restaurar.className = "botao-restaurar";
             restaurar.setAttribute("aria-haspopup", "dialog");
             restaurar.setAttribute("aria-label", "Restaurar " + identificacao(animal));
-            linha.insertCell().append(restaurar);
+            const excluir = botaoHistorico("Excluir", "trash-can", null, true);
+            excluir.setAttribute("aria-label", "Excluir permanentemente " + identificacao(animal));
+            excluir.setAttribute("aria-haspopup", "dialog");
+            excluir.classList.add("excluir-arquivado");
+            const acoes = document.createElement("div");
+            acoes.className = "acoes-arquivado";
+            acoes.append(restaurar, excluir);
+            linha.insertCell().append(acoes);
         }
         return resultado.length > 0;
     }
@@ -153,6 +160,7 @@ const arquivadosInterface = (() => {
 
     function iniciar() {
         restauracaoInterface.iniciar();
+        exclusaoArquivadoInterface.iniciar();
         elemento("restaurarTodos").addEventListener("click", () => {
             restauracaoInterface.abrir(exibidos, true);
         });
@@ -166,10 +174,13 @@ const arquivadosInterface = (() => {
         elemento("conteudoArquivados").addEventListener("click", evento => {
             const linha = evento.target.closest("tr[data-arquivo]");
             if (!linha) return;
-            if (evento.target.closest(".botao-restaurar")) {
-                const animal = exibidos.find(item => item.id === linha.dataset.arquivo);
-                if (animal) restauracaoInterface.abrir([animal], false);
-            } else abrirFicha(linha.dataset.arquivo);
+            const animal = exibidos.find(item => item.id === linha.dataset.arquivo);
+            if (!animal) return;
+            if (evento.target.closest(".excluir-arquivado")) {
+                exclusaoArquivadoInterface.abrir(animal, identificacao(animal));
+            } else if (evento.target.closest(".botao-restaurar")) {
+                restauracaoInterface.abrir([animal], false);
+            } else if (!evento.target.closest(".acoes-arquivado")) abrirFicha(animal.id);
         });
         elemento("fichaArquivado").addEventListener("close", () => consultaFicha?.abort());
     }

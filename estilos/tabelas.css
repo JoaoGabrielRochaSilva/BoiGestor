@@ -257,7 +257,7 @@ table > tbody > tr:hover {
     outline-offset: 2px;
 }
 
-.botao-restaurar, #cancelarRestauracao {
+.botao-restaurar, #cancelarRestauracao, #formExclusaoArquivo button {
     border: 1px solid var(--cor-borda-controle);
     border-radius: var(--raio-10);
     padding: var(--espaco-10) var(--espaco-12);
@@ -288,4 +288,9 @@ table > tbody > tr:hover {
 .botao-restaurar:disabled, #cancelarRestauracao:disabled {
     opacity: .6;
     cursor: default;
+}
+
+.acoes-arquivado {
+    display: flex;
+    gap: var(--espaco-8);
 }

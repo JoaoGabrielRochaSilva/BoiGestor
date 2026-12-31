@@ -1,5 +1,6 @@
 const { ObjectId } = require("mongodb");
 const { ErroAplicacao } = require("../utils/ErroAplicacao");
+const exclusao = require("../services/exclusaoArquivadoService");
 const restauracao = require("../services/restauracaoService");
 const servico = require("../services/arquivadosService");
 
@@ -26,4 +27,12 @@ async function restaurarLote(req, res) {
     res.json(await restauracao.restaurarLote(req.usuarioId, req.body?.animais));
 }
 
-module.exports = { listar, consultar, analisar, restaurar, restaurarLote };
+async function impacto(req, res) {
+    res.json(await exclusao.impacto(req.usuarioId, req.params.id));
+}
+
+async function excluir(req, res) {
+    res.json(await exclusao.excluir(req.usuarioId, req.params.id, req.body));
+}
+
+module.exports = { listar, consultar, analisar, restaurar, restaurarLote, impacto, excluir };

@@ -298,7 +298,7 @@ button.acao-historico:enabled:is(:hover, :focus-visible) {
     margin-top: var(--espaco-8);
 }
 
-#restaurarArquivados {
+#restaurarArquivados, #excluirArquivado {
     width: min(94vw, 560px);
     max-height: 90vh;
     overflow-wrap: anywhere;
@@ -317,7 +317,7 @@ button.acao-historico:enabled:is(:hover, :focus-visible) {
     font-size: .925rem;
 }
 
-#itensRestauracao {
+#itensRestauracao, #impactoExclusaoArquivo {
     list-style: none;
     max-height: 32vh;
     overflow: auto;
@@ -327,12 +327,12 @@ button.acao-historico:enabled:is(:hover, :focus-visible) {
     font-size: .925rem;
 }
 
-#itensRestauracao li {
+#itensRestauracao li, #impactoExclusaoArquivo li {
     padding: var(--espaco-12);
     border-bottom: 1px solid var(--cor-borda-tabela);
 }
 
-#formRestauracao {
+#formRestauracao, #formExclusaoArquivo {
     margin-top: var(--espaco-12);
     gap: var(--espaco-12);
 }
@@ -341,7 +341,7 @@ button.acao-historico:enabled:is(:hover, :focus-visible) {
     width: 100%;
 }
 
-#revisaoRestauracao:not([hidden]) {
+#revisaoRestauracao:not([hidden]), #formExclusaoArquivo label:not([hidden]) {
     display: flex;
     align-items: baseline;
     gap: var(--espaco-8);
@@ -359,10 +359,43 @@ button.acao-historico:enabled:is(:hover, :focus-visible) {
     display: none;
 }
 
-#formRestauracao > div {
+#formRestauracao > div, #formExclusaoArquivo > div {
     display: flex;
     flex-wrap: wrap;
     justify-content: end;
     gap: var(--espaco-8);
     width: 100%;
+}
+
+#tituloExclusaoArquivo, #alvoExclusaoArquivo {
+    color: var(--cor-perigo-vacinacao);
+}
+
+#alvoExclusaoArquivo, #estadoExclusaoArquivo {
+    padding: 0;
+    margin: var(--espaco-8) 0;
+}
+
+#alvoExclusaoArquivo {
+    font-weight: bold;
+    font-size: 1rem;
+}
+
+#estadoExclusaoArquivo {
+    color: var(--cor-texto-secundario);
+}
+
+#formExclusaoArquivo input {
+    accent-color: var(--cor-perigo-vacinacao);
+}
+
+#formExclusaoArquivo button[type="submit"] {
+    background: var(--cor-perigo-vacinacao);
+    border-color: var(--cor-perigo-vacinacao);
+    color: var(--cor-superficie);
+}
+
+#formExclusaoArquivo button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
 }

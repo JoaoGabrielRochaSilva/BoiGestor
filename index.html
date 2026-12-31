@@ -42,6 +42,7 @@
     <script defer src="scripts/relatorioInterface.js"></script>
     <script defer src="scripts/arquivadosDados.js"></script>
     <script defer src="scripts/restauracaoInterface.js"></script>
+    <script defer src="scripts/exclusaoArquivadoInterface.js"></script>
     <script defer src="scripts/arquivadosInterface.js"></script>
     <script defer src="scripts/navegacao.js"></script>
 </head>
@@ -221,7 +222,7 @@
                         <table id="tabelaArquivados" aria-label="Animais arquivados">
                             <thead><tr>
                                 <th>ID</th><th>NOME</th><th>RAÇA</th><th>TIPO</th>
-                                <th>SAÍDA</th><th>MOTIVO</th><th data-sortable="false">AÇÃO</th>
+                                <th>SAÍDA</th><th>MOTIVO</th><th data-sortable="false">AÇÕES</th>
                             </tr></thead>
                             <tbody></tbody>
                         </table>
@@ -229,6 +230,23 @@
                 </div>
             </section>
         </div>
+
+        <dialog id="excluirArquivado" aria-labelledby="tituloExclusaoArquivo" aria-describedby="alvoExclusaoArquivo">
+            <h2 id="tituloExclusaoArquivo">Exclusão permanente</h2>
+            <p id="alvoExclusaoArquivo"></p>
+            <p id="estadoExclusaoArquivo" role="status"></p>
+            <ul id="impactoExclusaoArquivo"></ul>
+            <form id="formExclusaoArquivo">
+                <label hidden>
+                    <input type="checkbox" name="aceite" required>
+                    Entendo que a exclusão é permanente e que não poderei restaurar este animal.
+                </label>
+                <div>
+                    <button type="button" id="cancelarExclusaoArquivo" autofocus>Cancelar</button>
+                    <button type="submit" hidden disabled>Excluir permanentemente</button>
+                </div>
+            </form>
+        </dialog>
 
         <dialog id="restaurarArquivados" aria-labelledby="tituloRestauracao">
             <h2 id="tituloRestauracao">Restaurar animal</h2>

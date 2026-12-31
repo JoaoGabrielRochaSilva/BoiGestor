@@ -17,7 +17,7 @@ function listarArquivados(usuarioId) {
         .sort({ arquivadoEm: -1 }).toArray();
 }
 
-function buscarParaRestaurar(_id, usuarioId, session) {
+function buscarArquivoCompleto(_id, usuarioId, session) {
     return familiares().findOne({ _id, usuario_id: usuarioId, origem: "arquivado" }, { session });
 }
 
@@ -85,7 +85,7 @@ function removerExterno(id, usuarioId, session) {
 }
 
 module.exports = {
-    buscarParaRestaurar, retirarArquivo, listarArquivados, buscarArquivado, identificarFamiliares,
+    buscarArquivoCompleto, retirarArquivo, listarArquivados, buscarArquivado, identificarFamiliares,
     prepararColecao, listar, nascimentosPorMae, identificarArquivados, temFilhos, cadastrar, buscarExterno,
     atualizarExterno, removerExterno
 };

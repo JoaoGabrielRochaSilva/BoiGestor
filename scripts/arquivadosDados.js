@@ -86,5 +86,30 @@ const arquivadosDados = (() => {
         return processarGrupos("restaurar-lote", animais, undefined, progresso);
     }
 
-    return { listar, consultar, filtrar, diaSaida, motivos, analisar, restaurar, restaurarLote };
+    async function impactoExclusao(animal, signal) {
+        const previa = await requisitarJson("/bois/arquivados/" + encodeURIComponent(animal.id) + "/impacto", {
+            signal, mensagem: "Não foi possível verificar os vínculos."
+        });
+        const totais = previa.quantidades;
+        const validos = ["historico", "pesagens", "canceladas", "lotes"].every(campo =>
+            Number.isSafeInteger(totais?.[campo]) && totais[campo] >= 0);
+        if (previa.id !== animal.id || previa.revisaoArquivo !== (animal.revisaoArquivo ?? 0) ||
+            !Array.isArray(previa.bloqueios) || !validos || totais.pesagens > totais.historico) {
+            throw new Error("A ficha mudou. Atualize a lista e confira o animal novamente.");
+        }
+        return previa;
+    }
+
+    async function excluirPermanentemente({ id, revisaoArquivo, quantidades }) {
+        const resposta = await requisitarJson("/bois/arquivados/" + encodeURIComponent(id), {
+            metodo: "DELETE", dados: { id, revisaoArquivo, quantidades, confirmar: true },
+            mensagem: "Não foi possível confirmar a exclusão. Confira a lista antes de tentar novamente."
+        });
+        if (!resposta?.success || resposta.id !== id) throw new Error("Exclusão não confirmada. Confira a lista.");
+    }
+
+    return {
+        listar, consultar, filtrar, diaSaida, motivos, analisar, restaurar, restaurarLote,
+        impactoExclusao, excluirPermanentemente
+    };
 })();
