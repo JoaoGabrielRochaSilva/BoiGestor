@@ -19,17 +19,33 @@ async function registrar(dados, session) {
     return { _id: resultado.insertedId, ...dados };
 }
 
+// O dia do manejo prevalece sobre o instante UTC. Registros antigos sem dia
+// explícito usam a data UTC da ficha. No mesmo dia, vale o desempate do relatório.
+function historicoOrdenado(filtro, session) {
+    const diaLegado = {
+        $dateToString: {
+            format: "%Y-%m-%d",
+            date: { $convert: { input: "$data_alteracao", to: "date", onError: null } }
+        }
+    };
+    return colecaoHistorico().aggregate([
+        { $match: filtro },
+        { $set: { diaOrdenacao: { $ifNull: ["$data_registro", diaLegado] } } },
+        { $sort: { diaOrdenacao: -1, data_alteracao: -1, _id: -1 } },
+        { $unset: "diaOrdenacao" }
+    ], { session });
+}
+
 function buscarPorBoiId(boiId, usuarioId, session) {
-    return colecaoHistorico().find(filtroHistorico([boiId], usuarioId), { session })
-        .sort({ data_alteracao: -1, _id: -1 }).toArray();
+    return historicoOrdenado(filtroHistorico([boiId], usuarioId), session).toArray();
 }
 
 async function buscarUltimaPesagem(boiId, usuarioId, session) {
-    const registros = colecaoHistorico().find({
+    const registros = historicoOrdenado({
         ...filtroHistorico([boiId], usuarioId),
         tipo_registro: { $ne: "edicao" },
         $or: [{ peso: { $exists: true } }, { "dados_novos.peso": { $exists: true } }]
-    }, { session }).sort({ data_alteracao: -1, _id: -1 });
+    }, session);
     for await (const registro of registros) {
         if (pesoDaPesagem(registro) !== null) return registro;
     }

@@ -50,13 +50,14 @@ function cadastrar(campos, data, usuarioId, partoId, inicial) {
     });
 }
 
-async function ajustarPeso(animal, peso, { pesagemId, pesoAnterior }, usuarioId, session) {
+async function ajustarPeso(animal, peso, { pesagemId, pesoAnterior, revisaoPesagem }, usuarioId, session) {
     const boiId = animal._id.toString();
     const ultima = await historicoDAO.buscarUltimaPesagem(boiId, usuarioId, session);
     const pesoAtual = ultima ? pesoDaPesagem(ultima) : Number(animal.peso);
     // Uma ficha sem referência à pesagem só pode repetir o peso atual.
     const referenciaAntiga = pesagemId !== undefined && pesagemId !== (ultima?._id.toString() ?? null);
-    if (referenciaAntiga || (peso !== pesoAtual && (pesagemId === undefined || pesoAnterior !== pesoAtual))) {
+    const podeCorrigir = pesagemId !== undefined && pesoAnterior === pesoAtual && revisaoPesagem === (ultima?.revisao ?? 0);
+    if (referenciaAntiga || (peso !== pesoAtual && !podeCorrigir)) {
         return { status: 409, mensagem: "A última pesagem mudou. Reabra a edição para atualizá-la." };
     }
 
@@ -160,7 +161,7 @@ function remover(id, usuarioId, motivo, revisaoGenetica) {
         const resultado = await boiDAO.remover(id, usuarioId, session);
         if (!resultado.deletedCount) return animalIndisponivel;
 
-        await vacinacaoDAO.cancelarPendenciasAnimal(id, usuarioId, session);
+        await vacinacaoDAO.registrarSaidaAnimal(animal, usuarioId, session);
         return { success: true };
     });
 }

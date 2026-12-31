@@ -218,6 +218,11 @@ const vacinacaoInterface = (() => {
                 criarElemento("span", status, `status-vacinacao ${classe}`),
                 emAberto ? acoes : "—"
             );
+            const naAplicacao = aplicacao.animal_aplicado;
+            if (naAplicacao && (naAplicacao.nome !== aplicacao.boi_nome || naAplicacao.ID !== aplicacao.boi_identificacao)) {
+                linha.cells[0].append(criarElemento("br"),
+                    criarElemento("small", `Na aplicação · ${naAplicacao.nome} · #${naAplicacao.ID}`));
+            }
             if (aplicacao.vacina_aplicada?.fabricante) {
                 linha.cells[1].title = aplicacao.vacina_aplicada.fabricante;
             }

@@ -368,7 +368,9 @@ test("corrige a última pesagem na data original e preserva o histórico", async
     const rotaBoi = "/bois/" + boi.id;
     const rotaHistorico = "/historico/" + boi.id;
     const [inicial] = await requisitar("GET", rotaHistorico, { conta });
-    await requisitar("PUT", rotaBoi, { conta, dados: { ...campos, peso: 349, pesagemId: inicial.id, pesoAnterior: 350 } });
+    await requisitar("PUT", rotaBoi, {
+        conta, dados: { ...campos, peso: 349, pesagemId: inicial.id, pesoAnterior: 350, revisaoPesagem: 0 }
+    });
     const [inicialCorrigida, ...pesagensExtras] = await requisitar("GET", rotaHistorico, { conta });
     assert.equal(pesagensExtras.length, 0);
     assert.equal(inicialCorrigida.id, inicial.id);
@@ -388,7 +390,7 @@ test("corrige a última pesagem na data original e preserva o histórico", async
     const atual = (await requisitar("GET", "/bois", { conta })).find(item => item.id === boi.id);
     assert.equal(atual.peso, 375);
 
-    const correcao = { ...campos, peso: 374, pesagemId: ultima.id, pesoAnterior: 375 };
+    const correcao = { ...campos, peso: 374, pesagemId: ultima.id, pesoAnterior: 375, revisaoPesagem: 0 };
     await requisitar("PUT", rotaBoi, { conta: segundaConta, dados: correcao, status: 404 });
     await requisitar("PUT", rotaBoi, { conta, dados: { ...correcao, pesagemId: null }, status: 409 });
     await requisitar("PUT", rotaBoi, { conta, dados: correcao });
@@ -1429,6 +1431,171 @@ test("edições antigas não sobrescrevem uma filiação removida nem apagam uma
     await requisitar("DELETE", externo, { conta, dados: { revisaoGenetica: familiar.revisaoGenetica } });
 });
 
+test("a ficha exige nova conferência se só o dia da pesagem mudou em outra aba", async () => {
+    const conta = primeiraConta;
+    const campos = { ...ficha, nome: "Peso original", ID: "qa-peso-data", peso: 31 };
+    const { boi } = await requisitar("POST", "/bois", { conta, dados: campos, status: 201 });
+    const rota = "/historico/" + boi.id;
+    const [inicial] = await requisitar("GET", rota, { conta });
+    const correcao = {
+        ...campos, nome: "Correção", peso: 35, pesagemId: inicial.id,
+        pesoAnterior: inicial.peso_pesagem, revisaoPesagem: inicial.revisao ?? 0
+    };
+    await requisitar("PUT", rota + "/" + inicial.id, { conta, dados: { data, peso: 31, revisao: 0 } });
+    for (const revisaoPesagem of [0, undefined]) {
+        await requisitar("PUT", "/bois/" + boi.id, { conta, dados: { ...correcao, revisaoPesagem }, status: 409 });
+    }
+    const atual = (await requisitar("GET", "/bois", { conta })).find(item => item.id === boi.id);
+    assert.deepEqual([atual.nome, atual.peso], [campos.nome, 31]);
+    const [movida] = await requisitar("GET", rota, { conta });
+    assert.deepEqual([movida.data_registro, movida.peso_pesagem, movida.revisao], [data, 31, 1]);
+    await requisitar("PUT", "/bois/" + boi.id, { conta, dados: { ...correcao, revisaoPesagem: movida.revisao } });
+    const corrigida = (await requisitar("GET", rota, { conta })).find(item => item.id === inicial.id);
+    assert.deepEqual([corrigida.data_registro, corrigida.peso_pesagem, corrigida.revisao], [data, 35, 2]);
+});
+
+test("a data civil e o desempate diário coincidem na ficha, histórico e relatório", async () => {
+    const conta = primeiraConta;
+    const campos = { ...ficha, nome: "Pesagens mistas", ID: "qa-peso-fuso", peso: 300 };
+    const { boi } = await requisitar("POST", "/bois", { conta, dados: campos, status: 201 });
+    const rota = "/historico/" + boi.id;
+    const [inicial] = await requisitar("GET", rota, { conta });
+    const inicio = "2025-01-01";
+    const fim = "2025-01-03";
+    const fuso = "America/Sao_Paulo";
+    await requisitar("PUT", rota + "/" + inicial.id, { conta, dados: { data: inicio, peso: 300, revisao: 0 } });
+    const adicionar = async (peso, data_alteracao) => (await requisitar("POST", "/historico", {
+        conta, dados: { boi_id: boi.id, peso, data_alteracao, fuso }, status: 201
+    })).historico;
+    const conferir = async (peso, indicador) => {
+        const atual = (await requisitar("GET", "/bois", { conta })).find(item => item.id === boi.id);
+        const [ultima] = await requisitar("GET", rota, { conta });
+        const filtros = new URLSearchParams({ finalidade: "engorda", inicio, fim, animal: boi.id, fuso });
+        const { linhas } = await requisitar("GET", "/relatorios?" + filtros, { conta });
+        assert.deepEqual([atual.peso, ultima.peso_pesagem, linhas[0].ultima.valor], [peso, peso, peso]);
+        assert.equal(linhas[0].indicador, indicador);
+    };
+    await adicionar(302, "2025-01-02T23:30:00-03:00");
+    const final = await adicionar(305, fim);
+    await conferir(305, 2.5);
+    await adicionar(303, "2025-01-02T23:40:00-03:00");
+    await conferir(305, 2.5);
+    await requisitar("DELETE", rota + "/" + final.id, { conta, dados: { revisao: 0 } });
+    await conferir(303, 3);
+    await adicionar(306, fim);
+    const repetida = await adicionar(307, fim);
+    await conferir(307, 3.5);
+    // Uma medição antiga sem dia explícito não pode cair para o fim da lista.
+    await banco.collection("historicoBois").updateOne({ _id: new ObjectId(repetida.id) }, { $unset: { data_registro: "" } });
+    await conferir(307, 3.5);
+    await adicionar(304, "2025-01-02T23:50:00-03:00");
+    await conferir(307, 3.5);
+});
+
+test("filiação sem evento respeita a idade da mãe e o intervalo entre partos nos dois sentidos", async () => {
+    const conta = primeiraConta;
+    const maeId = await cadastrarParaCorrecao("qa-idade-mae", { tipo: "Matriz", nascimento: "2024-01-02" });
+    const nascimento = "2025-01-01";
+    const cria = { ...ficha, ID: "qa-idade-cria", nome: "Cria", maeId, nascimento, filiacaoMae: "confirmada" };
+    const incluir = (campos, status) => requisitar("POST", "/bois", { conta, dados: { ...cria, ...campos }, status });
+    const alterar = (id, campos, status) => requisitar("PATCH", "/bois/" + id + "/genealogia", {
+        conta, dados: { revisaoGenetica: 0, ...campos }, status
+    });
+    const parto = (data, status) => requisitar("POST", "/relatorios/matrizes/" + maeId + "/eventos", {
+        conta, dados: { tipo: "parto", data, crias: 2 }, status
+    });
+    await incluir({ nascimento: "2024-01-03" }, 400);
+    await incluir({ nascimento: "2024-12-31" }, 400);
+    const { boi } = await incluir({}, 201);
+    await alterar(maeId, { nascimento: "2024-12-31" }, 400);
+    await alterar(boi.id, { nascimento: "2024-12-31" }, 400);
+    await parto("2025-01-02", 409);
+    await incluir({ ID: "qa-gemea" }, 201);
+    await parto(nascimento, 201);
+    await incluir({ ID: "qa-excedente" }, 409);
+    await incluir({ ID: "qa-intervalo", nascimento: "2025-01-02" }, 400);
+    await incluir({ ID: "qa-intervalo", nascimento: "2025-06-29" }, 400);
+    const { boi: ultima } = await incluir({ ID: "qa-intervalo", nascimento: "2025-06-30" }, 201);
+    await requisitar("DELETE", "/bois/" + ultima.id, { conta, dados: { motivoSaida: "venda", revisaoGenetica: 0 } });
+    await parto("2025-07-01", 409);
+    await parto("2025-06-30", 201);
+});
+
+test("a inclusão simultânea de uma cria e um parto incompatível só aceita um dos dois", async () => {
+    const conta = primeiraConta;
+    const maeId = await cadastrarParaCorrecao("qa-mae-simultanea", { tipo: "Matriz" });
+    const headers = { Authorization: "Bearer " + conta.token, "Content-Type": "application/json" };
+    const incluir = (rota, dados) => fetch(api + rota, { method: "POST", headers, body: JSON.stringify(dados) });
+    const [cria, parto] = await Promise.all([
+        incluir("/bois", { ...ficha, ID: "qa-cria-simultanea", nome: "Cria", maeId, nascimento: data, filiacaoMae: "confirmada" }),
+        incluir("/relatorios/matrizes/" + maeId + "/eventos", { tipo: "parto", data: "2025-01-16" })
+    ]);
+    assert.deepEqual([cria.status, parto.status].sort(), [201, 409]);
+    const animais = await requisitar("GET", "/bois", { conta });
+    assert.equal(animais.some(animal => animal.maeId === maeId), cria.ok);
+});
+
+test("lactação inicial e filiação se validam mesmo sem parto registrado em Matrizes", async () => {
+    const conta = primeiraConta;
+    const maeId = await cadastrarParaCorrecao("qa-mae-lactacao", { tipo: "Leiteira", acompanhar_reproducao: true });
+    const rota = "/relatorios/animais/" + maeId + "/lactacao";
+    const cria = await cadastrarParaCorrecao("qa-sem-evento", { maeId, nascimento: data });
+    const inicial = (inicio, status) => requisitar("PUT", rota, {
+        conta, dados: { revisao: 0, inicial: { situacao: "lactacao", inicio } }, status
+    });
+    await inicial("2025-01-16", 409);
+    await inicial(data, 200);
+    await requisitar("PATCH", "/bois/" + cria + "/genealogia", {
+        conta, dados: { revisaoGenetica: 0, nascimento: "2025-01-14" }, status: 409
+    });
+});
+
+test("vacinação distingue o brinco na aplicação, na saída e na reutilização por outro animal", async () => {
+    const conta = primeiraConta;
+    const id = await cadastrarParaCorrecao("qa-brinco-1", { nome: "Original" });
+    const vacinaId = new ObjectId().toString();
+    await requisitar("POST", "/vacinacao/vacinas", { conta, dados: { id: vacinaId, nome: "Histórico" }, status: 201 });
+    const plano = {
+        id: new ObjectId().toString(), vacina_id: vacinaId, animais_ids: [id], nome: "Histórico",
+        data_primeira_dose: data, quantidade_doses: 2, intervalo_dias: 7
+    };
+    await requisitar("POST", "/vacinacao/lotes", { conta, dados: plano, status: 201 });
+    const doses = async () => (await requisitar("GET", "/vacinacao", { conta })).aplicacoes.filter(x => x.boi_id === id);
+    const [pendente] = await doses();
+    const editar = (nome, ID, revisaoGenetica) => requisitar("PUT", "/bois/" + id, {
+        conta, dados: { ...ficha, nome, ID, revisaoGenetica }
+    });
+    await editar("Corrigida", "qa-brinco-2", 0);
+    const confirmar = revisaoAnimal => requisitar("PATCH", "/vacinacao/aplicacoes/" + pendente._id, {
+        conta, dados: { data_aplicacao: data, revisao: 0, vacinaId, revisaoVacina: 0, revisaoAnimal }
+    });
+    await confirmar(1);
+    const identidade = { nome: "Corrigida", ID: "qa-brinco-2" };
+    const aplicadas = await doses();
+    assert.deepEqual(aplicadas[0].animal_aplicado, identidade);
+    assert.equal(aplicadas[1].boi_identificacao, identidade.ID);
+    await editar("Vendida", "qa-brinco-3", 1);
+    await confirmar(2);
+    await requisitar("DELETE", "/bois/" + id, { conta, dados: { motivoSaida: "venda", revisaoGenetica: 2 } });
+    await cadastrarParaCorrecao("qa-brinco-1", { nome: "Outra" });
+    const [aplicada, cancelada] = await doses();
+    assert.deepEqual(aplicada.animal_aplicado, identidade);
+    assert.equal(aplicada.vacina_aplicada.id, vacinaId);
+    assert.equal(aplicada.cancelada, false);
+    assert.equal(cancelada.cancelada, true);
+    assert.equal(cancelada.animal_aplicado, undefined);
+    for (const dose of [aplicada, cancelada]) {
+        assert.deepEqual([dose.boi_nome, dose.boi_identificacao], ["Vendida", "qa-brinco-3"]);
+    }
+    // Uma dose antiga só guardava o brinco da criação do lote.
+    await banco.collection("aplicacoes_vacina").updateOne({ _id: new ObjectId(aplicada._id) }, {
+        $set: { boi_nome: "Original", boi_identificacao: "qa-brinco-1" }, $unset: { animal_aplicado: "" }
+    });
+    const [legada] = await doses();
+    assert.deepEqual([legada.boi_nome, legada.boi_identificacao], ["Vendida", "qa-brinco-3"]);
+    assert.equal(legada.animal_aplicado, undefined);
+});
+
 test("confirma a senha atual para alterar a conta e invalida as sessões anteriores", async () => {
     const conta = primeiraConta;
     const rota = "/usuarios/" + conta.usuario.id;
@@ -1516,7 +1683,7 @@ test("a versão da ficha protege nome e brinco de uma correção de peso em outr
     const [peso] = await requisitar("GET", "/historico/" + boi.id, { conta });
     const nova = { ...inicial, nome: "Atual", ID: "qa-atual" };
     const salvo = await requisitar("PUT", rota, { conta, dados: nova });
-    const correcao = { pesagemId: peso.id, pesoAnterior: inicial.peso, peso: 365 };
+    const correcao = { pesagemId: peso.id, pesoAnterior: inicial.peso, peso: 365, revisaoPesagem: 0 };
     await requisitar("PUT", rota, { conta, dados: { ...inicial, ...correcao }, status: 409 });
     await requisitar("PUT", rota, { conta, dados: { ...inicial, revisaoGenetica: undefined }, status: 409 });
     const obter = async () => (await requisitar("GET", "/bois", { conta })).find(x => x.id === boi.id);

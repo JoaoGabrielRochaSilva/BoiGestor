@@ -83,9 +83,19 @@ const relatorioInterface = (() => {
         return Object.fromEntries(new FormData($id("filtrosRelatorio")).entries());
     }
 
+    function invalidarResultado(mensagem = "") {
+        consulta?.abort();
+        relatorioAtual = null;
+        $id("conteudoRelatorio").hidden = true;
+        $id("conteudoMatrizesRelatorio").hidden = true;
+        $id("recarregarRelatorio").hidden = true;
+        atualizarBotoes(false);
+        $id("mensagemRelatorio").textContent = mensagem;
+    }
+
     // Uma nova consulta substitui a anterior. Após uma gravação, a tentativa de recuperação só repete a leitura.
     async function carregar({ atualizarOpcoes = false, alteracaoSalva = false } = {}) {
-        consulta?.abort();
+        invalidarResultado();
         const filtros = lerFiltros();
         const matrizes = filtros.finalidade === "matriz";
         if (!validarFormulario($id("filtrosRelatorio"), {
@@ -95,20 +105,13 @@ const relatorioInterface = (() => {
                 if (dias >= 366) return "Informe um período de até 366 dias.";
                 if ((matrizes || filtros.finalidade === "leite") && filtros.fim > vacinacaoDados.hoje()) return "A data final deve ser até hoje.";
             }
-        })) {
-            $id("mensagemRelatorio").textContent = "";
-            return;
-        }
+        })) return;
 
         const controle = new AbortController();
         consulta = controle;
         const restaurar = iniciarAcaoBotao($id("filtrosRelatorio").querySelector('[type="submit"]'), "Aplicando…", controle.signal);
         const mensagem = $id("mensagemRelatorio");
         $id("entrarRelatorio").hidden = true;
-        $id("recarregarRelatorio").hidden = true;
-        $id("conteudoRelatorio").hidden = true;
-        $id("conteudoMatrizesRelatorio").hidden = true;
-        atualizarBotoes(false);
         mensagem.textContent = "Carregando relatório…";
 
         try {
@@ -629,9 +632,8 @@ const relatorioInterface = (() => {
     function abrirLote() {
         const form = $id("formLoteRelatorio");
         form.reset();
-        const { finalidade, lote } = $id("filtrosRelatorio").elements;
-        form.elements.finalidade.value = finalidade.value;
-        atualizarOpcoesLote(lote.value);
+        form.elements.finalidade.value = filtrosAtivos.finalidade;
+        atualizarOpcoesLote(filtrosAtivos.lote);
         mostrarDialog("loteRelatorio");
     }
 
@@ -647,16 +649,16 @@ const relatorioInterface = (() => {
 
     function atualizarAlvo() {
         const campos = $id("formLancamentoRelatorio").elements;
-        const { finalidade, lote } = $id("filtrosRelatorio").elements;
+        const { finalidade, lote } = filtrosAtivos;
         const paraLote = modoLancamento === "trato" && campos.escopo.value === "lote";
         // Na edição, o destino pode ficar fora do lote usado para consultar o relatório.
-        const animais = animaisDaFinalidade(finalidade.value).filter(animal =>
-            registroEmEdicao || !lote.value || animal.loteId === lote.value
+        const animais = animaisDaFinalidade(finalidade).filter(animal =>
+            registroEmEdicao || !lote || animal.loteId === lote
         );
-        const itens = paraLote ? lotesDaFinalidade(finalidade.value) : rotularAnimais(animais);
+        const itens = paraLote ? lotesDaFinalidade(finalidade) : rotularAnimais(animais);
         $id("rotuloAlvoRelatorio").textContent = paraLote ? "Lote" : "Animal";
         opcoesSelect(campos.alvo, itens, itens.length ? "Selecione" : "Nenhum cadastro para esta finalidade",
-            paraLote ? lote.value : "");
+            paraLote ? lote : "");
         atualizarDatasLancamento();
     }
 
@@ -665,7 +667,7 @@ const relatorioInterface = (() => {
         const form = $id("formLancamentoRelatorio");
         const campos = form.elements;
         form.reset();
-        const finalidade = $id("filtrosRelatorio").elements.finalidade.value;
+        const { finalidade } = filtrosAtivos;
         modoLancamento = modo === "trato" ? "trato" : finalidade;
         const trato = modoLancamento === "trato";
         campos.escopo.disabled = Boolean(registro);
@@ -819,10 +821,10 @@ const relatorioInterface = (() => {
             evento.preventDefault();
             carregar({ atualizarOpcoes: true });
         });
+        for (const campo of [inicio, fim]) {
+            campo.addEventListener("input", () => invalidarResultado("Aplique o período para atualizar o relatório."));
+        }
         finalidade.addEventListener("change", () => {
-            $id("conteudoRelatorio").hidden = true;
-            $id("conteudoMatrizesRelatorio").hidden = true;
-            atualizarBotoes(false);
             atualizarAcoes();
             atualizarLotesDoFiltro();
             carregar();

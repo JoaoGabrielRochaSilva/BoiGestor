@@ -11,7 +11,13 @@ const { DIA_MS, dataCivil } = require("./relatorioService");
 const idadeMinimaParto = 365;
 const intervaloMinimoPartos = 180;
 
-function erroPartos(nascimento, datas) {
+function erroPartos(nascimento, datas, crias = []) {
+    // Gêmeos, uma lactação inicial e o evento do mesmo dia representam um só parto.
+    // A filiação restringe as datas possíveis sem criar eventos em Matrizes.
+    if (crias.length) {
+        const nascimentos = crias.map(cria => cria.nascimento).filter(Boolean);
+        datas = [...new Set([...datas, ...nascimentos])].sort();
+    }
     if (nascimento && datas.length && dataCivil(datas[0]) - dataCivil(nascimento) < idadeMinimaParto * DIA_MS) {
         return `Confira o nascimento. O primeiro parto deve ocorrer pelo menos ${idadeMinimaParto} dias depois.`;
     }

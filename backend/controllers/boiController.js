@@ -119,14 +119,15 @@ async function atualizar(req, res) {
         const { erro, campo, campos } = validarAnimal(req.body, { exigirPeso: false });
         if (erro) return responderErro(res, 400, erro, campo);
 
-        const { pesagemId, pesoAnterior, revisaoGenetica = 0 } = req.body;
+        const { pesagemId, pesoAnterior, revisaoPesagem, revisaoGenetica = 0 } = req.body;
         if (pesagemId !== undefined && ((pesagemId !== null &&
             (typeof pesagemId !== "string" || !ObjectId.isValid(pesagemId))) ||
             typeof pesoAnterior !== "number" || !Number.isFinite(pesoAnterior) || campos.peso === undefined)) {
             return responderErro(res, 400, "Confira a pesagem que deseja corrigir.");
         }
 
-        const resultado = await rebanhoService.atualizar(id, campos, { pesagemId, pesoAnterior, revisaoGenetica }, req.usuarioId);
+        const referencia = { pesagemId, pesoAnterior, revisaoPesagem, revisaoGenetica };
+        const resultado = await rebanhoService.atualizar(id, campos, referencia, req.usuarioId);
         if (resultado.mensagem) return responderErro(res, resultado.status, resultado.mensagem, resultado.campo);
         return res.status(200).json({
             success: true,

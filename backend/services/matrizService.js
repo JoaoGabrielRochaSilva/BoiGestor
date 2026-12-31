@@ -204,9 +204,12 @@ async function validarHistorico(usuarioId, matriz, antes, depois, session) {
     if (!cicloValido(depois)) {
         return { status: 409, mensagem: "Há uma prenhez confirmada nesse ciclo. Confira o diagnóstico ou o parto antes de registrar outra cobertura.", campo: "data" };
     }
-    const conflito = await partosService.validarEventos(matriz._id.toString(), usuarioId, antes, depois, session);
+    const temParto = evento => evento.tipo === "parto";
+    if (!antes.some(temParto) && !depois.some(temParto)) return;
+    const crias = await partosService.nascimentos(String(matriz._id), usuarioId, session);
+    const conflito = partosService.validarEventos(antes, depois, crias);
     if (conflito) return conflito;
-    await lactacao.validarPartos(usuarioId, matriz, antes, depois, session);
+    await lactacao.validarPartos(usuarioId, matriz, antes, depois, session, crias);
 }
 
 async function salvarEvento(usuarioId, id, dados, opcoes) {

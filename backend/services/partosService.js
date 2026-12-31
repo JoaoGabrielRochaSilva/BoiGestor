@@ -3,6 +3,7 @@ const lactacaoDAO = require("../models/lactacaoDAO");
 const matrizDAO = require("../models/matrizDAO");
 const boiDAO = require("../models/boiDAO");
 const geneticaDAO = require("../models/geneticaDAO");
+const { erroPartos } = require("./integridadeAnimal");
 
 // Mesma regra da sugestão de pai. Uma cobertura sem identificação também gera ambiguidade.
 function paiDoCiclo(eventos, data) {
@@ -27,11 +28,9 @@ async function nascimentos(maeId, usuarioId, session) {
 
 // A chave histórica de um parto é o par mãe e dia de nascimento. Não altere fichas
 // de descendentes silenciosamente, inclusive quando já saíram do rebanho.
-async function validarEventos(maeId, usuarioId, antes, depois, session) {
+function validarEventos(antes, depois, crias) {
     const partos = depois.filter(item => item.tipo === "parto");
     const anteriores = antes.filter(item => item.tipo === "parto");
-    if (!anteriores.length && !partos.length) return;
-    const crias = await nascimentos(maeId, usuarioId, session);
     for (const parto of anteriores) {
         if (!crias.some(cria => cria.nascimento === parto.data)) continue;
         if (!partos.some(item => item._id.equals(parto._id) && item.data === parto.data)) {
@@ -68,11 +67,16 @@ async function validarCria(animal, original, usuarioId, session, { partoId, desv
     if (maeId && (!mesmaOrigem || original?.filiacaoMae !== animal.filiacaoMae)) {
         const id = new ObjectId(maeId);
         const [ficha] = await lactacaoDAO.listar(usuarioId, [id], session);
-        if (ficha?.inicial?.situacao === "novilha") {
-            eventos = await matrizDAO.listar(usuarioId, [id], nascimento, session);
-            if (!eventos.some(e => e.tipo === "parto")) {
-                return conflito("A mãe consta como novilha. Registre o parto em Matrizes ou corrija a situação inicial em Leite.", "maeId");
-            }
+        // Considere também os partos posteriores ao nascimento que está sendo lançado.
+        eventos = await matrizDAO.listar(usuarioId, [id], null, session);
+        const datas = eventos.filter(e => e.tipo === "parto").map(e => e.data);
+        if (ficha?.inicial?.situacao === "novilha" && !datas.some(data => !nascimento || data <= nascimento)) {
+            return conflito("A mãe consta como novilha. Registre o parto em Matrizes ou corrija a situação inicial em Leite.", "maeId");
+        }
+        if (nascimento) {
+            if (ficha?.inicial?.inicio) datas.push(ficha.inicial.inicio);
+            const problema = erroPartos(null, datas, [animal]);
+            if (problema) return conflito(problema, "nascimento");
         }
     }
     if (!maeId || !nascimento) {
