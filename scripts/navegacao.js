@@ -28,10 +28,15 @@ $(window).ready(function() {
 // O menu só fica disponível após a primeira leitura válida do rebanho.
 function clicou(botao, cobertura) {
     if (!Array.isArray(bois)) return;
+    const anterior = QualAba();
+    if (anterior === "Relatório" && botao !== anterior) {
+        fecharAvisoFormulario(document.getElementById("filtrosRelatorio"));
+    }
     fecharMenuAnimal();
     mostraDiv(botao);
     sincronizarMenus();
     atualizarExibicaoRebanho();
+    if (anterior && (botao === "Painel" || botao === "Animais")) revalidarRebanho();
 
     if (botao === "Genética") return geneticaInterface.abrir();
 

@@ -47,3 +47,37 @@ test("o fim de uma consulta cancelada não libera o botão da consulta seguinte"
     atual();
     assert.deepEqual(botao.childNodes, ["Aplicar"]);
 });
+
+test("corrigir ou deixar o filtro fecha apenas o aviso do próprio formulário", () => {
+    const mensagem = {
+        dataset: {}, replaceChildren() {}, matches() { return this.aberta; },
+        hidePopover() { this.aberta = false; }, showPopover() { this.aberta = true; }
+    };
+    const principal = { append() {} };
+    const app = {
+        clearTimeout,
+        document: {
+            querySelector: seletor => seletor === "main" ? principal : mensagem,
+            createElement: () => ({
+                ...elemento(), classList: { add() {} }, append() {}, addEventListener() {}
+            })
+        }
+    };
+    runInNewContext(script, app);
+    const campo = { name: "fim", value: "2026-12-31", willValidate: true,
+        closest: () => null, getClientRects: () => [1], focus() {} };
+    const form = { elements: Object.assign([campo], { namedItem: () => campo }), closest: () => null };
+    const invalido = () => app.validarFormulario(form, { fim: () => "Período inválido" });
+    assert.equal(invalido(), false);
+    assert.equal(mensagem.aberta, true);
+    assert.equal(app.validarFormulario(form), true);
+    assert.equal(mensagem.aberta, false);
+    invalido();
+    app.fecharAvisoFormulario(form);
+    assert.equal(mensagem.aberta, false);
+    invalido();
+    app.notificarTexto("Falha de rede", "Tente novamente", "erro");
+    app.fecharAvisoFormulario(form);
+    assert.equal(app.validarFormulario(form), true);
+    assert.equal(mensagem.aberta, true);
+});

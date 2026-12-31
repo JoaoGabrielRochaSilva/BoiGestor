@@ -51,13 +51,109 @@ function mostrarTabelaRebanho(aba) {
     aparecerTabela("#tableAnimais");
 }
 
-// Atualiza a aba após o cadastro, a edição ou a remoção de um animal.
-async function atualizarTabela() {
-    const [sessaoValida] = await Promise.all([carregarBois(), carregarResumoVacinacao()]);
-    if (sessaoValida !== true) return false;
+let canalRebanho;
+let leituraRebanho;
+let rebanhoInvalidado = false;
 
+// A tabela paginada e os gráficos só precisam ser recriados se os dados mudarem.
+function estadoExibidoRebanho() {
+    const resumo = vacinacaoDados.obterResumo();
+    return JSON.stringify([bois, resumo?.totais, resumo && [...resumo.porAnimal]]);
+}
+
+// Compartilhe leituras simultâneas, mas uma gravação exige uma consulta posterior a ela.
+async function revalidarRebanho(forcar = false, sincronizar = false) {
+    if (!sessaoDaPaginaAtiva()) return false;
+    if (leituraRebanho && !forcar) return leituraRebanho;
+    const anterior = forcar ? null : estadoExibidoRebanho();
+    // Vacinação já carrega o resumo ao atualizar as próprias tabelas.
+    const atualizarVacinas = sincronizar && forcar && QualAba() === "Vacinação";
+    const leitura = consultarRebanho();
+    leituraRebanho = leitura;
+    try {
+        return await leitura;
+    } finally {
+        if (leituraRebanho === leitura) leituraRebanho = null;
+    }
+
+    async function consultarRebanho() {
+        let animais;
+        try {
+            [animais] = await Promise.all([
+                carregarBois(), atualizarVacinas ? null : carregarResumoVacinacao()
+            ]);
+        } catch (erro) {
+            if (leitura === leituraRebanho && sessaoDaPaginaAtiva() && erro.status !== 401) {
+                notificarTexto("Erro ao carregar o rebanho", erro.message, "erro", document.querySelector("dialog[open]"));
+            }
+            return false;
+        }
+        if (leitura !== leituraRebanho || !sessaoDaPaginaAtiva()) return false;
+
+        // A seleção e a revisão pertencem à ficha aberta, mesmo quando a tabela muda.
+        bois = animais;
+        // Uma pesagem retroativa pode alterar as metas sem mudar o peso atual.
+        if (forcar || anterior !== estadoExibidoRebanho()) {
+            atualizarExibicaoRebanho();
+            if (sincronizar) sincronizarModulo();
+        }
+        return true;
+    }
+}
+
+// Uma ficha aberta mantém os valores e a revisão que o usuário recebeu ao abrir.
+let moduloPendente;
+function sincronizarModulo() {
+    const aba = QualAba();
+    if (!["Genética", "Relatório", "Vacinação"].includes(aba)) return;
+    if (document.querySelector("dialog[open]")) {
+        moduloPendente = aba;
+        return;
+    }
+    moduloPendente = null;
+    if (aba === "Genética") geneticaInterface.abrir({ manterBusca: true });
+    if (aba === "Relatório") relatorioInterface.revalidar();
+    if (aba === "Vacinação") vacinacaoInterface.revalidar();
+}
+
+// O canal transporta apenas a invalidação. Cada aba consulta a API com a própria sessão.
+function avisarAlteracao(origem = "rebanho") {
+    if (sessaoDaPaginaAtiva()) canalRebanho?.postMessage(origem);
+}
+
+function acompanharRebanho() {
+    document.addEventListener("close", () => {
+        if (!moduloPendente || document.querySelector("dialog[open]")) return;
+        const pendente = moduloPendente;
+        moduloPendente = null;
+        if (sessaoDaPaginaAtiva() && QualAba() === pendente) sincronizarModulo();
+    }, true);
+
+    function retomar() {
+        if (document.hidden || !Array.isArray(bois)) return;
+        revalidarRebanho(rebanhoInvalidado, true);
+        rebanhoInvalidado = false;
+    }
+    document.addEventListener("visibilitychange", retomar);
+    window.addEventListener("focus", retomar);
+    window.addEventListener("pageshow", evento => {
+        if (evento.persisted) retomar();
+    });
+    if ("BroadcastChannel" in window) {
+        canalRebanho = new BroadcastChannel("boigestor-rebanho");
+        canalRebanho.onmessage = ({ data }) => {
+            if (data === "vacinacao" && ["Genética", "Relatório"].includes(QualAba())) return;
+            rebanhoInvalidado = true;
+            retomar();
+        };
+    }
+}
+
+async function atualizarTabela() {
+    // Avise mesmo se a releitura local falhar. Nenhum dado de conta circula pelo canal.
+    avisarAlteracao();
+    if (!await revalidarRebanho(true)) return false;
     if (QualAba() === "Genética") await geneticaInterface.abrir();
-    atualizarExibicaoRebanho();
     return true;
 }
 
@@ -393,6 +489,7 @@ function acompanharDataVacinacao() {
 }
 
 function iniciarSistema() {
+    acompanharRebanho();
     redimensionarMenu();
     const nav = document.getElementById('menu-hamburguer');
     const btn = document.getElementById('btnHamburguer');
@@ -421,9 +518,12 @@ async function carregarPainelInicial() {
     botao.hidden = true;
     aviso.querySelector("span").textContent = "Carregando o rebanho…";
     try {
-        const [sessaoValida] = await Promise.all([carregarBois(), carregarResumoVacinacao()]);
-        if (sessaoValida === false) return;
-        if (sessaoValida !== true) throw new Error("Rebanho indisponível");
+        // Uma gravação em outra aba durante a primeira leitura também invalida o resultado.
+        rebanhoInvalidado = false;
+        const [animais] = await Promise.all([carregarBois(), carregarResumoVacinacao()]);
+        if (!sessaoDaPaginaAtiva()) return;
+        if (rebanhoInvalidado) return carregarPainelInicial();
+        bois = animais;
         clicou("Painel");
         acompanharDataVacinacao();
         aviso.hidden = true;

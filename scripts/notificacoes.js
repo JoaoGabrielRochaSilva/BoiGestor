@@ -7,8 +7,14 @@ const iconesNotificacao = {
     aviso: "fa-triangle-exclamation"
 };
 let temporizadorMensagem;
+let formularioComAviso;
+
+function fecharAvisoFormulario(form) {
+    if (formularioComAviso === form) fecharNotificacao(document.querySelector("div.mensagem"));
+}
 
 function fecharNotificacao(mensagem) {
+    formularioComAviso = null;
     clearTimeout(temporizadorMensagem);
     if (mensagem.matches(":popover-open")) mensagem.hidePopover();
 }
@@ -55,11 +61,13 @@ function notificarErroFormulario(form, titulo, erro, nomesCampos = {}) {
     const nome = Object.hasOwn(nomesCampos, erro.campo) ? nomesCampos[erro.campo] : erro.campo;
     const campo = nome && form.elements.namedItem(nome);
     notificarTexto(titulo, erro.message, "erro", form.closest("dialog"));
+    formularioComAviso = form;
     if (campo?.willValidate && campo.getClientRects().length) campo.focus();
 }
 
 // Usa a ordem dos campos no formulário também para as regras de negócio.
 function validarFormulario(form, regras = {}) {
+    fecharAvisoFormulario(form);
     const anterior = form.closest("dialog")?.querySelector(".mensagem:popover-open");
     if (anterior) fecharNotificacao(anterior);
     for (const campo of form.elements) {

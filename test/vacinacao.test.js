@@ -53,3 +53,22 @@ test("falha na sincronização invalida as contagens até uma nova leitura váli
     assert.equal(api.obterResumo().totais["Em dia"], 0);
     assert.equal(api.obterResumo().porAnimal.get("lua")["Em dia"], 1);
 });
+
+test("uma consulta atrasada não restaura contagens antigas nem invalida o resumo mais recente", async () => {
+    const pendentes = [];
+    const api = runInNewContext(script + "\nvacinacaoDados", {
+        requisitarJson: () => new Promise((resolve, reject) => pendentes.push({ resolve, reject }))
+    });
+    const antiga = api.carregar();
+    const falha = api.carregar();
+    const atual = api.carregar();
+    const semAnimais = { animais: [], vacinas: [], lotes: [], aplicacoes: [] };
+    pendentes[2].resolve(semAnimais);
+    await atual;
+    pendentes[0].resolve({ ...semAnimais, animais: [{ id: "lua" }], aplicacoes: [aplicada] });
+    await antiga;
+    assert.equal(api.obterResumo().totais["Em dia"], 0);
+    pendentes[1].reject(new Error("Sem conexão"));
+    await assert.rejects(falha, /Sem conexão/);
+    assert.equal(api.obterResumo().totais["Em dia"], 0);
+});

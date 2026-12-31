@@ -14,7 +14,6 @@ const relatorioInterface = (() => {
     let grafico;
     let paginacaoHistoricos = [];
     let iniciado = false;
-    let opcoesCarregadas = false;
     let modoLancamento;
     let registroEmEdicao;
     const registrosExibidos = new Map();
@@ -30,7 +29,6 @@ const relatorioInterface = (() => {
         if (erro.status === 401) {
             opcoes = { animais: [], lotes: [] };
             lotesMatrizes = [];
-            opcoesCarregadas = false;
             relatorioAtual = null;
             filtrosAtivos = null;
             $id("conteudoRelatorio").hidden = true;
@@ -94,7 +92,7 @@ const relatorioInterface = (() => {
     }
 
     // Uma nova consulta substitui a anterior. Após uma gravação, a tentativa de recuperação só repete a leitura.
-    async function carregar({ atualizarOpcoes = false, alteracaoSalva = false } = {}) {
+    async function carregar({ alteracaoSalva = false } = {}) {
         invalidarResultado();
         const filtros = lerFiltros();
         const matrizes = filtros.finalidade === "matriz";
@@ -116,8 +114,6 @@ const relatorioInterface = (() => {
 
         try {
             if (matrizes) {
-                // Uma cria pode entrar no rebanho a partir da linha do tempo da matriz.
-                opcoesCarregadas = false;
                 const dados = await matrizesDados.opcoes(controle.signal);
                 if (controle.signal.aborted) return;
                 lotesMatrizes = dados.lotes;
@@ -130,13 +126,11 @@ const relatorioInterface = (() => {
                 return true;
             }
 
-            if (atualizarOpcoes || !opcoesCarregadas) {
-                const dados = await requisitar("/opcoes", { signal: controle.signal });
-                if (controle.signal.aborted) return;
-                opcoes = dados;
-                opcoesCarregadas = true;
-                atualizarLotesDoFiltro();
-            }
+            // A finalidade e o lote podem mudar enquanto outra aba cadastra ou remove animais.
+            const dados = await requisitar("/opcoes", { signal: controle.signal });
+            if (controle.signal.aborted) return;
+            opcoes = dados;
+            atualizarLotesDoFiltro();
 
             if (!lotesDaFinalidade(filtros.finalidade).some(lote => lote.id === filtros.lote)) delete filtros.lote;
             const resultado = await listar(filtros, controle.signal);
@@ -190,7 +184,8 @@ const relatorioInterface = (() => {
         const canvas = $id("graficoDesempenhoRelatorio");
         const unidade = finalidades[finalidade].medida;
         const formatarDia = instante => new Date(instante * 86_400_000).toISOString().slice(0, 10);
-        canvas.setAttribute("aria-label", finalidades[finalidade].grafico + ". " + serie.length + " datas com registros.");
+        const datas = serie.length === 1 ? "1 data" : serie.length + " datas";
+        canvas.setAttribute("aria-label", finalidades[finalidade].grafico + ". " + datas + " com registros.");
         grafico = new Chart(canvas, {
             type: finalidade === "reprodutor" ? "bar" : "line",
             data: {
@@ -442,10 +437,11 @@ const relatorioInterface = (() => {
         confirmarRemocao({
             titulo, descricao, executar,
             atualizar: async () => {
+                avisarAlteracao();
                 dialog.close();
                 const confirmacao = { titulo: sucesso, descricao: "Consulte os dados atualizados no relatório." };
                 notificarTexto(sucesso, "", "sucesso");
-                await carregar({ atualizarOpcoes: true, alteracaoSalva: confirmacao });
+                await carregar({ alteracaoSalva: confirmacao });
             }
         });
     }
@@ -540,10 +536,8 @@ const relatorioInterface = (() => {
                 historicoTrato("Trato individual", detalhe.tratoIndividual)
             );
             if (engorda) {
-                conteudo.prepend(botaoHistorico("Gerenciar pesagens", "weight-scale", () => {
-                    $id("detalheRelatorio").close();
-                    abrirPesagens(animal.id);
-                }));
+                conteudo.prepend(botaoHistorico("Gerenciar pesagens", "weight-scale", evento =>
+                    abrirPesagens(animal.id, evento.currentTarget)));
             }
             if (filtros.finalidade === "leite") lactacaoInterface.detalhar(conteudo, detalhe, filtros.fim, montarHistorico);
             paginarHistoricos(conteudo);
@@ -732,9 +726,10 @@ const relatorioInterface = (() => {
         mensagem.textContent = "Salvando…";
         try {
             const confirmacao = await operacao(form.elements);
+            avisarAlteracao();
             dialog.close();
             notificarTexto(confirmacao.titulo, confirmacao.descricao, "sucesso");
-            await carregar({ atualizarOpcoes: true, alteracaoSalva: confirmacao });
+            await carregar({ alteracaoSalva: confirmacao });
             if (QualAba() === "Relatório" && !document.querySelector("dialog[open]")) confirmacao.aposSalvar?.();
         } catch (erro) {
             if (erro.campo === "confirmarParentesco") {
@@ -750,13 +745,23 @@ const relatorioInterface = (() => {
         }
     }
 
-    async function abrirPesagens(id) {
+    async function abrirPesagens(id, botao) {
+        if (botao.disabled) return;
+        const origem = botao.closest("dialog");
+        const restaurar = iniciarAcaoBotao(botao, "Consultando…");
+        try {
+            // Tanto o detalhe quanto o seletor podem ter dados mais recentes que o Painel.
+            if (!await revalidarRebanho(true) || !origem.open || !botao.isConnected) return;
+            if (origem.id === "lancamentoRelatorio" && botao.form.elements.alvo.value !== id) return;
+        } finally {
+            restaurar();
+        }
+        origem.close();
         const animal = bois.find(item => item.id === id);
         if (!animal) {
-            notificarTexto("Ficha indisponível", "Atualize a página para carregar a ficha do animal.", "erro");
-            return;
+            notificarTexto("Ficha indisponível", "O animal saiu do rebanho ativo.", "aviso");
+            return carregar();
         }
-        $id("lancamentoRelatorio").close();
         animalSelecionado = animal;
         const dialog = $id("linhaDoTempo");
         dialog.addEventListener("close", () => carregar(), { once: true });
@@ -767,7 +772,10 @@ const relatorioInterface = (() => {
     async function salvarLancamento(evento) {
         if (modoLancamento === "engorda") {
             evento.preventDefault();
-            if (validarFormulario(evento.currentTarget)) await abrirPesagens(evento.currentTarget.elements.alvo.value);
+            const form = evento.currentTarget;
+            if (validarFormulario(form)) {
+                await abrirPesagens(form.elements.alvo.value, form.querySelector('[type="submit"]'));
+            }
             return;
         }
         const modo = modoLancamento;
@@ -819,7 +827,7 @@ const relatorioInterface = (() => {
 
         form.addEventListener("submit", evento => {
             evento.preventDefault();
-            carregar({ atualizarOpcoes: true });
+            carregar();
         });
         for (const campo of [inicio, fim]) {
             campo.addEventListener("input", () => invalidarResultado("Aplique o período para atualizar o relatório."));
@@ -830,7 +838,7 @@ const relatorioInterface = (() => {
             carregar();
         });
         form.elements.lote.addEventListener("change", () => carregar());
-        $id("recarregarRelatorio").addEventListener("click", () => carregar({ atualizarOpcoes: true }));
+        $id("recarregarRelatorio").addEventListener("click", () => carregar());
         $id("abrirPerfilRelatorio").addEventListener("click", abrirPerfil);
         $id("abrirLoteRelatorio").addEventListener("click", abrirLote);
         $id("abrirTratoRelatorio").addEventListener("click", () => abrirLancamento("trato"));
@@ -907,7 +915,7 @@ const relatorioInterface = (() => {
             iniciar();
             iniciado = true;
         }
-        if (!cobertura) return carregar({ atualizarOpcoes: true });
+        if (!cobertura) return carregar();
         const { finalidade, lote, inicio, fim } = $id("filtrosRelatorio").elements;
         finalidade.value = "matriz";
         lote.value = "";
@@ -919,5 +927,10 @@ const relatorioInterface = (() => {
         }
     }
 
-    return { abrir };
+    function revalidar() {
+        // O período digitado só deve ser consultado depois de Aplicar.
+        if (consulta && !consulta.signal.aborted) return carregar();
+    }
+
+    return { abrir, revalidar };
 })();
