@@ -2121,3 +2121,73 @@ test("a troca de vacina e a confirmação simultânea nunca gravam o produto err
     assert.equal(doses[0].data_aplicacao, troca.ok ? null : data);
     assert.equal(doses[0].vacina_aplicada?.id, troca.ok ? undefined : original);
 });
+
+test("saída sem motivo ou parentes preserva a ficha e cancela apenas pendências da conta", async () => {
+    const conta = segundaConta;
+    const id = await cadastrarParaCorrecao("qa-arquivo", { alimentacao: "Pasto" }, conta);
+    const _id = new ObjectId(id);
+    const usuario_id = conta.usuario.id;
+    const aplicacoes = banco.collection("aplicacoes_vacina");
+    const dose = { usuario_id, boi_id: _id, lote_vacinacao_id: new ObjectId() };
+    const anterior = new Date("2025-01-01");
+    await aplicacoes.insertMany([
+        { ...dose, numero_dose: 1, data_aplicacao: data },
+        { ...dose, numero_dose: 2, cancelada_em: anterior },
+        { ...dose, numero_dose: 3 },
+        { ...dose, numero_dose: 4, usuario_id: primeiraConta.usuario.id }
+    ]);
+    await requisitar("DELETE", "/bois/" + id, { conta, dados: { revisaoGenetica: 0 } });
+    const arquivo = await banco.collection("familiares").findOne({ _id, usuario_id });
+    assert.equal(arquivo.origem, "arquivado");
+    assert.equal(arquivo.versaoArquivo, 1);
+    assert.equal(arquivo.revisaoArquivo, 1);
+    assert.equal(arquivo.motivoSaida, null);
+    assert.ok(arquivo.arquivadoEm instanceof Date);
+    assert.equal(arquivo.dadosRestauracao.alimentacao, "Pasto");
+    assert.equal(await banco.collection("bois").findOne({ _id }), null);
+    assert.equal(await banco.collection("historicoBois").countDocuments({ boi_id: id }), 1);
+    const arvore = await requisitar("GET", "/bois/genealogia", { conta });
+    const familiar = arvore.find(item => item.id === id);
+    assert.equal(familiar.origem, "arquivado");
+    assert.equal(familiar.dadosRestauracao, undefined);
+
+    const [aplicada, cancelada, pendente, alheia] = await aplicacoes.find({ boi_id: _id }).sort({ numero_dose: 1 }).toArray();
+    assert.equal(aplicada.cancelada_em, undefined);
+    assert.deepEqual(cancelada.cancelada_em, anterior);
+    assert.equal(cancelada.motivoCancelamento, undefined);
+    assert.deepEqual(pendente.cancelada_em, arquivo.arquivadoEm);
+    assert.equal(pendente.motivoCancelamento, "saida_animal");
+    assert.equal(alheia.cancelada_em, undefined);
+});
+
+test("falha ao encerrar a vacinação reverte a saída e o arquivo na mesma transação", async t => {
+    const conta = segundaConta;
+    const id = await cadastrarParaCorrecao("qa-reverter-arquivo", {}, conta);
+    const filtro = { _id: new ObjectId(id), usuario_id: conta.usuario.id };
+    const original = await banco.collection("bois").findOne(filtro);
+    const vacinacaoDAO = require("../models/vacinacaoDAO");
+    const rebanhoService = require("../services/rebanhoService");
+    t.mock.method(vacinacaoDAO, "registrarSaidaAnimal", async () => {
+        throw new Error("Falha simulada na vacinação");
+    });
+
+    await assert.rejects(rebanhoService.remover(filtro._id, filtro.usuario_id, "venda", 0), /Falha simulada/);
+    assert.deepEqual(await banco.collection("bois").findOne(filtro), original);
+    assert.equal(await banco.collection("familiares").findOne(filtro), null);
+});
+
+test("genealogia mantém arquivos anteriores à versão 1 sem preencher dados desconhecidos", async () => {
+    const conta = segundaConta;
+    const legado = {
+        _id: new ObjectId(), usuario_id: conta.usuario.id, origem: "arquivado",
+        ID: 710, nome: "Arquivo antigo", tipo: "Matriz", motivoSaida: "venda"
+    };
+    const familiares = banco.collection("familiares");
+    await familiares.insertOne(legado);
+    const arvore = await requisitar("GET", "/bois/genealogia", { conta });
+    const animal = arvore.find(item => item.id === legado._id.toString());
+    assert.equal(animal.ID, legado.ID);
+    assert.equal(animal.origem, legado.origem);
+    assert.equal(animal.motivoSaida, legado.motivoSaida);
+    assert.deepEqual(await familiares.findOne({ _id: legado._id }), legado);
+});

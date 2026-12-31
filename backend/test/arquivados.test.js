@@ -1,0 +1,35 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { ObjectId } = require("mongodb");
+const { prepararArquivo } = require("../services/arquivadosService");
+
+test("separa o manejo da genealogia e preserva referências e revisões sem copiar campos arbitrários", () => {
+    const dadosRestauracao = {
+        relatorio: { lote_id: new ObjectId() }, lote_matrizes_id: new ObjectId(),
+        revisaoGenetica: 2, revisaoPerfil: 0, revisaoLoteMatrizes: 3, revisao_vinculos: 5,
+        alimentacao: "Pasto", vacina: null, producao: "12", ultima_pesagem_id: new ObjectId()
+    };
+    const animal = Object.freeze({
+        _id: new ObjectId(), nome: "Lua", ID: "001", tipo: "Matriz", paiId: new ObjectId().toString(),
+        usuario_id: "legado", origem: "externo", extra: true, ...dadosRestauracao
+    });
+    const arquivo = prepararArquivo(animal, "venda");
+    assert.equal(arquivo._id, animal._id);
+    assert.equal(arquivo.paiId, animal.paiId);
+    assert.equal(arquivo.ID, "001");
+    assert.equal(arquivo.sexo, "Fêmea");
+    assert.equal(arquivo.motivoSaida, "venda");
+    assert.equal(arquivo.origem, "arquivado");
+    assert.deepEqual(arquivo.dadosRestauracao, dadosRestauracao);
+    for (const campo of ["usuario_id", "extra", ...Object.keys(dadosRestauracao)]) {
+        assert.equal(Object.hasOwn(arquivo, campo), false);
+    }
+});
+
+test("aceita brinco numérico legado e saída sem motivo nem campos opcionais", () => {
+    const arquivo = prepararArquivo({ _id: new ObjectId(), ID: 10, tipo: "Touro reprodutor" });
+    assert.equal(arquivo.ID, 10);
+    assert.equal(arquivo.sexo, "Macho");
+    assert.equal(arquivo.motivoSaida, null);
+    assert.deepEqual(arquivo.dadosRestauracao, {});
+});

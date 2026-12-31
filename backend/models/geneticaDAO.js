@@ -5,7 +5,10 @@ function familiares() {
 }
 
 function prepararColecao() {
-    return familiares().createIndex({ usuario_id: 1 });
+    return Promise.all([
+        familiares().createIndex({ usuario_id: 1 }),
+        familiares().createIndex({ usuario_id: 1, origem: 1, arquivadoEm: -1 })
+    ]);
 }
 
 function listar(usuarioId, session) {

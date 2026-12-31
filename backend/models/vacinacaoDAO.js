@@ -225,7 +225,7 @@ async function atualizarLote(id, usuarioId, campos, calcularProximaData, revisao
 }
 
 // A identificação de saída vale para todo o histórico. Só as pendências são canceladas.
-async function registrarSaidaAnimal(animal, usuarioId, session) {
+async function registrarSaidaAnimal(animal, usuarioId, session, arquivadoEm) {
     const aplicacoes = getDB().collection("aplicacoes_vacina");
     const filtro = { boi_id: animal._id, usuario_id: usuarioId };
     await aplicacoes.updateMany(filtro, {
@@ -233,7 +233,7 @@ async function registrarSaidaAnimal(animal, usuarioId, session) {
     }, { session });
     return aplicacoes.updateMany(
         { ...filtro, data_aplicacao: null, cancelada_em: null },
-        { $set: { cancelada_em: new Date() } },
+        { $set: { cancelada_em: arquivadoEm, motivoCancelamento: "saida_animal" } },
         { session }
     );
 }
