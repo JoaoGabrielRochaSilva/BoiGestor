@@ -22,7 +22,8 @@ main {
     padding: var(--espaco-5);
 }
 
-.divs > button {
+.divs > button,
+#novoAnimal:not([hidden]) {
     width: 200px;
     display: block;
     margin-left: auto;
@@ -38,7 +39,8 @@ main {
     transition: var(--transicao-400);
 }
 
-.divs > button:hover:not(:disabled) {
+.divs > button:hover:not(:disabled),
+#novoAnimal:hover {
     cursor: pointer;
     background-color: var(--cor-marca-hover);
     box-shadow: var(--sombra-botao-destaque-hover);

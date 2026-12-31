@@ -40,6 +40,8 @@
     <script defer src="scripts/lactacaoInterface.js"></script>
     <script defer src="scripts/matrizesInterface.js"></script>
     <script defer src="scripts/relatorioInterface.js"></script>
+    <script defer src="scripts/arquivadosDados.js"></script>
+    <script defer src="scripts/arquivadosInterface.js"></script>
     <script defer src="scripts/navegacao.js"></script>
 </head>
 <body>
@@ -167,7 +169,7 @@
 
         <div id="Animais" class="divs">
             <h1>Animais</h1>
-            <h2>Todos os animais cadastrados</h2>
+            <h2>Consulte o rebanho ativo e os animais arquivados</h2>
 
             <div class="img" id="imgAnimais">
                 <h1>Animais</h1>
@@ -175,10 +177,62 @@
                     Cuidando do que Move o Brasil — Gerencie seu rebanho com precisão e eficiência.
                 </p>
             </div>
-            <button type="button" id="novoAnimal" command="show-modal" commandfor="adicionarModal">
-                <i class="fa-regular fa-square-plus"></i> Cadastrar Animal
-            </button>
+            <div class="barra-animais">
+                <div role="group" aria-label="Situação dos animais">
+                    <button type="button" id="verAtivos" aria-pressed="true">
+                        Ativos <span id="totalAtivos">—</span>
+                    </button>
+                    <button type="button" id="verArquivados" aria-pressed="false">
+                        Arquivados <span id="totalArquivados">—</span>
+                    </button>
+                </div>
+                <button type="button" id="novoAnimal" command="show-modal" commandfor="adicionarModal">
+                    <i class="fa-regular fa-square-plus"></i> Cadastrar Animal
+                </button>
+            </div>
+            <section id="listaArquivados" aria-labelledby="tituloArquivados" hidden>
+                <div class="divtable">
+                    <h1 id="tituloArquivados">Animais arquivados</h1>
+                    <p>Selecione um animal para consultar a ficha e o histórico de saída.</p>
+                    <form id="filtrosArquivados">
+                        <label>Pesquisar
+                            <input type="search" name="busca" placeholder="ID, nome, raça ou tipo">
+                        </label>
+                        <label>Motivo da saída
+                            <select name="motivo">
+                                <option value="">Todos</option>
+                                <option value="venda">Venda</option>
+                                <option value="morte">Morte</option>
+                                <option value="outra">Outra saída</option>
+                                <option value="ausente">Não informado</option>
+                            </select>
+                        </label>
+                        <label>Saída de <input type="date" name="inicio"></label>
+                        <label>Até <input type="date" name="fim"></label>
+                        <button type="reset">Limpar filtros</button>
+                    </form>
+                    <p id="estadoArquivados" role="status"></p>
+                    <button type="button" id="relerArquivados" hidden>Recarregar</button>
+                    <div id="conteudoArquivados" hidden>
+                        <table id="tabelaArquivados" aria-label="Animais arquivados">
+                            <thead><tr>
+                                <th>ID</th><th>NOME</th><th>RAÇA</th><th>TIPO</th>
+                                <th>SAÍDA</th><th>MOTIVO</th>
+                            </tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
         </div>
+
+        <dialog id="fichaArquivado" aria-labelledby="tituloFichaArquivado">
+            <button type="button" command="close" commandfor="fichaArquivado" aria-label="Fechar ficha">
+                <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+            </button>
+            <h2 id="tituloFichaArquivado">Animal arquivado</h2>
+            <div id="dadosArquivado" aria-live="polite"></div>
+        </dialog>
 
         <dialog id="adicionarModal">
             <button command="close" commandfor="adicionarModal"><i class="fa-solid fa-circle-xmark"></i></button>
@@ -255,7 +309,7 @@
         <div id="menu-EditaRemove" class="oculto menu-acoes-registro">
             <button type="button" command="show-modal" commandfor="editarModal" data-acao="editarTela"><i class="fa-regular fa-pen-to-square"></i> Editar Animal</button>
             <button type="button" command="show-modal" commandfor="linhaDoTempo" data-acao="linhaDoTempo"><i class="fa-solid fa-magnifying-glass-chart"></i> Linha do Tempo</button>
-            <button type="button" command="show-modal" commandfor="removerModal"><i class="fa-regular fa-trash-can"></i> Remover Animal</button>
+            <button type="button" command="show-modal" commandfor="removerModal"><i class="fa-solid fa-box-archive"></i> Arquivar animal</button>
         </div>
 
         <dialog id="editarModal">
@@ -312,9 +366,9 @@
 
         <dialog id="removerModal" class="dialog-remocao" aria-labelledby="tituloRemocaoAnimal">
             <button command="close" commandfor="removerModal" aria-label="Cancelar saída"><i class="fa-solid fa-circle-xmark"></i></button>
-            <h2 id="tituloRemocaoAnimal"><i class="fa-regular fa-trash-can" aria-hidden="true"></i> Remover Animal</h2>
+            <h2 id="tituloRemocaoAnimal"><i class="fa-solid fa-box-archive" aria-hidden="true"></i> Arquivar animal</h2>
             <p>
-                Deseja remover <strong id="identificacaoSaida"></strong> do rebanho? Os vínculos genealógicos serão preservados.
+                Registrar a saída de <strong id="identificacaoSaida"></strong> do rebanho? A ficha ficará em Arquivados. Os vínculos genealógicos serão preservados e as doses pendentes serão canceladas.
             </p>
             <div class="campos-genetica">
                 <label>Motivo da saída
@@ -327,7 +381,7 @@
                 </label>
             </div>
             <p class="acoes-remocao">
-                <button type="button" data-acao="removerAnimal" data-texto-envio="Removendo…">Confirmar saída</button>
+                <button type="button" data-acao="removerAnimal" data-texto-envio="Arquivando…">Confirmar saída</button>
                 <button type="button" command="close" commandfor="removerModal"><i class="fa-solid fa-arrow-rotate-left"></i> Não</button>
             </p>
         </dialog>

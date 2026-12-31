@@ -11,6 +11,25 @@ function prepararColecao() {
     ]);
 }
 
+function listarArquivados(usuarioId) {
+    const projection = { nome: 1, ID: 1, tipo: 1, raca: 1, motivoSaida: 1, arquivadoEm: 1 };
+    return familiares().find({ usuario_id: usuarioId, origem: "arquivado" }, { projection })
+        .sort({ arquivadoEm: -1 }).toArray();
+}
+
+function buscarArquivado(_id, usuarioId) {
+    const projection = {
+        nome: 1, ID: 1, tipo: 1, raca: 1, motivoSaida: 1, arquivadoEm: 1, nascimento: 1,
+        sexo: 1, peso: 1, paiId: 1, maeId: 1, procedencia: 1, versaoArquivo: 1
+    };
+    return familiares().findOne({ _id, usuario_id: usuarioId, origem: "arquivado" }, { projection });
+}
+
+function identificarFamiliares(usuarioId, ids) {
+    return familiares().find({ usuario_id: usuarioId, _id: { $in: ids } },
+        { projection: { nome: 1, ID: 1 } }).toArray();
+}
+
 function listar(usuarioId, session) {
     const projection = {
         nome: 1, ID: 1, revisaoGenetica: 1, raca: 1, composicao: 1, origem: 1, sexo: 1, nascimento: 1, precisaoNascimento: 1,
@@ -55,6 +74,7 @@ function removerExterno(id, usuarioId, session) {
 }
 
 module.exports = {
+    listarArquivados, buscarArquivado, identificarFamiliares,
     prepararColecao, listar, nascimentosPorMae, identificarArquivados, temFilhos, cadastrar, buscarExterno,
     atualizarExterno, removerExterno
 };

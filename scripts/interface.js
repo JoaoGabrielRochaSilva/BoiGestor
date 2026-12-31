@@ -165,6 +165,7 @@ function atualizarExibicaoRebanho() {
         montarGraficos();
     }
     if (aba === "Painel" || aba === "Animais") mostrarTabelaRebanho(aba);
+    if (aba === "Animais") arquivadosInterface.atualizar();
 }
 
 // Monta as contagens de aplicações e preserva o menu de edição do animal.
@@ -489,6 +490,7 @@ function acompanharDataVacinacao() {
 }
 
 function iniciarSistema() {
+    arquivadosInterface.iniciar();
     acompanharRebanho();
     redimensionarMenu();
     const nav = document.getElementById('menu-hamburguer');

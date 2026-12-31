@@ -224,6 +224,25 @@ async function atualizarLote(id, usuarioId, campos, calcularProximaData, revisao
     });
 }
 
+// Prioriza o nome registrado na aplicação, mesmo que o catálogo tenha mudado.
+function historicoAnimal(boiId, usuarioId) {
+    return getDB().collection("aplicacoes_vacina").aggregate([
+        { $match: { usuario_id: usuarioId, boi_id: boiId } },
+        { $sort: { data_aplicacao: -1, data_prevista: -1 } },
+        { $lookup: { from: "lotes_vacinacao", localField: "lote_vacinacao_id", foreignField: "_id", as: "lote" } },
+        { $unwind: { path: "$lote", preserveNullAndEmptyArrays: true } },
+        { $lookup: { from: "vacinas", localField: "lote.vacina_id", foreignField: "_id", as: "vacina" } },
+        { $unwind: { path: "$vacina", preserveNullAndEmptyArrays: true } },
+        { $project: {
+            _id: 0, numero_dose: 1, data_aplicacao: 1, data_prevista: 1, cancelada_em: 1,
+            nome: { $ifNull: ["$vacina_aplicada.nome", { $cond: [
+                { $and: [{ $eq: ["$lote.usuario_id", usuarioId] }, { $eq: ["$vacina.usuario_id", usuarioId] }] },
+                "$vacina.nome", null
+            ] }] }
+        } }
+    ]).toArray();
+}
+
 // A identificação de saída vale para todo o histórico. Só as pendências são canceladas.
 async function registrarSaidaAnimal(animal, usuarioId, session, arquivadoEm) {
     const aplicacoes = getDB().collection("aplicacoes_vacina");
@@ -325,6 +344,7 @@ module.exports = {
     arquivarCadastro,
     cadastrarLote,
     atualizarLote,
+    historicoAnimal,
     registrarSaidaAnimal,
     temDoseAnterior,
     atualizarAplicacao

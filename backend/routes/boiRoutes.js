@@ -2,12 +2,15 @@ const express = require("express");
 const router = express.Router();
 
 const boiController = require("../controllers/boiController");
+const arquivadosController = require("../controllers/arquivadosController");
 const { exigirSessao } = require("../middlewares/sessao");
 
 const geneticaController = require("../controllers/geneticaController");
 const { executarAcao } = require("../middlewares/erros");
 
 router.use(exigirSessao);
+router.get("/arquivados", executarAcao(arquivadosController.listar));
+router.get("/arquivados/:id", executarAcao(arquivadosController.consultar));
 router.get("/racas", geneticaController.listarRacas);
 router.get("/genealogia/desempenho", executarAcao(geneticaController.desempenho));
 router.get("/genealogia/:id/composicao", executarAcao(geneticaController.composicao));

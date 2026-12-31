@@ -1596,6 +1596,50 @@ test("vacinação distingue o brinco na aplicação, na saída e na reutilizaç�
     assert.equal(legada.animal_aplicado, undefined);
 });
 
+test("a consulta de arquivados isola contas, familiares e ativos e preserva a leitura dos legados", async () => {
+    const conta = primeiraConta;
+    const usuario_id = conta.usuario.id;
+    const rota = "/bois/arquivados";
+    const anteriores = await requisitar("GET", rota, { conta });
+    const paiId = await cadastrarParaCorrecao("qa-pai-ativo", { tipo: "Reprodutor" }, conta);
+    const mae = { _id: new ObjectId(), usuario_id, nome: "Mãe externa", sexo: "Fêmea", origem: "externo" };
+    const legado = { _id: new ObjectId(), usuario_id, nome: "Antiga", ID: 110, origem: "arquivado" };
+    await banco.collection("familiares").insertMany([mae, legado]);
+    const id = await cadastrarParaCorrecao("qa-ficha", { paiId, maeId: String(mae._id), producao: "Dado privado" }, conta);
+    const boi_id = new ObjectId(id);
+    const dose = { boi_id, usuario_id, lote_vacinacao_id: new ObjectId(), numero_dose: 1 };
+    await banco.collection("aplicacoes_vacina").insertMany([
+        { ...dose, data_aplicacao: data, vacina_aplicada: { nome: "Vacina antiga" } },
+        { ...dose, usuario_id: segundaConta.usuario.id, numero_dose: 2 }
+    ]);
+    await requisitar("DELETE", "/bois/" + id, { conta, dados: { motivoSaida: "venda", revisaoGenetica: 0 } });
+    await requisitar("GET", rota, { status: 401 });
+    await requisitar("GET", rota + "/" + id, { status: 401 });
+    await requisitar("GET", rota + "/invalido", { conta, status: 400 });
+    await requisitar("GET", rota + "/" + id, { conta: segundaConta, status: 404 });
+    for (const outro of [paiId, mae._id]) await requisitar("GET", rota + "/" + outro, { conta, status: 404 });
+    const lista = await requisitar("GET", rota, { conta });
+    assert.equal(lista.length, anteriores.length + 2);
+    assert.equal(lista[0].id, id);
+    assert.equal(lista[0].motivoSaida, "venda");
+    assert.ok(lista.find(item => item.id === String(legado._id)));
+    assert.ok(!lista.some(item => [paiId, String(mae._id)].includes(item.id)));
+    const antiga = await requisitar("GET", rota + "/" + legado._id, { conta });
+    assert.equal(antiga.arquivadoEm, undefined);
+    assert.deepEqual(antiga.pesagens, []);
+    const ficha = await requisitar("GET", rota + "/" + id, { conta });
+    assert.equal(ficha.pai.ID, "qa-pai-ativo");
+    assert.equal(ficha.mae.nome, mae.nome);
+    assert.equal(ficha.vacinacoes.length, 1);
+    assert.equal(ficha.vacinacoes[0].nome, "Vacina antiga");
+    assert.equal(ficha.pesagens[0].peso, 350);
+    for (const item of [lista[0], ficha]) {
+        assert.equal(item.dadosRestauracao, undefined);
+        assert.equal(item.usuario_id, undefined);
+    }
+    await requisitar("PUT", "/bois/" + id, { conta, dados: { ...ficha, revisaoGenetica: 0 }, status: 404 });
+});
+
 test("confirma a senha atual para alterar a conta e invalida as sessões anteriores", async () => {
     const conta = primeiraConta;
     const rota = "/usuarios/" + conta.usuario.id;

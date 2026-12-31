@@ -184,3 +184,18 @@
         left: 65vw;
     }
 }
+
+@media (max-width: 600px) {
+    .barra-animais [role="group"], #novoAnimal:not([hidden]), #filtrosArquivados button {
+        width: 100%;
+    }
+
+    .barra-animais [aria-pressed] {
+        flex: 1 1 auto;
+        padding-inline: 4px;
+    }
+
+    #filtrosArquivados label:first-child, #filtrosArquivados label:nth-child(2) {
+        flex-basis: 100%;
+    }
+}
