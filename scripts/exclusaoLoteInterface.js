@@ -1,5 +1,6 @@
 const exclusaoLoteInterface = (() => {
     const dialogo = document.getElementById("excluirArquivadosLote");
+    const fechar = dialogo.querySelector("[command=close]");
     const titulo = document.getElementById("tituloExclusaoLote");
     const escopo = document.getElementById("escopoExclusaoLote");
     const estado = document.getElementById("estadoExclusaoLote");
@@ -47,7 +48,7 @@ const exclusaoLoteInterface = (() => {
         escopo.textContent = (filtrados ? "Arquivados nos filtros atuais" : "Todos os arquivados") +
             " · Todas as páginas (" + animais.length + ")";
         estado.textContent = "Conferindo histórico e vínculos…";
-        cancelar.textContent = "Cancelar";
+        cancelar.querySelector("span").textContent = "Cancelar";
         const controle = new AbortController();
         consulta = controle;
         dialogo.showModal();
@@ -61,7 +62,7 @@ const exclusaoLoteInterface = (() => {
             listar("Preservados por bloqueio", bloqueados);
             if (!n) {
                 estado.textContent = "Nenhuma ficha pode ser excluída.";
-                cancelar.textContent = "Fechar";
+                cancelar.querySelector("span").textContent = "Fechar";
                 return;
             }
             listar("Para excluir permanentemente", elegiveis.map(animal => ({ animal })));
@@ -75,7 +76,7 @@ const exclusaoLoteInterface = (() => {
         } catch (erro) {
             if (controle.signal.aborted || !sessaoDaPaginaAtiva()) return;
             estado.textContent = erro.message;
-            cancelar.textContent = "Fechar";
+            cancelar.querySelector("span").textContent = "Fechar";
         }
     }
 
@@ -100,14 +101,14 @@ const exclusaoLoteInterface = (() => {
             listar("Não enviados", restantes.slice(pendentes));
         }
         listar("Excluídos", excluidos);
-        cancelar.textContent = "Fechar";
+        cancelar.querySelector("span").textContent = "Fechar";
     }
 
     async function enviar(evento) {
         evento.preventDefault();
         if (!previa || enviando || campo.disabled || campo.value !== frase.textContent) return;
         enviando = true;
-        cancelar.disabled = campo.disabled = true;
+        fechar.disabled = cancelar.disabled = campo.disabled = true;
         const restaurar = iniciarAcaoBotao(confirmar, "Excluindo…");
         const total = previa.elegiveis.length;
         const progresso = n => { estado.textContent = `Processando fichas… ${n} de ${total}`; };
@@ -117,7 +118,9 @@ const exclusaoLoteInterface = (() => {
             if (sessaoDaPaginaAtiva()) concluir(resultado);
         } finally {
             restaurar();
-            enviando = cancelar.disabled = false;
+            confirmar.disabled = true;
+            enviando = false;
+            fechar.disabled = cancelar.disabled = false;
             cancelar.focus();
         }
         if (sessaoDaPaginaAtiva()) await atualizarTabela();

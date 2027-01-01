@@ -1,15 +1,11 @@
 const { ObjectId } = require("mongodb");
 const { executarTransacao } = require("../config/database");
 const { ErroAplicacao } = require("../utils/ErroAplicacao");
-const { pesoDaPesagem } = require("../utils/pesagens");
+const { pesoDaPesagem, temManejo } = require("../utils/pesagens");
 const usuarioDAO = require("../models/usuarioDAO");
 const geneticaDAO = require("../models/geneticaDAO");
 const exclusaoDAO = require("../models/exclusaoArquivadoDAO");
 const { validarReferencias } = require("./arquivadosService");
-
-function temManejo(registro) {
-    return Boolean(registro?.producao || registro?.alimentacao);
-}
 
 function avaliar(arquivo, vinculos) {
     const bloqueios = [];

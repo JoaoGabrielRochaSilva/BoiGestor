@@ -55,6 +55,8 @@ function prepararArquivo(animal, motivoSaida) {
 function recuperarFicha(arquivo) {
     const animal = {
         ...copiarCampos(arquivo, camposFicha),
+        // Em fichas antigas, o manejo pode estar na raiz. O formato atual tem precedência.
+        ...copiarCampos(arquivo, ["producao", "alimentacao"]),
         ...copiarCampos(arquivo.dadosRestauracao, camposRestauracao)
     };
     for (const campo of ["revisaoGenetica", "revisaoPerfil", "revisaoLoteMatrizes", "revisao_vinculos"]) {

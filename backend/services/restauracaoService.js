@@ -7,6 +7,7 @@ const usuarioDAO = require("../models/usuarioDAO");
 const boiDAO = require("../models/boiDAO");
 const geneticaDAO = require("../models/geneticaDAO");
 const historicoDAO = require("../models/historicoDAO");
+const vacinacaoDAO = require("../models/vacinacaoDAO");
 const relatorioDAO = require("../models/relatorioDAO");
 const { validarArvore } = require("./geneticaService");
 const { recuperarFicha, validarReferencias } = require("./arquivadosService");
@@ -102,6 +103,9 @@ function restaurar(usuarioId, item, emLote = false) {
 
         const retirada = await geneticaDAO.retirarArquivo(animal._id, usuarioId, item.revisaoArquivo, session);
         if (!retirada.deletedCount) throw new ErroAplicacao(409, "O arquivo mudou. Atualize a lista.");
+        // Saídas antigas podem ter deixado doses abertas. Não as reative com o retorno.
+        const saida = arquivo.arquivadoEm instanceof Date ? arquivo.arquivadoEm : new Date();
+        await vacinacaoDAO.cancelarPendenciasSaida(animal._id, usuarioId, session, saida);
         await boiDAO.cadastrar({ ...animal, usuario_id: usuarioId }, session);
         await historicoDAO.registrar({
             usuario_id: usuarioId, boi_id: String(animal._id), tipo_registro: "retorno",

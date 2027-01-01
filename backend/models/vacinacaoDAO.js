@@ -1,6 +1,16 @@
+const { ObjectId } = require("mongodb");
+const { referencias } = require("../utils/referencias");
 const { getDB, executarTransacao } = require("../config/database");
 const { ErroAplicacao } = require("../utils/ErroAplicacao");
 const boiDAO = require("./boiDAO");
+
+function filtroAnimal(boiId, usuarioId) {
+    return { usuario_id: referencias(usuarioId), boi_id: referencias(boiId) };
+}
+
+function idsDosLotes(lotes) {
+    return { $in: lotes.flatMap(lote => [lote._id, String(lote._id)]) };
+}
 
 // Prepara as coleções e impede que o mesmo animal receba duas linhas para a mesma dose do lote.
 async function prepararColecoes() {
@@ -26,7 +36,7 @@ async function listar(usuarioId) {
         db.collection("lotes_vacinacao").find(filtro).sort({ criado_em: -1 }).toArray()
     ]);
     const aplicacoes = await db.collection("aplicacoes_vacina")
-        .find({ ...filtro, lote_vacinacao_id: { $in: lotes.map(lote => lote._id) } })
+        .find({ usuario_id: referencias(usuarioId), lote_vacinacao_id: idsDosLotes(lotes) })
         .sort({ data_prevista: 1, numero_dose: 1 })
         .toArray();
 
@@ -72,7 +82,7 @@ function atualizarVacina(id, usuarioId, campos, revisao) {
         ).toArray();
         if (lotes.length) {
             await db.collection("aplicacoes_vacina").updateMany({
-                usuario_id: usuarioId, lote_vacinacao_id: { $in: lotes.map(lote => lote._id) },
+                usuario_id: referencias(usuarioId), lote_vacinacao_id: idsDosLotes(lotes),
                 data_aplicacao: { $ne: null }, vacina_aplicada: null
             }, { $set: { vacina_aplicada: identificarVacina(anterior) } }, { session });
         }
@@ -177,7 +187,7 @@ async function atualizarLote(id, usuarioId, campos, calcularProximaData, revisao
             return { erro: "Os animais existentes devem permanecer vinculados ao lote.", status: 409 };
         }
 
-        const doses = await aplicacoes.find({ usuario_id: usuarioId, lote_vacinacao_id: id }, { session })
+        const doses = await aplicacoes.find({ usuario_id: referencias(usuarioId), lote_vacinacao_id: referencias(id) }, { session })
             .sort({ numero_dose: 1 })
             .toArray();
         if (!lote.vacina_id.equals(campos.vacina_id)) {
@@ -204,8 +214,9 @@ async function atualizarLote(id, usuarioId, campos, calcularProximaData, revisao
         const ultimasDoses = new Map(doses.map(dose => [String(dose.boi_id), dose]));
         const precisamDeDose = [...ultimasDoses.values()]
             .filter(dose => dose.data_aplicacao && dose.numero_dose < campos.quantidade_doses);
-        const animaisAtivos = precisamDeDose.length
-            ? await boiDAO.buscarPorIds(precisamDeDose.map(dose => dose.boi_id), usuarioId, session)
+        const ids = precisamDeDose.filter(dose => ObjectId.isValid(dose.boi_id)).map(dose => new ObjectId(dose.boi_id));
+        const animaisAtivos = ids.length
+            ? await boiDAO.buscarPorIds(ids, usuarioId, session)
             : [];
 
         for (const animal of animaisAtivos) {
@@ -226,17 +237,20 @@ async function atualizarLote(id, usuarioId, campos, calcularProximaData, revisao
 
 // Prioriza o nome registrado na aplicação, mesmo que o catálogo tenha mudado.
 function historicoAnimal(boiId, usuarioId) {
+    const titulares = referencias(usuarioId).$in;
     return getDB().collection("aplicacoes_vacina").aggregate([
-        { $match: { usuario_id: usuarioId, boi_id: boiId } },
+        { $match: filtroAnimal(boiId, usuarioId) },
         { $sort: { data_aplicacao: -1, data_prevista: -1 } },
-        { $lookup: { from: "lotes_vacinacao", localField: "lote_vacinacao_id", foreignField: "_id", as: "lote" } },
+        { $set: { loteId: { $convert: { input: "$lote_vacinacao_id", to: "objectId", onError: null } } } },
+        { $lookup: { from: "lotes_vacinacao", localField: "loteId", foreignField: "_id", as: "lote" } },
         { $unwind: { path: "$lote", preserveNullAndEmptyArrays: true } },
-        { $lookup: { from: "vacinas", localField: "lote.vacina_id", foreignField: "_id", as: "vacina" } },
+        { $set: { vacinaId: { $convert: { input: "$lote.vacina_id", to: "objectId", onError: null } } } },
+        { $lookup: { from: "vacinas", localField: "vacinaId", foreignField: "_id", as: "vacina" } },
         { $unwind: { path: "$vacina", preserveNullAndEmptyArrays: true } },
         { $project: {
             _id: 0, numero_dose: 1, data_aplicacao: 1, data_prevista: 1, cancelada_em: 1,
             nome: { $ifNull: ["$vacina_aplicada.nome", { $cond: [
-                { $and: [{ $eq: ["$lote.usuario_id", usuarioId] }, { $eq: ["$vacina.usuario_id", usuarioId] }] },
+                { $and: [{ $in: ["$lote.usuario_id", titulares] }, { $in: ["$vacina.usuario_id", titulares] }] },
                 "$vacina.nome", null
             ] }] }
         } }
@@ -246,12 +260,19 @@ function historicoAnimal(boiId, usuarioId) {
 // A identificação de saída vale para todo o histórico. Só as pendências são canceladas.
 async function registrarSaidaAnimal(animal, usuarioId, session, arquivadoEm) {
     const aplicacoes = getDB().collection("aplicacoes_vacina");
-    const filtro = { boi_id: animal._id, usuario_id: usuarioId };
+    const filtro = filtroAnimal(animal._id, usuarioId);
     await aplicacoes.updateMany(filtro, {
         $set: { boi_nome: animal.nome, boi_identificacao: animal.ID }
     }, { session });
-    return aplicacoes.updateMany(
-        { ...filtro, data_aplicacao: null, cancelada_em: null },
+    return cancelarPendenciasSaida(animal._id, usuarioId, session, arquivadoEm);
+}
+
+function cancelarPendenciasSaida(boiId, usuarioId, session, arquivadoEm) {
+    return getDB().collection("aplicacoes_vacina").updateMany(
+        {
+            ...filtroAnimal(boiId, usuarioId), data_aplicacao: null, cancelada_em: null,
+            vacina_aplicada: null, animal_aplicado: null
+        },
         { $set: { cancelada_em: arquivadoEm, motivoCancelamento: "saida_animal" } },
         { session }
     );
@@ -259,7 +280,7 @@ async function registrarSaidaAnimal(animal, usuarioId, session, arquivadoEm) {
 
 function temDoseAnterior(boiId, usuarioId, dia, session) {
     return getDB().collection("aplicacoes_vacina").findOne({
-        boi_id: boiId, usuario_id: usuarioId, cancelada_em: null,
+        ...filtroAnimal(boiId, usuarioId), cancelada_em: null,
         $or: [
             { data_aplicacao: { $lt: dia } },
             { data_aplicacao: null, data_prevista: { $lt: dia } }
@@ -274,7 +295,7 @@ function atualizarAplicacao(id, usuarioId, dados, calcularProximaData) {
     const db = getDB();
     const aplicacoes = db.collection("aplicacoes_vacina");
     return executarTransacao(async session => {
-        const filtro = { _id: id, usuario_id: usuarioId };
+        const filtro = { _id: id, usuario_id: referencias(usuarioId) };
         const aplicacao = await aplicacoes.findOne(filtro, { session });
         if (!aplicacao) return null;
         if (aplicacao.data_aplicacao) {
@@ -285,6 +306,9 @@ function atualizarAplicacao(id, usuarioId, dados, calcularProximaData) {
             throw new ErroAplicacao(409, "Esta dose já foi confirmada. Atualize a lista.");
         }
 
+        if (!ObjectId.isValid(aplicacao.boi_id) || !ObjectId.isValid(aplicacao.lote_vacinacao_id)) {
+            throw new ErroAplicacao(409, "Confira os vínculos do animal e do lote desta dose.");
+        }
         const animal = await boiDAO.buscarPorId(aplicacao.boi_id, usuarioId, session);
         if (!animal || aplicacao.cancelada_em) {
             throw new ErroAplicacao(409, "Esta dose foi cancelada porque o animal saiu do rebanho.");
@@ -297,11 +321,11 @@ function atualizarAplicacao(id, usuarioId, dados, calcularProximaData) {
         if (animal.nascimento && data < animal.nascimento) {
             throw new ErroAplicacao(400, "A dose não pode anteceder o nascimento do animal.", campo);
         }
-        const filtroLote = { _id: aplicacao.lote_vacinacao_id, usuario_id: usuarioId };
+        const filtroLote = { _id: new ObjectId(aplicacao.lote_vacinacao_id), usuario_id: usuarioId };
         if (aplicacao.numero_dose > 1) {
             const anterior = await aplicacoes.findOne({
-                usuario_id: usuarioId, lote_vacinacao_id: aplicacao.lote_vacinacao_id,
-                boi_id: aplicacao.boi_id, numero_dose: aplicacao.numero_dose - 1
+                ...filtroAnimal(aplicacao.boi_id, usuarioId),
+                lote_vacinacao_id: referencias(aplicacao.lote_vacinacao_id), numero_dose: aplicacao.numero_dose - 1
             }, { session });
             if (!anterior?.data_aplicacao || data < anterior.data_aplicacao) {
                 throw new ErroAplicacao(400, "Informe uma data a partir da aplicação da dose anterior.", campo);
@@ -346,6 +370,7 @@ module.exports = {
     atualizarLote,
     historicoAnimal,
     registrarSaidaAnimal,
+    cancelarPendenciasSaida,
     temDoseAnterior,
     atualizarAplicacao
 };

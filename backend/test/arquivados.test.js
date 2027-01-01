@@ -49,3 +49,17 @@ test("restaurar e arquivar novamente invalida as revisões anteriores sem import
     assert.equal(ficha.motivoSaida, undefined);
     assert.ok(prepararArquivo(ficha, "outra").revisaoArquivo > arquivo.revisaoArquivo);
 });
+
+test("restaurar preserva o zero legado e prioriza os campos atuais sem criar informações ausentes", () => {
+    const { recuperarFicha } = require("../services/arquivadosService");
+    const { temManejo } = require("../utils/pesagens");
+    const antiga = recuperarFicha({ alimentacao: 0 });
+    assert.equal(antiga.alimentacao, 0);
+    assert.equal(Object.hasOwn(antiga, "producao"), false);
+    assert.equal(temManejo(antiga), true);
+    const atual = recuperarFicha({ producao: "12", dadosRestauracao: { producao: 0 } });
+    assert.equal(atual.producao, 0);
+    assert.equal(temManejo(atual), true);
+    assert.equal(temManejo({ producao: "", alimentacao: null }), false);
+    assert.equal(temManejo({}), false);
+});

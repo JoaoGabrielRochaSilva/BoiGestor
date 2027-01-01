@@ -1,5 +1,6 @@
 const exclusaoArquivadoInterface = (() => {
     const dialogo = document.getElementById("excluirArquivado");
+    const fechar = dialogo.querySelector("[command=close]");
     const titulo = document.getElementById("tituloExclusaoArquivo");
     const alvo = document.getElementById("alvoExclusaoArquivo");
     const estado = document.getElementById("estadoExclusaoArquivo");
@@ -32,7 +33,7 @@ const exclusaoArquivadoInterface = (() => {
         limpar();
         titulo.textContent = "Exclusão indisponível";
         estado.textContent = mensagem;
-        cancelar.textContent = "Fechar";
+        cancelar.querySelector("span").textContent = "Fechar";
     }
 
     async function abrir(animal, identificacao) {
@@ -41,7 +42,7 @@ const exclusaoArquivadoInterface = (() => {
         titulo.textContent = "Exclusão permanente";
         alvo.textContent = identificacao;
         estado.textContent = "Conferindo histórico e vínculos…";
-        cancelar.textContent = "Cancelar";
+        cancelar.querySelector("span").textContent = "Cancelar";
         const controle = new AbortController();
         consulta = controle;
         dialogo.showModal();
@@ -72,7 +73,7 @@ const exclusaoArquivadoInterface = (() => {
         evento.preventDefault();
         if (!previa || !aceite.checked || enviando || confirmar.disabled) return;
         enviando = true;
-        cancelar.disabled = true;
+        fechar.disabled = cancelar.disabled = true;
         aceite.disabled = true;
         const restaurar = iniciarAcaoBotao(confirmar, "Excluindo…");
         const nome = alvo.textContent;
@@ -84,7 +85,7 @@ const exclusaoArquivadoInterface = (() => {
         } finally {
             restaurar();
             enviando = false;
-            cancelar.disabled = false;
+            fechar.disabled = cancelar.disabled = false;
         }
         if (!sessaoDaPaginaAtiva()) return;
         if (falha) {

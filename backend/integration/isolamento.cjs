@@ -2372,7 +2372,7 @@ test("arquivo legado exige revisão, lote perdido exige novo aceite e falhas rev
     const conta = segundaConta;
     const usuario_id = conta.usuario.id;
     const _id = new ObjectId();
-    const arquivo = { _id, usuario_id, ...ficha, ID: 87122, nome: "Legado", origem: "arquivado" };
+    const arquivo = { _id, usuario_id, ...ficha, ID: 87122, nome: "Legado", origem: "arquivado", producao: 0 };
     const familiares = banco.collection("familiares");
     await familiares.insertOne(arquivo);
     const rota = "/bois/arquivados/";
@@ -2389,16 +2389,22 @@ test("arquivo legado exige revisão, lote perdido exige novo aceite e falhas rev
     const dados = { ...item, avisosConfirmados: await previa() };
     assert.equal(dados.avisosConfirmados.length, 2);
     const servico = require("../services/restauracaoService");
+    const doses = banco.collection("aplicacoes_vacina");
+    const dose = { usuario_id, boi_id: item.id, numero_dose: 1, lote_vacinacao_id: new ObjectId() };
+    await doses.insertOne(dose);
     const falha = t.mock.method(require("../models/historicoDAO"), "registrar", async () => {
         throw new Error("Falha simulada no retorno");
     });
     await assert.rejects(servico.restaurar(usuario_id, dados), /Falha simulada/);
     falha.mock.restore();
+    assert.deepEqual(await doses.findOne({ _id: dose._id }), dose);
     assert.ok(await familiares.findOne({ _id }));
     assert.equal(await banco.collection("bois").findOne({ _id }), null);
     const respostas = await Promise.allSettled([servico.restaurar(usuario_id, dados), servico.restaurar(usuario_id, dados)]);
     assert.equal(respostas.filter(item => item.status === "fulfilled").length, 1);
     const ativo = await banco.collection("bois").findOne({ _id });
+    assert.equal(ativo.producao, 0);
+    assert.ok((await doses.findOne({ _id: dose._id })).cancelada_em instanceof Date);
     assert.deepEqual(ativo.relatorio, { lote_id: null, meta: 1 });
     assert.equal(await banco.collection("historicoBois").countDocuments({ boi_id: item.id }), 1);
 });
@@ -2559,4 +2565,100 @@ test("prévia exige titular, prazo e ordem dos grupos e aceita uma única reserv
     await excluir({
         previaId: String(expirada.insertedId), inicio: 0, total: 1, ids: [animais[0].id], confirmacao: "EXCLUIR 1 ANIMAL"
     }, 409);
+});
+
+test("zero em manejo protege a pesagem mista e impede exclusão individual e em lote", async () => {
+    const conta = segundaConta;
+    const usuario_id = conta.usuario.id;
+    const id = await cadastrarParaCorrecao("qa-zero-manejo", {}, conta);
+    const historico = banco.collection("historicoBois");
+    const registro = { usuario_id, boi_id: id, peso: 150, producao: 0, data_alteracao: new Date(data) };
+    await historico.insertOne(registro);
+    await require("../models/historicoDAO").removerPesagem(registro, id, usuario_id);
+    assert.deepEqual(await historico.findOne({ _id: registro._id }), { ...registro, pesagem_removida: true });
+    await requisitar("DELETE", "/bois/" + id, { conta, dados: { revisaoGenetica: 0 } });
+    const rota = "/bois/arquivados/" + id;
+    const previa = () => requisitar("GET", rota + "/impacto", { conta });
+    const impacto = await previa();
+    assert.match(impacto.bloqueios.join(" "), /produção/);
+    await requisitar("DELETE", rota, { conta, dados: { ...impacto, confirmar: true }, status: 409 });
+    const item = { id, revisaoArquivo: impacto.revisaoArquivo };
+    const lote = await requisitar("POST", "/bois/arquivados/impacto-lote", {
+        conta, dados: { animais: [item], final: true }
+    });
+    assert.deepEqual(lote.resultados[0].bloqueios, impacto.bloqueios);
+    assert.equal((await historico.findOne({ _id: registro._id })).producao, 0);
+    const filtro = { _id: registro._id };
+    await historico.updateOne(filtro, { $set: { producao: null, alimentacao: "" } });
+    const livre = await previa();
+    assert.deepEqual(livre.bloqueios, []);
+    await historico.updateOne(filtro, { $set: { "dados_antigos.alimentacao": 0 } });
+    await requisitar("DELETE", rota, { conta, dados: { ...livre, confirmar: true }, status: 409 });
+    assert.equal((await historico.findOne(filtro)).dados_antigos.alimentacao, 0);
+});
+
+test("vacinação lê e cancela referências mistas só da conta e mantém aplicações e cancelamentos anteriores", async () => {
+    const conta = segundaConta;
+    const usuario_id = conta.usuario.id;
+    const id = await cadastrarParaCorrecao("qa-dose-legada", {}, conta);
+    const vacinaId = String(new ObjectId());
+    const lote = String(new ObjectId());
+    await requisitar("POST", "/vacinacao/vacinas", { conta, dados: { id: vacinaId, nome: "Legada" }, status: 201 });
+    await requisitar("POST", "/vacinacao/lotes", { conta, status: 201, dados: {
+        id: lote, nome: "Doses antigas", vacina_id: vacinaId, animais_ids: [id],
+        data_primeira_dose: data, quantidade_doses: 2, intervalo_dias: 7
+    } });
+    const doses = banco.collection("aplicacoes_vacina");
+    const original = await doses.findOne({ boi_id: new ObjectId(id) });
+    const misto = { boi_id: id, usuario_id: new ObjectId(usuario_id), lote_vacinacao_id: lote };
+    await doses.updateOne({ _id: original._id }, { $set: misto });
+    const agenda = async () => (await requisitar("GET", "/vacinacao", { conta })).aplicacoes.filter(d => d.boi_id === id);
+    assert.equal((await agenda()).length, 1);
+    await requisitar("PATCH", "/vacinacao/aplicacoes/" + original._id, { conta, dados: {
+        data_aplicacao: data, revisao: 0, vacinaId, revisaoVacina: 0, revisaoAnimal: 0
+    } });
+    const anterior = new Date(data);
+    const alheia = { ...misto, usuario_id: new ObjectId(primeiraConta.usuario.id), numero_dose: 3 };
+    const semConta = { ...misto, usuario_id: null, numero_dose: 4 };
+    await doses.insertMany([
+        alheia, semConta, { ...misto, usuario_id, numero_dose: 5, cancelada_em: anterior },
+        { ...misto, usuario_id, numero_dose: 6 }, { ...misto, boi_id: new ObjectId(id), numero_dose: 7 }
+    ]);
+    await requisitar("DELETE", "/bois/" + id, { conta, dados: { motivoSaida: "venda", revisaoGenetica: 0 } });
+    const rota = "/bois/arquivados/" + id;
+    const ficha = await requisitar("GET", rota, { conta });
+    assert.deepEqual(ficha.vacinacoes.map(d => d.numero_dose).sort(), [1, 2, 5, 6, 7]);
+    assert.ok(ficha.vacinacoes.every(d => d.nome === "Legada"));
+    assert.equal((await agenda()).filter(d => d.cancelada).length, 4);
+    const aplicada = await doses.findOne({ _id: original._id });
+    assert.equal(aplicada.data_aplicacao, data);
+    assert.equal(aplicada.cancelada_em, undefined);
+    assert.deepEqual((await doses.findOne({ boi_id: id, numero_dose: 5 })).cancelada_em, anterior);
+    assert.equal(await doses.countDocuments({ boi_nome: aplicada.boi_nome, motivoCancelamento: "saida_animal",
+        lote_vacinacao_id: lote }), 3);
+    for (const item of [alheia, semConta]) assert.deepEqual(await doses.findOne({ _id: item._id }), item);
+    const impacto = await requisitar("GET", rota + "/impacto", { conta });
+    assert.equal(impacto.quantidades.canceladas, 4);
+    assert.match(impacto.bloqueios.join(" "), /doses/);
+    assert.match(impacto.bloqueios.join(" "), /titularidade/);
+    await requisitar("POST", rota + "/restaurar", { conta, dados: { revisaoArquivo: 1 } });
+    assert.equal((await agenda()).filter(d => d.cancelada).length, 4);
+});
+
+test("retorno de arquivo antigo não reabre doses pendentes esquecidas pela saída", async () => {
+    const conta = segundaConta;
+    const usuario_id = conta.usuario.id;
+    const id = await cadastrarParaCorrecao("qa-dose-retorno", {}, conta);
+    await requisitar("DELETE", "/bois/" + id, { conta, dados: { revisaoGenetica: 0 } });
+    const arquivo = await banco.collection("familiares").findOne({ _id: new ObjectId(id) });
+    const dose = { boi_id: id, usuario_id: new ObjectId(usuario_id), numero_dose: 1, lote_vacinacao_id: new ObjectId() };
+    const doses = banco.collection("aplicacoes_vacina");
+    await doses.insertOne(dose);
+    const rota = "/bois/arquivados/" + id;
+    assert.equal((await requisitar("GET", rota, { conta })).vacinacoes.length, 1);
+    assert.match((await requisitar("GET", rota + "/impacto", { conta })).bloqueios.join(" "), /doses/);
+    await requisitar("POST", rota + "/restaurar", { conta, dados: { revisaoArquivo: 1 } });
+    const atual = await doses.findOne({ _id: dose._id });
+    assert.deepEqual(atual.cancelada_em, arquivo.arquivadoEm);
+    assert.equal(atual.motivoCancelamento, "saida_animal");
 });

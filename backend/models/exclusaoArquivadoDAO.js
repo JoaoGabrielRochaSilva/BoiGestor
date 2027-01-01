@@ -1,10 +1,6 @@
 const { ObjectId } = require("mongodb");
 const { getDB } = require("../config/database");
-
-// As referências antigas podem ser texto ou ObjectId. A escrita nunca inclui registros sem dono.
-function referencias(id) {
-    return { $in: [String(id), new ObjectId(id)] };
-}
+const { referencias } = require("../utils/referencias");
 
 function filtros(id, usuarioId) {
     const conta = { usuario_id: referencias(usuarioId) };

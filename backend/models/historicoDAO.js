@@ -1,6 +1,6 @@
 const { ObjectId } = require("mongodb");
 const { getDB } = require("../config/database");
-const { pesoDaPesagem } = require("../utils/pesagens");
+const { pesoDaPesagem, temManejo } = require("../utils/pesagens");
 
 function colecaoHistorico() {
     return getDB().collection("historicoBois");
@@ -53,7 +53,7 @@ async function buscarUltimaPesagem(boiId, usuarioId, session) {
 }
 
 function registroMisto(registro) {
-    return registro.dados_novos || registro.producao || registro.alimentacao;
+    return registro.dados_novos || temManejo(registro) || temManejo(registro.dados_antigos);
 }
 
 async function corrigirPesagem(registro, boiId, usuarioId, peso, session, data) {

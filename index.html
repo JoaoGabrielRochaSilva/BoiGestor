@@ -233,8 +233,9 @@
             </section>
         </div>
 
-        <dialog id="excluirArquivadosLote" aria-labelledby="tituloExclusaoLote" aria-describedby="escopoExclusaoLote">
-            <h2 id="tituloExclusaoLote">Revisar exclusão em lote</h2>
+        <dialog id="excluirArquivadosLote" class="dialog-remocao" aria-labelledby="tituloExclusaoLote" aria-describedby="escopoExclusaoLote">
+            <button type="button" command="close" commandfor="excluirArquivadosLote" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+            <h2><i class="fa-regular fa-trash-can" aria-hidden="true"></i> <span id="tituloExclusaoLote">Revisar exclusão em lote</span></h2>
             <p id="escopoExclusaoLote"></p>
             <p id="estadoExclusaoLote" role="status"></p>
             <div id="detalhesExclusaoLote"></div>
@@ -243,16 +244,19 @@
                     Esta ação é irreversível. Para confirmar, digite <strong id="fraseExclusaoLote"></strong>
                     <input type="text" name="confirmacao" autocomplete="off" spellcheck="false" required disabled>
                 </label>
-                <div>
-                    <button type="button" id="cancelarExclusaoLote" autofocus>Cancelar</button>
+                <div class="acoes-remocao">
                     <button type="button" id="avancarExclusaoLote" hidden>Continuar</button>
                     <button type="submit" hidden disabled>Excluir permanentemente</button>
+                    <button type="button" id="cancelarExclusaoLote" autofocus>
+                        <i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i> <span>Cancelar</span>
+                    </button>
                 </div>
             </form>
         </dialog>
 
-        <dialog id="excluirArquivado" aria-labelledby="tituloExclusaoArquivo" aria-describedby="alvoExclusaoArquivo">
-            <h2 id="tituloExclusaoArquivo">Exclusão permanente</h2>
+        <dialog id="excluirArquivado" class="dialog-remocao" aria-labelledby="tituloExclusaoArquivo" aria-describedby="alvoExclusaoArquivo">
+            <button type="button" command="close" commandfor="excluirArquivado" aria-label="Fechar"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+            <h2><i class="fa-regular fa-trash-can" aria-hidden="true"></i> <span id="tituloExclusaoArquivo">Exclusão permanente</span></h2>
             <p id="alvoExclusaoArquivo"></p>
             <p id="estadoExclusaoArquivo" role="status"></p>
             <ul id="impactoExclusaoArquivo"></ul>
@@ -261,9 +265,11 @@
                     <input type="checkbox" name="aceite" required>
                     Entendo que a exclusão é permanente e que não poderei restaurar este animal.
                 </label>
-                <div>
-                    <button type="button" id="cancelarExclusaoArquivo" autofocus>Cancelar</button>
+                <div class="acoes-remocao">
                     <button type="submit" hidden disabled>Excluir permanentemente</button>
+                    <button type="button" id="cancelarExclusaoArquivo" autofocus>
+                        <i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i> <span>Cancelar</span>
+                    </button>
                 </div>
             </form>
         </dialog>
