@@ -51,7 +51,7 @@ function montarRelatorio(serie = []) {
         relatorioDados: dados, lactacaoInterface: { iniciar() {} }, matrizesInterface: { iniciar() {} },
         notificarTexto: (_, mensagem) => assert.fail(mensagem)
     };
-    const script = readFileSync(join(__dirname, "../scripts/relatorioInterface.js"), "utf8");
+    const script = readFileSync(join(__dirname, "../scripts/relatorios/relatorioInterface.js"), "utf8");
     const app = runInNewContext(script + "\nrelatorioInterface", contexto);
     elemento("formLancamentoRelatorio").elements.escopo.value = "lote";
     return { app, elemento, lote, inicio, fim, finalidade, opcoes, consultas: () => consultas };

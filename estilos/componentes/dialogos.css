@@ -1,8 +1,11 @@
-#menu-EditaRemove {
-    position: absolute;
-}
-
 .menu-acoes-registro {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
     width: fit-content;
     height: fit-content;
     background-color: var(--cor-superficie-acoes);
@@ -45,10 +48,6 @@
 
 .menu-acoes-registro > button:last-child:hover {
     background-color: var(--cor-fundo-remover-registro-hover);
-}
-
-.oculto {
-    display: none;
 }
 
 dialog {

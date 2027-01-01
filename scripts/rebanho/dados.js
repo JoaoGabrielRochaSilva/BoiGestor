@@ -55,7 +55,7 @@ function calcPesoMédio() {
         total += bois[i].peso;
     }
 
-    return bois.length > 0 ? total / bois.length : 0;
+    return bois.length > 0 ? total / bois.length : null;
 }
 
 // O ID de manejo pode vir como número na ficha e como texto no formulário.

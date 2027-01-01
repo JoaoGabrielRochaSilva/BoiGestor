@@ -292,13 +292,7 @@ const vacinacaoInterface = (() => {
         elemento("excluirCadastroVacinacao").querySelector("span").textContent = vacina ? "Excluir Vacina" : "Excluir Lote";
         elemento("verAplicacoesLote").hidden = vacina;
 
-        menu.showPopover();
-        const origem = evento.target.getBoundingClientRect();
-        const x = evento.detail ? evento.clientX : origem.left;
-        const y = evento.detail ? evento.clientY : origem.bottom;
-        menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8))}px`;
-        menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - menu.offsetHeight - 8))}px`;
-        editar.focus();
+        abrirMenuRegistro(menu, evento);
     }
 
     // Abre a confirmação de exclusão e informa como o histórico será preservado.

@@ -85,16 +85,22 @@ const arquivadosInterface = (() => {
         elemento("estadoArquivados").textContent = aviso;
         elemento("relerArquivados").hidden = !erro;
         elemento("conteudoArquivados").hidden = !resultado.length;
-        atualizarTabelaPaginada("tabelaArquivados", tabela => preencher(tabela, resultado), { manterPagina });
+        // Durante a releitura, a tabela fica oculta sem perder a página selecionada.
+        if (animais) atualizarTabelaPaginada("tabelaArquivados", tabela => preencher(tabela, resultado), { manterPagina });
     }
 
     async function atualizar() {
-        elemento("totalAtivos").textContent = bois.length;
         leitura?.abort();
         const controle = new AbortController();
         leitura = controle;
+        // Não combine a contagem nova de ativos com uma seleção anterior de arquivos.
+        animais = null;
+        exibidos = [];
         erro = "";
-        if (!animais) renderizar();
+        elemento("totalAtivos").textContent = bois.length;
+        elemento("totalArquivados").textContent = "…";
+        elemento("verArquivados").setAttribute("aria-busy", "true");
+        renderizar();
         try {
             const lista = await arquivadosDados.listar(controle.signal);
             if (controle.signal.aborted || !sessaoDaPaginaAtiva()) return;
@@ -104,6 +110,7 @@ const arquivadosInterface = (() => {
             animais = null;
             erro = falha.message;
         }
+        elemento("verArquivados").removeAttribute("aria-busy");
         elemento("totalArquivados").textContent = animais?.length ?? "—";
         renderizar(true);
     }

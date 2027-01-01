@@ -57,6 +57,7 @@ const cruzamentoInterface = (() => {
         parAtual = chave;
         const controle = new AbortController();
         verificacao = controle;
+        const restaurar = iniciarAcaoBotao(form.querySelector("[type=submit]"), "Verificando…", controle.signal);
         destino.hidden = false;
         destino.textContent = "Verificando parentesco…";
         try {
@@ -72,6 +73,7 @@ const cruzamentoInterface = (() => {
             parAtual = null;
             destino.textContent = "Parentesco não verificado. " + erro.message;
         } finally {
+            restaurar();
             if (verificacao === controle) verificacao = null;
         }
     }

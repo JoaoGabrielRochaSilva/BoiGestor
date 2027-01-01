@@ -733,6 +733,8 @@ const relatorioInterface = (() => {
             if (QualAba() === "Relatório" && !document.querySelector("dialog[open]")) confirmacao.aposSalvar?.();
         } catch (erro) {
             if (erro.campo === "confirmarParentesco") {
+                // A consulta precisa restaurar o rótulo do formulário, e não o de gravação.
+                restaurar();
                 cruzamentoInterface.limparAlerta();
                 cruzamentoInterface.conferirCobertura(form);
             }

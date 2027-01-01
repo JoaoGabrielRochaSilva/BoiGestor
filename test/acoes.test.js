@@ -14,9 +14,42 @@ function elemento(...childNodes) {
     };
 }
 
-const script = readFileSync(join(__dirname, "../scripts/notificacoes.js"), "utf8");
+const script = readFileSync(join(__dirname, "../scripts/comum/notificacoes.js"), "utf8");
 const iniciarAcaoBotao = runInNewContext(script + "\niniciarAcaoBotao", {
     document: { createElement: () => elemento() }
+});
+
+test("só a consulta de parentesco atual libera o envio e o cancelamento restaura o botão", async () => {
+    const salvar = elemento("Salvar evento");
+    const reprodutor = { value: "a" };
+    const form = {
+        elements: { matriz: { value: "m" }, reprodutor, confirmarParentesco: { parentElement: {} } },
+        querySelector: () => salvar
+    };
+    const consultas = [];
+    const codigo = readFileSync(join(__dirname, "../scripts/genetica/cruzamentoInterface.js"), "utf8");
+    const cruzamento = runInNewContext(codigo + "\ncruzamentoInterface", {
+        AbortController, iniciarAcaoBotao,
+        document: { getElementById: id => id === "formEventoMatrizes" ? form : {}, addEventListener() {} },
+        geneticaDados: { simular: () => new Promise((resolve, reject) => consultas.push(reject)) }
+    });
+    const anterior = cruzamento.conferirCobertura(form);
+    reprodutor.value = "b";
+    const atual = cruzamento.conferirCobertura(form);
+    consultas[0](new Error("Cancelada"));
+    await anterior;
+    assert.equal(salvar.disabled, true);
+    assert.equal(salvar["aria-busy"], "true");
+    consultas[1](new Error("Sem conexão"));
+    await atual;
+    assert.equal(salvar.disabled, false);
+    assert.deepEqual(salvar.childNodes, ["Salvar evento"]);
+    const pendente = cruzamento.conferirCobertura(form);
+    cruzamento.limparAlerta();
+    assert.equal(salvar.disabled, false);
+    consultas[2](new Error("Cancelada"));
+    await pendente;
+    assert.equal(salvar["aria-busy"], undefined);
 });
 
 test("a ação bloqueia o botão e restaura o ícone e o rótulo originais", () => {
@@ -111,7 +144,7 @@ for (const lote of [false, true]) {
             return new Promise(resolve => { concluir = resolve; });
         }
         const nome = lote ? "exclusaoLoteInterface" : "exclusaoArquivadoInterface";
-        const codigo = readFileSync(join(__dirname, "../scripts/" + nome + ".js"), "utf8");
+        const codigo = readFileSync(join(__dirname, "../scripts/rebanho/arquivados/" + nome + ".js"), "utf8");
         const interfaceExclusao = runInNewContext(codigo + "\n" + nome, {
             AbortController, iniciarAcaoBotao, sessaoDaPaginaAtiva: () => true, atualizarTabela() {},
             document: { getElementById: controle, createElement: () => ({ append() {} }) },

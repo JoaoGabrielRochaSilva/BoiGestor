@@ -4,7 +4,7 @@ const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { runInNewContext } = require("node:vm");
 
-const scripts = ["config", "login", "navegacao"]
+const scripts = ["comum/config", "acesso/login", "comum/navegacao"]
     .map(nome => readFileSync(join(__dirname, "../scripts", nome + ".js"), "utf8"))
     .join("\n");
 

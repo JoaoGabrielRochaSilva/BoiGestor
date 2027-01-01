@@ -68,6 +68,7 @@ function sincronizarMenus() {
     const aba = QualAba();
     for (const botao of document.querySelectorAll("button[data-aba]")) {
         botao.classList.toggle("ativo", botao.dataset.aba === aba);
+        botao.setAttribute("aria-pressed", String(botao.dataset.aba === aba));
     }
 }
 
@@ -119,7 +120,10 @@ function encolherMenu(bot) {
     const spanMenu = $(".span-menu");
     const nav = $("header > nav");
 
-    if (bot.classList[0] == `left`) {
+    const recolher = bot.classList.contains("left");
+    bot.setAttribute("aria-label", recolher ? "Expandir menu" : "Recolher menu");
+    bot.setAttribute("aria-expanded", String(!recolher));
+    if (recolher) {
         body.css("grid-template-columns", "5% 95%");
         header.css("width", "5%");
 
@@ -131,7 +135,7 @@ function encolherMenu(bot) {
         bot.innerHTML = `<i class="fa-solid fa-angle-right"></i>`;
         bot.classList.remove("left");
         bot.classList.add("right");
-    } else if (bot.classList[0] == `right`) {
+    } else {
         body.css("grid-template-columns", "19% 81%");
         header.css("width", "19%");
 

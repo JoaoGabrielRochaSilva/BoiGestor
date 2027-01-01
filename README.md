@@ -97,7 +97,7 @@ No VS Code, abra `Login/login.html` com o Live Server e clique em **Cadastre-se*
 
 A configuração do projeto serve as páginas pelo Live Server sem injetar o script de recarga automática. Atualize a página manualmente após editar o front-end.
 
-O front-end usa a API local na porta 3000. Se você mudou a porta no `backend/.env`, ajuste a URL local em `scripts/config.js`.
+O front-end usa a API local na porta 3000. Se você mudou a porta no `backend/.env`, ajuste a URL local em `scripts/comum/config.js`.
 
 O cadastro exige um nome de usuário e um e-mail únicos. A comparação de e-mails ignora maiúsculas e minúsculas e remove espaços nas pontas do endereço informado. Antes de publicar em um banco que já tenha e-mails duplicados, resolva esses registros para que a API consiga criar o índice único na inicialização.
 
@@ -125,14 +125,20 @@ A aba Estatística incorpora um link do Power BI no modo público. Use somente d
 | --- | --- |
 | `index.html` | Interface principal com painel, cadastro, relatórios e vacinação |
 | `Login/` | Telas de login e cadastro |
-| `scripts/` | Cliente HTTP, estado, navegação, componentes compartilhados e interface por funcionalidade |
-| `estilos/` | Paleta, estilos por componente e regras responsivas |
+| `scripts/comum/` e `scripts/acesso/` | Cliente HTTP, componentes, navegação, login e cadastro |
+| `scripts/rebanho/` e `scripts/rebanho/arquivados/` | Animais ativos, pesagens, saída, consulta, restauração e exclusão |
+| `scripts/painel/`, `scripts/relatorios/`, `scripts/vacinacao/` e `scripts/genetica/` | Indicadores e funções por domínio. Lactação e matrizes ficam em relatórios |
+| `estilos/base/`, `estilos/componentes/` e `estilos/modulos/` | Paleta, layout e responsividade, componentes reutilizáveis e estilos das abas |
 | `imagens/` | Recursos visuais |
 | `backend/` | API Express, regras de negócio e persistência MongoDB |
 
 ### Onde fazer alterações
 
-- **Identidade visual.** Altere `estilos/variaveis.css` para mudar cores, sombras e valores compartilhados de raio, espaçamento e transição. A cor principal dos botões usa `--cor-marca`. Os cards de resumo usam `--sombra-card` e `--sombra-card-hover`. Os gráficos leem as cores do mesmo arquivo. O `style.css` carrega os estilos da área autenticada na ordem da cascata. As regras responsivas e as de relatórios entram depois.
+Os scripts clássicos dividem o escopo global. Mantenha a ordem dos scripts com `defer` no `index.html`, com `scripts/comum/config.js` antes dos módulos e `scripts/comum/navegacao.js` por último. Ao mover um recurso, confira também as duas páginas em `Login/`, os caminhos de imagens relativos ao CSS e os testes em `test/`.
+
+No servidor, `backend/controllers/relatorioController.js` delega as operações de relatório a `backend/services/desempenhoService.js`. Esse serviço coordena o acesso aos DAOs e usa os cálculos de `relatorioService.js`. A comparação de descendentes em Genética fica em `descendentesService.js`.
+
+- **Identidade visual.** Altere `estilos/base/variaveis.css` para mudar cores, sombras e valores compartilhados de raio, espaçamento e transição. A cor principal dos botões usa `--cor-marca`. Os cards de resumo usam `--sombra-card` e `--sombra-card-hover`. Os gráficos leem as cores do mesmo arquivo. O `style.css` carrega os estilos da área autenticada na ordem da cascata. As regras responsivas e as de relatórios entram depois.
 - **Interface.** Use o arquivo de dados da funcionalidade para chamar `requisitarJson`, em `config.js`, e o arquivo de interface correspondente para interagir com o DOM. A navegação fica em `navegacao.js`, os indicadores gerais em `painelInterface.js` e a paginação em `tabelasInterface.js`.
 - **Mensagens.** Na área autenticada, use `notificarTexto(titulo, texto, tipo, dialog)` com `sucesso`, `erro` ou `aviso`. Identifique a operação e o registro afetado. Para erros de formulário, `notificarErroFormulario` usa o campo enviado pela API para levar o foco ao controle correspondente.
 - **API.** As rotas associam métodos, URLs e middlewares. Os controladores recebem os dados da requisição, delegam aos serviços e definem a resposta HTTP. Os serviços validam regras de negócio e coordenam as operações. Os DAOs em `models/` concentram consultas e escritas no MongoDB. A conta autenticada vem de `req.usuarioId`, preenchido pelo middleware de sessão.
@@ -150,6 +156,8 @@ git diff --check
 ```
 
 Mantenha o isolamento padrão entre os arquivos de teste do backend. As suítes HTTP substituem métodos de acesso aos dados e configuram o servidor para cenários diferentes. Executá-las no mesmo processo pode fazer uma suíte herdar a configuração da outra.
+
+Para testes de navegador, use `contaTeste("local", pagina.url())` de `backend/integration/contaTeste.cjs` no processo Node depois de abrir o login. O utilitário confere o destino antes de ler `USER_LOCAL` e `SENHA_LOCAL` de `backend/.env`. O ambiente `producao` exige a página publicada e as chaves `USER_PRODUCAO` e `SENHA_PRODUCAO`. Use nomes sem acentos em configurações novas. A ausência de um valor interrompe o teste. Não registre o retorno nem o inclua nos scripts servidos ao navegador.
 
 ## Comandos do backend
 

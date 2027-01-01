@@ -7,12 +7,12 @@
     <title>Boi Gestor</title>
     <link rel="shortcut icon" href="imagens/Logo de Boi Gestor__.png" type="image/x-icon">
     <link rel="stylesheet" href="estilos/style.css">
-    <link rel="stylesheet" href="estilos/responsivo.css">
-    <link rel="stylesheet" href="estilos/relatorios.css">
+    <link rel="stylesheet" href="estilos/base/responsivo.css">
+    <link rel="stylesheet" href="estilos/modulos/relatorios.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous">
 
     <!-- Os scripts compartilham o escopo global. A navegação inicia o sistema após carregar os módulos. -->
-    <script defer src="scripts/config.js"></script>
+    <script defer src="scripts/comum/config.js"></script>
 
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
 
@@ -20,32 +20,32 @@
     <script defer src="https://cdn.jsdelivr.net/npm/simple-datatables@10.4.0/dist/umd/simple-datatables.js" integrity="sha384-F5d3rGYO2vNbTW7SOOl6Wr+3cBRilNvqRzamDTBFNoPoxcELsy7oWRzlJCxTU1nY" crossorigin="anonymous"></script>
 
     <script defer src="lib/jquerry.js"></script>
-    <script defer src="scripts/notificacoes.js"></script>
-    <script defer src="scripts/acoesInterface.js"></script>
-    <script defer src="scripts/login.js"></script>
-    <script defer src="scripts/dados.js"></script>
-    <script defer src="scripts/tabelasInterface.js"></script>
-    <script defer src="scripts/painelInterface.js"></script>
-    <script defer src="scripts/interface.js"></script>
-    <script defer src="scripts/geneticaDados.js"></script>
-    <script defer src="scripts/composicaoInterface.js"></script>
-    <script defer src="scripts/cruzamentoInterface.js"></script>
-    <script defer src="scripts/descendentesInterface.js"></script>
-    <script defer src="scripts/geneticaInterface.js"></script>
-    <script defer src="scripts/rebanhoInterface.js"></script>
-    <script defer src="scripts/vacinacaoDados.js"></script>
-    <script defer src="scripts/vacinacaoInterface.js"></script>
-    <script defer src="scripts/relatorioDados.js"></script>
-    <script defer src="scripts/matrizesDados.js"></script>
-    <script defer src="scripts/lactacaoInterface.js"></script>
-    <script defer src="scripts/matrizesInterface.js"></script>
-    <script defer src="scripts/relatorioInterface.js"></script>
-    <script defer src="scripts/arquivadosDados.js"></script>
-    <script defer src="scripts/restauracaoInterface.js"></script>
-    <script defer src="scripts/exclusaoArquivadoInterface.js"></script>
-    <script defer src="scripts/exclusaoLoteInterface.js"></script>
-    <script defer src="scripts/arquivadosInterface.js"></script>
-    <script defer src="scripts/navegacao.js"></script>
+    <script defer src="scripts/comum/notificacoes.js"></script>
+    <script defer src="scripts/comum/acoesInterface.js"></script>
+    <script defer src="scripts/acesso/login.js"></script>
+    <script defer src="scripts/rebanho/dados.js"></script>
+    <script defer src="scripts/comum/tabelasInterface.js"></script>
+    <script defer src="scripts/painel/painelInterface.js"></script>
+    <script defer src="scripts/rebanho/interface.js"></script>
+    <script defer src="scripts/genetica/geneticaDados.js"></script>
+    <script defer src="scripts/genetica/composicaoInterface.js"></script>
+    <script defer src="scripts/genetica/cruzamentoInterface.js"></script>
+    <script defer src="scripts/genetica/descendentesInterface.js"></script>
+    <script defer src="scripts/genetica/geneticaInterface.js"></script>
+    <script defer src="scripts/rebanho/rebanhoInterface.js"></script>
+    <script defer src="scripts/vacinacao/vacinacaoDados.js"></script>
+    <script defer src="scripts/vacinacao/vacinacaoInterface.js"></script>
+    <script defer src="scripts/relatorios/relatorioDados.js"></script>
+    <script defer src="scripts/relatorios/matrizesDados.js"></script>
+    <script defer src="scripts/relatorios/lactacaoInterface.js"></script>
+    <script defer src="scripts/relatorios/matrizesInterface.js"></script>
+    <script defer src="scripts/relatorios/relatorioInterface.js"></script>
+    <script defer src="scripts/rebanho/arquivados/arquivadosDados.js"></script>
+    <script defer src="scripts/rebanho/arquivados/restauracaoInterface.js"></script>
+    <script defer src="scripts/rebanho/arquivados/exclusaoArquivadoInterface.js"></script>
+    <script defer src="scripts/rebanho/arquivados/exclusaoLoteInterface.js"></script>
+    <script defer src="scripts/rebanho/arquivados/arquivadosInterface.js"></script>
+    <script defer src="scripts/comum/navegacao.js"></script>
 </head>
 <body>
     <header inert>
@@ -56,20 +56,20 @@
                 <h2>Gestão Pecuária</h2>
             </div>
         </div>
-        <nav>
+        <nav id="menuPrincipal" aria-label="Navegação principal">
             <button type="button" data-aba="Estatistica" class="menu-btn">
                 <i class="fa-solid fa-chart-simple"></i> <span class="span-menu">Estatistica</span>
             </button>
-            <button type="button" data-aba="Painel" class="menu-btn ativo">
+            <button type="button" data-aba="Painel" aria-label="Painel" class="menu-btn ativo">
                 <i class="fa-regular fa-clipboard"></i> <span class="span-menu">Painel</span>
             </button>
-            <button type="button" data-aba="Animais" class="menu-btn">
+            <button type="button" data-aba="Animais" aria-label="Animais" class="menu-btn">
                 <i class="fa-solid fa-cow"></i> <span class="span-menu">Animais</span>
             </button>
-            <button type="button" data-aba="Relatório" class="menu-btn">
+            <button type="button" data-aba="Relatório" aria-label="Relatório" class="menu-btn">
                 <i class="fa-solid fa-clipboard-list"></i> <span class="span-menu">Relatório</span>
             </button>
-            <button type="button" data-aba="Vacinação" class="menu-btn">
+            <button type="button" data-aba="Vacinação" aria-label="Vacinação" class="menu-btn">
                 <i class="fa-solid fa-syringe"></i> <span class="span-menu">Vacinação</span>
             </button>
             <button type="button" data-aba="Genética" class="menu-btn" aria-label="Genética">
@@ -78,15 +78,15 @@
         </nav>
 
         <div id="footerMenu">
-            <button class="Sair" type="button" data-acao="loginOut">
+            <button class="Sair" type="button" data-acao="loginOut" aria-label="Sair">
                 <i class="fa-solid fa-arrow-right-from-bracket"></i> <span class="span-menu">Sair</span>
             </button>
-            <button type="button" data-acao="encolherMenu" class="left" id="seta">
+            <button type="button" data-acao="encolherMenu" class="left" id="seta" aria-label="Recolher menu" aria-controls="menuPrincipal" aria-expanded="true">
                 <i class="fa-solid fa-angle-left"></i>
             </button>
         </div>
 
-        <button type="button" id="btnHamburguer" commandfor="menu-hamburguer" command="toggle-popover">
+        <button type="button" id="btnHamburguer" aria-label="Menu principal" aria-controls="menu-hamburguer" aria-expanded="false" commandfor="menu-hamburguer" command="toggle-popover">
             <span class="linha"></span>
             <span class="linha"></span>
             <span class="linha"></span>
@@ -303,9 +303,9 @@
             <div id="dadosArquivado" aria-live="polite"></div>
         </dialog>
 
-        <dialog id="adicionarModal">
-            <button command="close" commandfor="adicionarModal"><i class="fa-solid fa-circle-xmark"></i></button>
-            <h2><i class="fa-regular fa-square-plus"></i> Adicionar Animal</h2>
+        <dialog id="adicionarModal" aria-labelledby="tituloAdicionarAnimal">
+            <button type="button" aria-label="Fechar" command="close" commandfor="adicionarModal"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+            <h2 id="tituloAdicionarAnimal"><i class="fa-regular fa-square-plus" aria-hidden="true"></i> Adicionar Animal</h2>
             <p>Preencha os dados do novo animal</p>
             <form novalidate>
                 <p>
@@ -347,16 +347,16 @@
                 </p>
 
                 <details class="familia-animal">
-                    <summary><i class="fa-solid fa-dna"></i> Sexo, nascimento e filiação (opcional)</summary>
+                    <summary><i class="fa-solid fa-dna" aria-hidden="true"></i> Sexo, nascimento e filiação (opcional)</summary>
                 </details>
                 <p class="acoes-formulario-animal">
                     <button type="submit" id="btnCadastrar">
-                        <i class="fa-regular fa-square-plus"></i> Cadastrar Animal
+                        <i class="fa-regular fa-square-plus" aria-hidden="true"></i> Cadastrar Animal
                     </button>
                 </p>
             </form>
         </dialog>
-        <dialog id="linhaDoTempo">
+        <dialog id="linhaDoTempo" aria-labelledby="nomeAnimal">
             <button type="button" command="close" commandfor="linhaDoTempo" aria-label="Fechar">
                 <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
             </button>
@@ -375,15 +375,15 @@
             </div>
         </dialog>
 
-        <div id="menu-EditaRemove" class="oculto menu-acoes-registro">
+        <div id="menu-EditaRemove" class="menu-acoes-registro" role="group" aria-label="Ações do animal" popover="auto">
             <button type="button" command="show-modal" commandfor="editarModal" data-acao="editarTela"><i class="fa-regular fa-pen-to-square"></i> Editar Animal</button>
             <button type="button" command="show-modal" commandfor="linhaDoTempo" data-acao="linhaDoTempo"><i class="fa-solid fa-magnifying-glass-chart"></i> Linha do Tempo</button>
             <button type="button" command="show-modal" commandfor="removerModal"><i class="fa-solid fa-box-archive"></i> Arquivar animal</button>
         </div>
 
-        <dialog id="editarModal">
-            <button command="close" commandfor="editarModal"><i class="fa-solid fa-circle-xmark"></i></button>
-            <h2><i class="fa-regular fa-pen-to-square"></i> Editar Animal</h2>
+        <dialog id="editarModal" aria-labelledby="tituloEditarAnimal">
+            <button type="button" aria-label="Fechar" command="close" commandfor="editarModal"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+            <h2 id="tituloEditarAnimal"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Editar Animal</h2>
             <p>Altere os campos que desejar</p>
             <form novalidate>
                 <p>
@@ -413,11 +413,11 @@
                 </p>
 
                 <details class="familia-animal">
-                    <summary><i class="fa-solid fa-dna"></i> Sexo, nascimento e filiação (opcional)</summary>
+                    <summary><i class="fa-solid fa-dna" aria-hidden="true"></i> Sexo, nascimento e filiação (opcional)</summary>
                 </details>
                 <p class="acoes-formulario-animal">
                     <button type="submit" id="btnSalvarEdicao">
-                        <i class="fa-regular fa-pen-to-square"></i> Salvar Alterações
+                        <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Salvar Alterações
                     </button>
                 </p>
             </form>
@@ -456,9 +456,9 @@
         </dialog>
 
         <!-- Formulário de pesagem da linha do tempo -->
-        <dialog id="modalNovoRegistroTempo">
-            <button command="close" commandfor="modalNovoRegistroTempo"><i class="fa-solid fa-circle-xmark"></i></button>
-            <h2><i class="fa-solid fa-weight-scale"></i> <span>Registrar pesagem</span></h2>
+        <dialog id="modalNovoRegistroTempo" aria-labelledby="tituloPesagem">
+            <button type="button" aria-label="Fechar" command="close" commandfor="modalNovoRegistroTempo"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+            <h2 id="tituloPesagem"><i class="fa-solid fa-weight-scale" aria-hidden="true"></i> <span>Registrar pesagem</span></h2>
             <p>Insira a nova medição para atualizar o histórico</p>
             <form id="formNovoRegistroTempo" novalidate>
                 <p>
@@ -471,7 +471,7 @@
                 </p>
                 <p class="acoes-formulario-animal">
                     <button type="submit" id="btnSalvarRegistroTempo">
-                        <i class="fa-solid fa-floppy-disk"></i> Salvar pesagem
+                        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Salvar pesagem
                     </button>
                 </p>
             </form>
@@ -655,11 +655,11 @@
             <div aria-live="polite"></div>
         </dialog>
 
-        <dialog id="externoGenetica">
+        <dialog id="externoGenetica" aria-labelledby="tituloExternoGenetica">
             <button type="button" command="close" commandfor="externoGenetica" aria-label="Fechar">
-                <i class="fa-solid fa-circle-xmark"></i>
+                <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
             </button>
-            <h2>Editar animal externo</h2>
+            <h2 id="tituloExternoGenetica">Editar animal externo</h2>
             <p>A alteração será exibida em todas as árvores deste animal.</p>
             <form novalidate>
                 <details class="familia-animal">
@@ -866,7 +866,7 @@
                         <label>Registro <input name="registroDoador" maxlength="100"></label>
                         <small>Complete a árvore e a composição do doador na aba Genética.</small>
                     </fieldset>
-                    <div id="alertaCruzamento" aria-live="polite" hidden></div>
+                    <div id="alertaCruzamento" role="status" hidden></div>
                     <label id="confirmacaoCruzamento" hidden>
                         <input type="checkbox" name="confirmarParentesco" disabled>
                         Conferi o parentesco e quero registrar este evento.
@@ -1162,9 +1162,9 @@
         <div class="mensagem" popover="manual"></div>
 
         <!-- Painel, Animais e Vacinação compartilham este diálogo e guardam os filtros por aba. -->
-        <dialog id="filterAnimais" class="dialog-filtro-tabela">
-            <button command="close" commandfor="filterAnimais"><i class="fa-solid fa-circle-xmark"></i></button>
-            <h2><i class="fa-solid fa-filter"></i> Filtro</h2>
+        <dialog id="filterAnimais" aria-labelledby="tituloFiltroAnimais" class="dialog-filtro-tabela">
+            <button type="button" aria-label="Fechar" command="close" commandfor="filterAnimais"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></button>
+            <h2 id="tituloFiltroAnimais"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filtro</h2>
             <p>Utilize os campos para filtrar a exibição</p>
             <form id="formFiltroAnimais" novalidate>
                 <p>
@@ -1199,9 +1199,9 @@
                 </p>
                 <p>
                     <button type="submit">
-                        <i class="fa-solid fa-filter"></i> Aplicar
+                        <i class="fa-solid fa-filter" aria-hidden="true"></i> Aplicar
                     </button>
-                    <button type="button" data-acao="limparFiltro"><i class="fa-solid fa-filter-circle-xmark"></i> Limpar</button>
+                    <button type="button" data-acao="limparFiltro"><i class="fa-solid fa-filter-circle-xmark" aria-hidden="true"></i> Limpar</button>
                 </p>
             </form>
         </dialog>
