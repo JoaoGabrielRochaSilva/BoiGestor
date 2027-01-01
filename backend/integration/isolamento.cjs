@@ -48,6 +48,7 @@ before(async () => {
         sessaoDAO.prepararColecao(),
         vacinacaoDAO.prepararColecoes(),
         relatorioDAO.prepararColecoes(),
+        require("../models/exclusaoArquivadoDAO").prepararColecao(),
         geneticaDAO.prepararColecao(),
         require("../models/lactacaoDAO").prepararColecao(),
         matrizDAO.prepararColecao()
@@ -2474,4 +2475,88 @@ test("a reversão inclui lote, doses e histórico e uma restauração concorrent
     assert.equal(Boolean(await banco.collection("historicoBois").findOne({ boi_id: id })), restaurado);
     assert.equal(Boolean(await banco.collection("aplicacoes_vacina").findOne(dose)), restaurado);
     assert.equal(await banco.collection("familiares").findOne({ _id }), null);
+});
+
+test("exclusão em lote isola contas, preserva bloqueados e revalida cada ficha confirmada", async () => {
+    const conta = segundaConta;
+    const usuario_id = conta.usuario.id;
+    const arquivos = banco.collection("familiares");
+    const fichas = Array.from({ length: 7 }, (_, i) => ({
+        _id: new ObjectId(), usuario_id, origem: "arquivado", nome: "Lote " + i, ID: 920 + i
+    }));
+    const [pai, filho, alterado, vacinado, desatualizado, externo, novo] = fichas;
+    filho.paiId = String(pai._id);
+    desatualizado.revisaoArquivo = 2;
+    externo.usuario_id = primeiraConta.usuario.id;
+    await arquivos.insertMany(fichas.slice(0, -1));
+    const animais = fichas.slice(0, -1).map(item => ({ id: String(item._id), revisaoArquivo: 0 }));
+    const rota = "/bois/arquivados/impacto-lote";
+    const acao = "/bois/arquivados/excluir-lote";
+    await requisitar("POST", rota, { status: 401 });
+    await requisitar("POST", acao, { status: 401 });
+    const { previaId, resultados } = await requisitar("POST", rota, { conta, dados: { animais, final: true } });
+    assert.deepEqual(resultados.map(item => Boolean(item.bloqueios.length)), [true, false, false, false, true, true]);
+    assert.match(resultados[0].bloqueios[0], /descendentes/);
+    assert.match(resultados[5].bloqueios[0], /não encontrado/);
+    const ids = animais.slice(1, 4).map(item => item.id);
+    const dados = { previaId, ids, total: 3, inicio: 0, confirmacao: "EXCLUIR 3 ANIMAIS" };
+    await arquivos.insertOne(novo);
+    await banco.collection("historicoBois").insertOne({ usuario_id, boi_id: String(alterado._id), peso: 205 });
+    await banco.collection("aplicacoes_vacina").insertOne({ usuario_id, boi_id: vacinado._id, data_aplicacao: data });
+    for (const mudanca of [
+        { ids: ids.slice().reverse() }, { ids: [String(novo._id), ...ids.slice(1)] },
+        { total: 1, ids: [ids[0]], confirmacao: "EXCLUIR 1 ANIMAL" }
+    ]) {
+        await requisitar("POST", acao, { conta, dados: { ...dados, ...mudanca }, status: 409 });
+    }
+    await requisitar("POST", acao, { conta, dados: { ...dados, confirmacao: "SIM" }, status: 400 });
+    const retorno = await requisitar("POST", acao, { conta, dados });
+    assert.deepEqual(retorno.map(item => item.success), [true, false, false]);
+    assert.match(retorno[1].erro, /mudaram/);
+    assert.match(retorno[2].erro, /doses/);
+    await requisitar("POST", acao, { conta, dados, status: 409 });
+    for (const ficha of fichas) {
+        assert.equal(Boolean(await arquivos.findOne({ _id: ficha._id })), ficha !== filho);
+    }
+    assert.ok(await banco.collection("historicoBois").findOne({ boi_id: String(alterado._id) }));
+});
+
+test("prévia exige titular, prazo e ordem dos grupos e aceita uma única reserva concorrente", async () => {
+    const conta = segundaConta;
+    const usuario_id = conta.usuario.id;
+    const previas = banco.collection("previasExclusao");
+    assert.ok((await previas.indexes()).some(indice => indice.key.expiraEm && indice.expireAfterSeconds === 0));
+    const arquivos = banco.collection("familiares");
+    const fichas = Array.from({ length: 51 }, (_, i) => ({
+        _id: new ObjectId(), usuario_id, origem: "arquivado", nome: "Grupo " + i, ID: 940 + i, revisaoArquivo: 1
+    }));
+    await arquivos.insertMany(fichas);
+    const animais = fichas.map(item => ({ id: String(item._id), revisaoArquivo: 1 }));
+    const analisar = (dados, status) => requisitar("POST", "/bois/arquivados/impacto-lote", { conta, dados, status });
+    const excluir = (dados, status) => requisitar("POST", "/bois/arquivados/excluir-lote", { conta, dados, status });
+    const { previaId } = await analisar({ animais: animais.slice(0, 50), final: false });
+    const grupo = { previaId, total: 51, inicio: 0, ids: animais.slice(0, 50).map(i => i.id), confirmacao: "EXCLUIR 51 ANIMAIS" };
+    const ultimo = { ...grupo, inicio: 50, ids: [animais[50].id] };
+    await excluir(grupo, 409);
+    await analisar({ previaId, animais: [animais[0]], final: true }, 409);
+    await analisar({ previaId, animais: [animais[50]], final: true });
+    await excluir(ultimo, 409);
+    const _id = new ObjectId(previaId);
+    await previas.updateOne({ _id }, { $set: { usuario_id: primeiraConta.usuario.id } });
+    await excluir(grupo, 409);
+    await previas.updateOne({ _id }, { $set: { usuario_id } });
+    const primeiro = await excluir(grupo);
+    assert.equal(primeiro.filter(item => item.success).length, 50);
+    assert.ok(await arquivos.findOne({ _id: fichas[50]._id }));
+    const servico = require("../services/exclusaoArquivadoService");
+    const reservas = await Promise.allSettled([1, 2].map(() => servico.excluirLote(usuario_id, ultimo)));
+    assert.equal(reservas.filter(r => r.value?.[0]?.success).length, 1);
+    assert.equal(reservas.filter(r => r.reason?.status === 409).length, 1);
+    assert.equal(await arquivos.findOne({ _id: fichas[50]._id }), null);
+    const expirada = await previas.insertOne({
+        usuario_id, pronta: true, processados: 0, elegiveis: [animais[0]], expiraEm: new Date(0)
+    });
+    await excluir({
+        previaId: String(expirada.insertedId), inicio: 0, total: 1, ids: [animais[0].id], confirmacao: "EXCLUIR 1 ANIMAL"
+    }, 409);
 });

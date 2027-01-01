@@ -77,4 +77,45 @@ async function removerRegistros(id, usuarioId, session) {
     return { historico: historico.deletedCount, canceladas: doses.deletedCount, lotes: atualizados.modifiedCount };
 }
 
-module.exports = { consultarVinculos, removerRegistros };
+function previas() {
+    return getDB().collection("previasExclusao");
+}
+
+function prepararColecao() {
+    return previas().createIndex({ expiraEm: 1 }, { expireAfterSeconds: 0 });
+}
+
+// A prévia guarda referências e contagens, nunca cópias das fichas. A validade
+// também é verificada na consulta, pois a limpeza por TTL é assíncrona.
+async function salvarGrupo(usuarioId, previaId, ids, elegiveis, final) {
+    const expiraEm = new Date(Date.now() + 15 * 60 * 1000);
+    if (!previaId) {
+        const resultado = await previas().insertOne({
+            usuario_id: usuarioId, expiraEm, ids, elegiveis, pronta: final, processados: 0
+        });
+        return resultado.insertedId;
+    }
+    const resultado = await previas().updateOne({
+        _id: previaId, usuario_id: usuarioId, expiraEm: { $gt: new Date() },
+        pronta: false, ids: { $nin: ids }
+    }, {
+        $push: { ids: { $each: ids }, elegiveis: { $each: elegiveis } },
+        $set: { pronta: final, expiraEm }
+    });
+    return resultado.matchedCount ? previaId : null;
+}
+
+// Reserve cada grupo uma única vez. Se a resposta se perder, uma nova
+// análise é necessária para que o operador confira o que ainda existe.
+function reservarGrupo(usuarioId, previaId, total, inicio, ids) {
+    const tamanho = ids.length;
+    const selecao = Object.fromEntries(ids.map((id, i) => [`elegiveis.${inicio + i}.id`, id]));
+    return previas().findOneAndUpdate({
+        _id: previaId, usuario_id: usuarioId, pronta: true, expiraEm: { $gt: new Date() },
+        processados: inicio, elegiveis: { $size: total }, ...selecao
+    }, {
+        $inc: { processados: tamanho }
+    }, { projection: { ids: 0, elegiveis: { $slice: [inicio, tamanho] } } });
+}
+
+module.exports = { consultarVinculos, removerRegistros, prepararColecao, salvarGrupo, reservarGrupo };

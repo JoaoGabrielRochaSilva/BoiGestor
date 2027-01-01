@@ -201,7 +201,7 @@
 }
 
 @media (max-width: 600px) {
-    #restaurarTodos, #formRestauracao button, #formExclusaoArquivo button {
+    #restaurarTodos, #excluirTodos, #formExclusaoLote button, #formRestauracao button, #formExclusaoArquivo button {
         width: 100%;
     }
 

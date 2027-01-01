@@ -43,6 +43,7 @@
     <script defer src="scripts/arquivadosDados.js"></script>
     <script defer src="scripts/restauracaoInterface.js"></script>
     <script defer src="scripts/exclusaoArquivadoInterface.js"></script>
+    <script defer src="scripts/exclusaoLoteInterface.js"></script>
     <script defer src="scripts/arquivadosInterface.js"></script>
     <script defer src="scripts/navegacao.js"></script>
 </head>
@@ -191,6 +192,7 @@
                 <button type="button" id="restaurarTodos" class="botao-restaurar" aria-haspopup="dialog" hidden>
                     Restaurar todos
                 </button>
+                <button type="button" id="excluirTodos" aria-haspopup="dialog" hidden>Excluir todos</button>
                 <button type="button" id="novoAnimal" command="show-modal" commandfor="adicionarModal">
                     <i class="fa-regular fa-square-plus"></i> Cadastrar Animal
                 </button>
@@ -230,6 +232,24 @@
                 </div>
             </section>
         </div>
+
+        <dialog id="excluirArquivadosLote" aria-labelledby="tituloExclusaoLote" aria-describedby="escopoExclusaoLote">
+            <h2 id="tituloExclusaoLote">Revisar exclusão em lote</h2>
+            <p id="escopoExclusaoLote"></p>
+            <p id="estadoExclusaoLote" role="status"></p>
+            <div id="detalhesExclusaoLote"></div>
+            <form id="formExclusaoLote">
+                <label hidden>
+                    Esta ação é irreversível. Para confirmar, digite <strong id="fraseExclusaoLote"></strong>
+                    <input type="text" name="confirmacao" autocomplete="off" spellcheck="false" required disabled>
+                </label>
+                <div>
+                    <button type="button" id="cancelarExclusaoLote" autofocus>Cancelar</button>
+                    <button type="button" id="avancarExclusaoLote" hidden>Continuar</button>
+                    <button type="submit" hidden disabled>Excluir permanentemente</button>
+                </div>
+            </form>
+        </dialog>
 
         <dialog id="excluirArquivado" aria-labelledby="tituloExclusaoArquivo" aria-describedby="alvoExclusaoArquivo">
             <h2 id="tituloExclusaoArquivo">Exclusão permanente</h2>

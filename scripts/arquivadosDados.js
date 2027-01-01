@@ -90,6 +90,11 @@ const arquivadosDados = (() => {
         const previa = await requisitarJson("/bois/arquivados/" + encodeURIComponent(animal.id) + "/impacto", {
             signal, mensagem: "Não foi possível verificar os vínculos."
         });
+        validarImpacto(animal, previa);
+        return previa;
+    }
+
+    function validarImpacto(animal, previa) {
         const totais = previa.quantidades;
         const validos = ["historico", "pesagens", "canceladas", "lotes"].every(campo =>
             Number.isSafeInteger(totais?.[campo]) && totais[campo] >= 0);
@@ -97,7 +102,6 @@ const arquivadosDados = (() => {
             !Array.isArray(previa.bloqueios) || !validos || totais.pesagens > totais.historico) {
             throw new Error("A ficha mudou. Atualize a lista e confira o animal novamente.");
         }
-        return previa;
     }
 
     async function excluirPermanentemente({ id, revisaoArquivo, quantidades }) {
@@ -108,8 +112,63 @@ const arquivadosDados = (() => {
         if (!resposta?.success || resposta.id !== id) throw new Error("Exclusão não confirmada. Confira a lista.");
     }
 
+    async function analisarExclusaoLote(animais, signal, progresso) {
+        let previaId;
+        const elegiveis = [];
+        const bloqueados = [];
+        const totais = { historico: 0, pesagens: 0, canceladas: 0, lotes: 0 };
+        for (let i = 0; i < animais.length; i += 50) {
+            const grupo = animais.slice(i, i + 50);
+            const resposta = await requisitarJson("/bois/arquivados/impacto-lote", {
+                metodo: "POST", signal, mensagem: "Não foi possível verificar os vínculos.",
+                dados: { animais: grupo.map(referencia), previaId, final: i + grupo.length === animais.length }
+            });
+            if (!resposta.previaId || (previaId && resposta.previaId !== previaId) ||
+                !Array.isArray(resposta.resultados) || resposta.resultados.length !== grupo.length) {
+                throw new Error("Prévia incompleta. Confira a lista e tente novamente.");
+            }
+            previaId = resposta.previaId;
+            resposta.resultados.forEach((item, indice) => {
+                const animal = grupo[indice];
+                if (item.id !== animal.id || !Array.isArray(item.bloqueios)) throw new Error("Prévia inválida.");
+                if (item.bloqueios.length) {
+                    bloqueados.push({ animal, motivo: item.bloqueios.join(" ") });
+                    return;
+                }
+                validarImpacto(animal, item);
+                elegiveis.push(animal);
+                for (const chave of Object.keys(totais)) totais[chave] += item.quantidades[chave];
+            });
+            progresso?.(i + grupo.length);
+        }
+        return { previaId, elegiveis, bloqueados, totais };
+    }
+
+    async function excluirLote({ previaId, elegiveis }, confirmacao, progresso) {
+        const resultados = [];
+        const total = elegiveis.length;
+        for (let inicio = 0; inicio < total; inicio += 50) {
+            const ids = elegiveis.slice(inicio, inicio + 50).map(item => item.id);
+            try {
+                const resposta = await requisitarJson("/bois/arquivados/excluir-lote", {
+                    metodo: "POST", dados: { previaId, total, inicio, ids, confirmacao }
+                });
+                if (!Array.isArray(resposta) || resposta.length !== ids.length ||
+                    resposta.some((item, i) => item.id !== ids[i] || typeof item.success !== "boolean")) {
+                    throw new Error("Não foi possível confirmar o resultado deste grupo.");
+                }
+                resultados.push(...resposta);
+                progresso?.(resultados.length);
+            } catch (erro) {
+                // A resposta pode ter se perdido após uma gravação. Não repita nem envie o próximo grupo.
+                return { resultados, interrupcao: erro.message, pendentes: ids.length };
+            }
+        }
+        return { resultados };
+    }
+
     return {
         listar, consultar, filtrar, diaSaida, motivos, analisar, restaurar, restaurarLote,
-        impactoExclusao, excluirPermanentemente
+        impactoExclusao, excluirPermanentemente, analisarExclusaoLote, excluirLote
     };
 })();

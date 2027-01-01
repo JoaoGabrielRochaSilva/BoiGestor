@@ -5,6 +5,7 @@ const { pesoDaPesagem } = require("../utils/pesagens");
 const usuarioDAO = require("../models/usuarioDAO");
 const geneticaDAO = require("../models/geneticaDAO");
 const exclusaoDAO = require("../models/exclusaoArquivadoDAO");
+const { validarReferencias } = require("./arquivadosService");
 
 function temManejo(registro) {
     return Boolean(registro?.producao || registro?.alimentacao);
@@ -76,4 +77,71 @@ function excluir(usuarioId, id, dados) {
     });
 }
 
-module.exports = { impacto, excluir };
+function lerPrevia(valor) {
+    if (typeof valor !== "string" || !ObjectId.isValid(valor)) {
+        throw new ErroAplicacao(400, "Identificação da prévia inválida.");
+    }
+    return new ObjectId(valor);
+}
+
+function previaIndisponivel() {
+    return new ErroAplicacao(409, "A prévia expirou, mudou ou já foi usada. Confira a lista e faça uma nova análise.");
+}
+
+async function impactoLote(usuarioId, dados) {
+    const { animais, previaId, final } = dados ?? {};
+    validarReferencias(animais);
+    if (typeof final !== "boolean") throw new ErroAplicacao(400, "Informe se este é o último grupo.");
+    const anterior = previaId === undefined ? null : lerPrevia(previaId);
+    const resultados = [];
+    // Limita as leituras simultâneas e conserva a ordem exibida na tabela.
+    async function analisarItem(item) {
+        try {
+            const atual = await impacto(usuarioId, item.id);
+            if (atual.revisaoArquivo !== item.revisaoArquivo) throw conflito();
+            return atual;
+        } catch (erro) {
+            if (!(erro instanceof ErroAplicacao)) throw erro;
+            return { id: item.id, bloqueios: [erro.message] };
+        }
+    }
+    for (let i = 0; i < animais.length; i += 4) {
+        resultados.push(...await Promise.all(animais.slice(i, i + 4).map(analisarItem)));
+    }
+    const ids = animais.map(item => item.id.toLowerCase());
+    const elegiveis = resultados.filter(item => !item.bloqueios.length)
+        .map(({ id, revisaoArquivo, quantidades }) => ({ id, revisaoArquivo, quantidades }));
+    const salva = await exclusaoDAO.salvarGrupo(usuarioId, anterior, ids, elegiveis, final);
+    if (!salva) throw previaIndisponivel();
+    return { previaId: String(salva), resultados };
+}
+
+async function excluirLote(usuarioId, dados) {
+    const { previaId, total, inicio, confirmacao, ids } = dados ?? {};
+    const id = lerPrevia(previaId);
+    if (!Number.isSafeInteger(total) || total < 1 || total > 2147483647 || !Number.isSafeInteger(inicio) ||
+        inicio < 0 || inicio >= total || confirmacao !== `EXCLUIR ${total} ${total === 1 ? "ANIMAL" : "ANIMAIS"}`) {
+        throw new ErroAplicacao(400, "Confira a quantidade e digite a confirmação de exclusão.");
+    }
+    const tamanho = Math.min(50, total - inicio);
+    if (!Array.isArray(ids) || ids.length !== tamanho ||
+        ids.some(valor => typeof valor !== "string" || !ObjectId.isValid(valor))) {
+        throw new ErroAplicacao(400, "Confira os animais selecionados.");
+    }
+    const previa = await exclusaoDAO.reservarGrupo(usuarioId, id, total, inicio, ids);
+    if (!previa) throw previaIndisponivel();
+
+    const resultados = [];
+    for (const item of previa.elegiveis) {
+        try {
+            // Revalide vínculos, revisão e contagens dentro da transação de cada animal.
+            resultados.push(await excluir(usuarioId, item.id, { ...item, confirmar: true }));
+        } catch (erro) {
+            if (!(erro instanceof ErroAplicacao) || erro.status === 401) throw erro;
+            resultados.push({ id: item.id, success: false, erro: erro.message });
+        }
+    }
+    return resultados;
+}
+
+module.exports = { impacto, excluir, impactoLote, excluirLote };

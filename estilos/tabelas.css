@@ -257,7 +257,7 @@ table > tbody > tr:hover {
     outline-offset: 2px;
 }
 
-.botao-restaurar, #cancelarRestauracao, #formExclusaoArquivo button {
+.botao-restaurar, #cancelarRestauracao, #formExclusaoArquivo button, #formExclusaoLote button, #excluirTodos {
     border: 1px solid var(--cor-borda-controle);
     border-radius: var(--raio-10);
     padding: var(--espaco-10) var(--espaco-12);
@@ -285,7 +285,7 @@ table > tbody > tr:hover {
     color: var(--cor-superficie);
 }
 
-.botao-restaurar:disabled, #cancelarRestauracao:disabled {
+.botao-restaurar:disabled, #cancelarRestauracao:disabled, #excluirTodos:disabled {
     opacity: .6;
     cursor: default;
 }
@@ -293,4 +293,15 @@ table > tbody > tr:hover {
 .acoes-arquivado {
     display: flex;
     gap: var(--espaco-8);
+}
+
+#excluirTodos {
+    color: var(--cor-perigo-vacinacao);
+    border-color: currentColor;
+    font-size: .9rem;
+}
+
+#excluirTodos:hover:not(:disabled) {
+    background: var(--cor-perigo-vacinacao);
+    color: var(--cor-superficie);
 }

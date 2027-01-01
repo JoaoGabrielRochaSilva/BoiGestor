@@ -27,6 +27,20 @@ function copiarCampos(origem, campos) {
     return dados;
 }
 
+function validarReferencias(itens) {
+    if (!Array.isArray(itens) || !itens.length || itens.length > 50) {
+        throw new ErroAplicacao(400, "Envie de 1 a 50 animais por solicitação.");
+    }
+    const ids = new Set();
+    for (const item of itens) {
+        if (typeof item?.id !== "string" || !ObjectId.isValid(item.id) || ids.has(item.id.toLowerCase()) ||
+            !Number.isSafeInteger(item.revisaoArquivo) || item.revisaoArquivo < 0) {
+            throw new ErroAplicacao(400, "Confira as identificações e revisões dos arquivos.");
+        }
+        ids.add(item.id.toLowerCase());
+    }
+}
+
 function prepararArquivo(animal, motivoSaida) {
     return {
         ...copiarCampos(animal, camposFicha),
@@ -88,4 +102,4 @@ async function consultar(id, usuarioId) {
     return { ...formatar(animal), ...pais, pesagens, vacinacoes };
 }
 
-module.exports = { prepararArquivo, recuperarFicha, listar, consultar };
+module.exports = { validarReferencias, prepararArquivo, recuperarFicha, listar, consultar };

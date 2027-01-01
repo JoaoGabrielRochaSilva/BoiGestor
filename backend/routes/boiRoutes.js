@@ -13,6 +13,8 @@ router.get("/arquivados", executarAcao(arquivadosController.listar));
 router.get("/arquivados/:id", executarAcao(arquivadosController.consultar));
 router.get("/arquivados/:id/impacto", executarAcao(arquivadosController.impacto));
 router.delete("/arquivados/:id", executarAcao(arquivadosController.excluir));
+router.post("/arquivados/impacto-lote", executarAcao(arquivadosController.impactoLote));
+router.post("/arquivados/excluir-lote", executarAcao(arquivadosController.excluirLote));
 router.post("/arquivados/analisar-lote", executarAcao(arquivadosController.analisar));
 router.post("/arquivados/restaurar-lote", executarAcao(arquivadosController.restaurarLote));
 router.post("/arquivados/:id/restaurar", executarAcao(arquivadosController.restaurar));

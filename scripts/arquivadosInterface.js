@@ -4,6 +4,7 @@ const arquivadosInterface = (() => {
     const motivo = animal => arquivadosDados.motivos[animal.motivoSaida] || "Não informado";
     let animais = null;
     let exibidos = [];
+    let filtrados = false;
     let leitura;
     let consultaFicha;
     let erro = "";
@@ -19,6 +20,7 @@ const arquivadosInterface = (() => {
         elemento("verArquivados").setAttribute("aria-pressed", String(arquivados));
         elemento("novoAnimal").hidden = arquivados;
         elemento("restaurarTodos").hidden = !arquivados;
+        elemento("excluirTodos").hidden = !arquivados;
         elemento("listaArquivados").hidden = !arquivados;
         if (arquivados) renderizar();
     }
@@ -66,10 +68,14 @@ const arquivadosInterface = (() => {
         const periodoInvalido = filtros.inicio && filtros.fim && filtros.inicio > filtros.fim;
         const resultado = animais && !periodoInvalido ? arquivadosDados.filtrar(animais, filtros) : [];
         exibidos = resultado;
-        const lote = elemento("restaurarTodos");
-        lote.disabled = !resultado.length;
-        const escopo = Object.values(filtros).some(Boolean) ? "Restaurar filtrados" : "Restaurar todos";
-        lote.textContent = resultado.length ? escopo + " (" + resultado.length + ")" : escopo;
+        filtrados = Object.values(filtros).some(Boolean);
+        const escopo = filtrados ? "filtrados" : "todos";
+        const quantidade = resultado.length ? ` (${resultado.length})` : "";
+        for (const [id, acao] of [["restaurarTodos", "Restaurar"], ["excluirTodos", "Excluir"]]) {
+            const botao = elemento(id);
+            botao.disabled = !resultado.length;
+            botao.textContent = acao + " " + escopo + quantidade;
+        }
         let aviso = erro || "Carregando animais arquivados…";
         if (animais) {
             aviso = `Exibindo ${resultado.length} de ${animais.length}`;
@@ -161,6 +167,10 @@ const arquivadosInterface = (() => {
     function iniciar() {
         restauracaoInterface.iniciar();
         exclusaoArquivadoInterface.iniciar();
+        exclusaoLoteInterface.iniciar();
+        elemento("excluirTodos").addEventListener("click", () => {
+            exclusaoLoteInterface.abrir(exibidos, filtrados);
+        });
         elemento("restaurarTodos").addEventListener("click", () => {
             restauracaoInterface.abrir(exibidos, true);
         });

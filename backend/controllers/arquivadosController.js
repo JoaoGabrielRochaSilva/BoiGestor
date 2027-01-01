@@ -35,4 +35,14 @@ async function excluir(req, res) {
     res.json(await exclusao.excluir(req.usuarioId, req.params.id, req.body));
 }
 
-module.exports = { listar, consultar, analisar, restaurar, restaurarLote, impacto, excluir };
+async function impactoLote(req, res) {
+    res.json(await exclusao.impactoLote(req.usuarioId, req.body));
+}
+
+async function excluirLote(req, res) {
+    res.json(await exclusao.excluirLote(req.usuarioId, req.body));
+}
+
+module.exports = {
+    listar, consultar, analisar, restaurar, restaurarLote, impacto, excluir, impactoLote, excluirLote
+};

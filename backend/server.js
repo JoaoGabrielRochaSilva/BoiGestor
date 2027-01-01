@@ -54,6 +54,7 @@ async function iniciarServidor() {
             relatorioDAO.prepararColecoes(),
             lactacaoDAO.prepararColecao(),
             matrizDAO.prepararColecao(),
+            require("./models/exclusaoArquivadoDAO").prepararColecao(),
             geneticaDAO.prepararColecao(),
             sessaoDAO.prepararColecao()
         ]);
