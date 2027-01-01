@@ -81,3 +81,75 @@ test("corrigir ou deixar o filtro fecha apenas o aviso do próprio formulário",
     assert.equal(app.validarFormulario(form), true);
     assert.equal(mensagem.aberta, true);
 });
+
+for (const lote of [false, true]) {
+    test(`exclusão ${lote ? "em lote" : "individual"} bloqueia fechamento e reenvio até a resposta`, async () => {
+        const controles = new Map();
+        function controle(id) {
+            if (!controles.has(id)) controles.set(id, Object.assign(elemento(), {
+                eventos: {}, focus() {}, append() {},
+                addEventListener(tipo, acao) { this.eventos[tipo] = acao; },
+                showModal() { this.open = true; },
+                querySelector: controle, closest: controle
+            }));
+            return controles.get(id);
+        }
+        const sufixo = lote ? "Lote" : "Arquivo";
+        const form = controle("formExclusao" + sufixo);
+        const campo = controle("campo");
+        form.elements = { aceite: campo, confirmacao: campo };
+        const dialogo = controle(lote ? "excluirArquivadosLote" : "excluirArquivado");
+        const fechar = controle("[command=close]");
+        const cancelar = controle("cancelarExclusao" + sufixo);
+        const botao = controle("[type=submit]");
+        const animal = { id: "1", ID: "01" };
+        const totais = { historico: 0, pesagens: 0, canceladas: 0, lotes: 0 };
+        let concluir;
+        let envios = 0;
+        function enviar() {
+            envios++;
+            return new Promise(resolve => { concluir = resolve; });
+        }
+        const nome = lote ? "exclusaoLoteInterface" : "exclusaoArquivadoInterface";
+        const codigo = readFileSync(join(__dirname, "../scripts/" + nome + ".js"), "utf8");
+        const interfaceExclusao = runInNewContext(codigo + "\n" + nome, {
+            AbortController, iniciarAcaoBotao, sessaoDaPaginaAtiva: () => true, atualizarTabela() {},
+            document: { getElementById: controle, createElement: () => ({ append() {} }) },
+            arquivadosDados: {
+                impactoExclusao: () => ({ bloqueios: [], quantidades: totais }),
+                analisarExclusaoLote: () => ({ elegiveis: [animal], bloqueados: [], totais }),
+                excluirLote: enviar,
+                async excluirPermanentemente() { await enviar(); throw new Error("Conflito"); }
+            }
+        });
+        interfaceExclusao.iniciar();
+        await interfaceExclusao.abrir(lote ? [animal] : animal, false);
+        assert.equal(botao.disabled, true);
+        if (lote) {
+            controle("avancarExclusaoLote").eventos.click();
+            campo.value = "EXCLUIR 1 ANIMAL";
+            campo.eventos.input();
+        } else {
+            campo.checked = true;
+            campo.eventos.change();
+        }
+        assert.equal(botao.disabled, false);
+        const evento = { preventDefault() {} };
+        const pendente = form.eventos.submit(evento);
+        await form.eventos.submit(evento);
+        assert.equal(envios, 1);
+        for (const item of [fechar, cancelar, campo, botao]) assert.equal(item.disabled, true);
+        assert.equal(botao["aria-busy"], "true");
+        assert.match(botao.firstChild.className, /fa-spin/);
+        let bloqueado = false;
+        dialogo.eventos.cancel({ preventDefault() { bloqueado = true; } });
+        assert.equal(bloqueado, true);
+        concluir({ resultados: [], interrupcao: "Conflito", pendentes: 1 });
+        await pendente;
+        assert.equal(botao["aria-busy"], undefined);
+        assert.equal(botao.hidden, true);
+        assert.equal(botao.disabled, true);
+        assert.equal(fechar.disabled, false);
+        assert.equal(cancelar.disabled, false);
+    });
+}

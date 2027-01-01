@@ -5,7 +5,40 @@ function familiares() {
 }
 
 function prepararColecao() {
-    return familiares().createIndex({ usuario_id: 1 });
+    return Promise.all([
+        familiares().createIndex({ usuario_id: 1 }),
+        familiares().createIndex({ usuario_id: 1, origem: 1, arquivadoEm: -1 })
+    ]);
+}
+
+function listarArquivados(usuarioId) {
+    const projection = { nome: 1, ID: 1, tipo: 1, raca: 1, motivoSaida: 1, arquivadoEm: 1, revisaoArquivo: 1 };
+    return familiares().find({ usuario_id: usuarioId, origem: "arquivado" }, { projection })
+        .sort({ arquivadoEm: -1 }).toArray();
+}
+
+function buscarArquivoCompleto(_id, usuarioId, session) {
+    return familiares().findOne({ _id, usuario_id: usuarioId, origem: "arquivado" }, { session });
+}
+
+function retirarArquivo(_id, usuarioId, revisao, session) {
+    return familiares().deleteOne({
+        _id, usuario_id: usuarioId, origem: "arquivado",
+        revisaoArquivo: revisao === 0 ? { $in: [null, 0] } : revisao
+    }, { session });
+}
+
+function buscarArquivado(_id, usuarioId) {
+    const projection = {
+        nome: 1, ID: 1, tipo: 1, raca: 1, motivoSaida: 1, arquivadoEm: 1, nascimento: 1,
+        sexo: 1, peso: 1, paiId: 1, maeId: 1, procedencia: 1, versaoArquivo: 1
+    };
+    return familiares().findOne({ _id, usuario_id: usuarioId, origem: "arquivado" }, { projection });
+}
+
+function identificarFamiliares(usuarioId, ids) {
+    return familiares().find({ usuario_id: usuarioId, _id: { $in: ids } },
+        { projection: { nome: 1, ID: 1 } }).toArray();
 }
 
 function listar(usuarioId, session) {
@@ -52,6 +85,7 @@ function removerExterno(id, usuarioId, session) {
 }
 
 module.exports = {
+    buscarArquivoCompleto, retirarArquivo, listarArquivados, buscarArquivado, identificarFamiliares,
     prepararColecao, listar, nascimentosPorMae, identificarArquivados, temFilhos, cadastrar, buscarExterno,
     atualizarExterno, removerExterno
 };

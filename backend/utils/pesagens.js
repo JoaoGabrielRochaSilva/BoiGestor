@@ -17,4 +17,9 @@ function dataCivilNoFuso(instante, fuso) {
     return `${partes.year}-${partes.month}-${partes.day}`;
 }
 
-module.exports = { pesoDaPesagem, dataCivilNoFuso };
+// Uma pesagem antiga pode compartilhar o registro com um lançamento de valor zero.
+function temManejo(registro) {
+    return [registro?.producao, registro?.alimentacao].some(valor => valor != null && valor !== "");
+}
+
+module.exports = { pesoDaPesagem, dataCivilNoFuso, temManejo };

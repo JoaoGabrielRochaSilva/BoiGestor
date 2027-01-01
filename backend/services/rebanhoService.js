@@ -1,4 +1,5 @@
 const { executarTransacao } = require("../config/database");
+const { prepararArquivo } = require("./arquivadosService");
 const geneticaService = require("./geneticaService");
 const geneticaDAO = require("../models/geneticaDAO");
 const boiDAO = require("../models/boiDAO");
@@ -157,11 +158,12 @@ function remover(id, usuarioId, motivo, revisaoGenetica) {
         if (!animal) return animalIndisponivel;
         const conflito = geneticaService.validarReferencia(animal, { revisaoGenetica });
         if (conflito) return conflito;
-        await geneticaService.preservar(animal, usuarioId, session, motivo);
+        const arquivo = prepararArquivo(animal, motivo);
         const resultado = await boiDAO.remover(id, usuarioId, session);
         if (!resultado.deletedCount) return animalIndisponivel;
 
-        await vacinacaoDAO.registrarSaidaAnimal(animal, usuarioId, session);
+        await geneticaDAO.cadastrar(arquivo, usuarioId, session);
+        await vacinacaoDAO.registrarSaidaAnimal(animal, usuarioId, session, arquivo.arquivadoEm);
         return { success: true };
     });
 }

@@ -184,3 +184,41 @@
         left: 65vw;
     }
 }
+
+@media (max-width: 600px) {
+    .barra-animais [role="group"], #novoAnimal:not([hidden]), #filtrosArquivados button {
+        width: 100%;
+    }
+
+    .barra-animais [aria-pressed] {
+        flex: 1 1 auto;
+        padding-inline: 4px;
+    }
+
+    #filtrosArquivados label:first-child, #filtrosArquivados label:nth-child(2) {
+        flex-basis: 100%;
+    }
+}
+
+@media (max-width: 600px) {
+    #restaurarTodos, #excluirTodos, #formExclusaoLote button, #formRestauracao button, #formExclusaoArquivo button {
+        width: 100%;
+    }
+
+    #tabelaArquivados {
+        min-width: 100%;
+    }
+
+    /* A ficha mantém todos os detalhes disponíveis pelo nome. */
+    #tabelaArquivados tr > :is(:nth-child(3), :nth-child(4), :nth-child(5), :nth-child(6)) {
+        display: none;
+    }
+
+    #tabelaArquivados .acoes-arquivado {
+        flex-direction: column;
+    }
+
+    #tabelaArquivados td {
+        overflow-wrap: anywhere;
+    }
+}

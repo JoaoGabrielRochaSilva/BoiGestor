@@ -187,15 +187,15 @@ function removerAnimal(botao) {
     const animal = animalEmSaida;
     const dialog = document.getElementById("removerModal");
     if (!animal?.id) {
-        notificarTexto("Nenhum animal selecionado", "Selecione novamente o animal que deseja remover.", "erro", dialog);
+        notificarTexto("Nenhum animal selecionado", "Selecione novamente o animal que deseja arquivar.", "erro", dialog);
         return;
     }
 
     const motivo = document.getElementById("motivoSaida");
     if (!motivo.reportValidity()) return;
     return enviarFichaAnimal(dialog, botao, () => excluirAnimal(animal.id, motivo.value, animal.revisaoGenetica ?? 0), {
-        sucesso: "Animal removido", erro: "Erro ao remover animal",
-        descricao: () => `${identificarAnimal(animal)} saiu da lista do rebanho.`
+        sucesso: "Animal arquivado", erro: "Erro ao arquivar animal",
+        descricao: () => `${identificarAnimal(animal)} agora está em Animais → Arquivados.`
     }, () => {
         animalSelecionado = null;
     });

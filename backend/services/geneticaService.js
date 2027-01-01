@@ -197,19 +197,6 @@ function atualizarExterno(id, usuarioId, campos, referencia) {
     });
 }
 
-async function preservar(animal, usuarioId, session, motivoSaida) {
-    const { _id, nome, ID, raca, nascimento, paiId, maeId, composicao, precisaoNascimento,
-        filiacaoPai, filiacaoMae, procedencia, desmama, peso, tipo, acompanhar_reproducao } = animal;
-    const id = _id.toString();
-    if (!motivoSaida && !paiId && !maeId && !await boiDAO.temFilhos(id, usuarioId, session) &&
-        !await geneticaDAO.temFilhos(id, usuarioId, session) && !await matrizDAO.temEvento(_id, usuarioId, session)) return;
-    await geneticaDAO.cadastrar({
-        _id, nome, ID, raca, nascimento, paiId, maeId, composicao, precisaoNascimento,
-        filiacaoPai, filiacaoMae, procedencia, desmama, peso, tipo, acompanhar_reproducao, motivoSaida,
-        sexo: animal.sexo || sexoDoTipo(animal), origem: "arquivado"
-    }, usuarioId, session);
-}
-
 function removerExterno(id, usuarioId, revisaoGenetica) {
     return executarTransacao(async session => {
         const conta = await usuarioDAO.reservarEdicaoDoRebanho(usuarioId, session);
@@ -231,6 +218,6 @@ function removerExterno(id, usuarioId, revisaoGenetica) {
 }
 
 module.exports = {
-    listar, validarReferencia, sincronizarRaca, preparar, preservar, validarArvore,
+    listar, validarReferencia, sincronizarRaca, preparar, validarArvore,
     atualizarExterno, removerExterno
 };

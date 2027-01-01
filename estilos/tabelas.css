@@ -114,3 +114,194 @@ table > tbody > tr:hover {
     padding: var(--espaco-6);
     border-radius: var(--raio-12);
 }
+
+/* O Painel continua usando exclusivamente a tabela do rebanho ativo. */
+#Animais:has(#verArquivados[aria-pressed="true"]) > .divtable,
+#listaArquivados [hidden] {
+    display: none;
+}
+
+.barra-animais, .barra-animais [role="group"], #filtrosArquivados {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--espaco-12);
+}
+
+.barra-animais [role="group"] {
+    gap: 4px;
+    padding: 4px;
+    background: var(--cor-fundo-etiqueta-neutra);
+    border: 1px solid var(--cor-borda-tabela);
+    border-radius: var(--raio-12);
+}
+
+.barra-animais [aria-pressed], #filtrosArquivados button {
+    padding: var(--espaco-10) var(--espaco-12);
+    border: none;
+    border-radius: var(--raio-10);
+    background: transparent;
+    color: var(--cor-marca);
+    font-size: .875rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.barra-animais [aria-pressed] span {
+    padding: 2px 6px;
+    margin-left: 3px;
+    border-radius: var(--raio-12);
+    background: var(--cor-superficie);
+    color: var(--cor-marca);
+    font-size: .8rem;
+}
+
+.barra-animais [aria-pressed="true"] {
+    color: var(--cor-superficie);
+    background: var(--cor-marca);
+}
+
+.barra-animais [aria-pressed="false"]:hover, #filtrosArquivados button:hover {
+    background: var(--cor-fundo-etiqueta-verde);
+}
+
+#filtrosArquivados {
+    align-items: end;
+    padding: var(--espaco-20);
+}
+
+#filtrosArquivados label, #dadosArquivado dt {
+    color: var(--cor-texto-secundario);
+    font-size: .85rem;
+    font-weight: bold;
+}
+
+#filtrosArquivados label {
+    flex: 1 1 140px;
+    min-width: 0;
+}
+
+#filtrosArquivados label:first-child {
+    flex-basis: 210px;
+}
+
+#filtrosArquivados :is(input, select), #filtrosArquivados button {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    padding: var(--espaco-8);
+    margin: var(--espaco-6) 0 0;
+    background-color: var(--cor-superficie);
+    border-radius: var(--raio-10);
+    border: 1px solid var(--cor-borda-controle);
+    font-size: .875rem;
+    color: var(--cor-texto-card);
+}
+
+#filtrosArquivados button {
+    width: auto;
+    color: var(--cor-marca);
+}
+
+#listaArquivados p {
+    color: var(--cor-texto-secundario);
+}
+
+#estadoArquivados, #listaArquivados .divtable {
+    padding-bottom: var(--espaco-16);
+}
+
+#tabelaArquivados .span-cinza {
+    white-space: nowrap;
+}
+
+#fichaArquivado {
+    width: min(94vw, 620px);
+    max-height: 88vh;
+    overflow-wrap: anywhere;
+}
+
+#fichaArquivado h2, #dadosArquivado summary {
+    color: var(--cor-marca);
+}
+
+#dadosArquivado dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+    gap: var(--espaco-16);
+    margin: var(--espaco-20) 0;
+}
+
+#dadosArquivado dd {
+    margin-top: var(--espaco-6);
+}
+
+#dadosArquivado details, #dadosArquivado p {
+    border-top: 1px solid var(--cor-borda-tabela);
+    padding: var(--espaco-12) 0;
+    color: var(--cor-texto-secundario);
+}
+
+#dadosArquivado summary {
+    cursor: pointer;
+    font-weight: bold;
+}
+
+#dadosArquivado li {
+    margin: var(--espaco-10) 0 0 var(--espaco-20);
+}
+
+#filtrosArquivados :focus-visible {
+    outline: 2px solid var(--cor-marca);
+    outline-offset: 2px;
+}
+
+.botao-restaurar, #cancelarRestauracao, #excluirTodos {
+    border: 1px solid var(--cor-borda-controle);
+    border-radius: var(--raio-10);
+    padding: var(--espaco-10) var(--espaco-12);
+    font-weight: bold;
+    cursor: pointer;
+    color: var(--cor-marca);
+    background: var(--cor-superficie);
+}
+
+#restaurarTodos, #formRestauracao .botao-restaurar {
+    background: var(--cor-marca);
+    color: var(--cor-superficie);
+    border-color: var(--cor-marca);
+    box-shadow: var(--sombra-botao-secao);
+}
+
+#restaurarTodos {
+    margin-left: auto;
+    padding: var(--espaco-12) var(--espaco-16);
+    font-size: .9rem;
+}
+
+#restaurarTodos:hover:not(:disabled), .botao-restaurar:hover:not(:disabled) {
+    background: var(--cor-marca-hover);
+    color: var(--cor-superficie);
+}
+
+.botao-restaurar:disabled, #cancelarRestauracao:disabled, #excluirTodos:disabled {
+    opacity: .6;
+    cursor: default;
+}
+
+.acoes-arquivado {
+    display: flex;
+    gap: var(--espaco-8);
+}
+
+#excluirTodos {
+    color: var(--cor-perigo-vacinacao);
+    border-color: currentColor;
+    font-size: .9rem;
+}
+
+#excluirTodos:hover:not(:disabled) {
+    background: var(--cor-perigo-vacinacao);
+    color: var(--cor-superficie);
+}
