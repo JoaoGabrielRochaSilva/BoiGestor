@@ -171,8 +171,9 @@ div#footerMenu > .Sair:hover, #menu-hamburguer > .Sair:hover {
     top: 50px;
     left: auto;
     right: 16px;
-    width: fit-content;
-    min-width: 120px;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    margin: 0;
     background-color: var(--cor-menu);
     border: 3px solid var(--cor-borda-menu-mobile);
     padding: 7px;

@@ -4,7 +4,7 @@ const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { runInNewContext } = require("node:vm");
 
-const script = readFileSync(join(__dirname, "../scripts/vacinacaoDados.js"), "utf8");
+const script = readFileSync(join(__dirname, "../scripts/vacinacao/vacinacaoDados.js"), "utf8");
 const vacinacao = runInNewContext(script + "\nvacinacaoDados", { requisitarJson: () => dados });
 const lote = { animais_ids: ["lua", "sol"], quantidade_doses: 3 };
 const aplicada = { boi_id: "lua", numero_dose: 1, data_aplicacao: "2026-01-01" };

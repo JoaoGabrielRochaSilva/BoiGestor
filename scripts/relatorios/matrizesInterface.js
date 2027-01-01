@@ -218,7 +218,7 @@ const matrizesInterface = (() => {
         if (inseminacao) campo.add(new Option("+ Cadastrar doador externo", "novo"));
     }
 
-    function atualizarCamposEvento(evento) {
+    async function atualizarCamposEvento(evento) {
         const { tipo, metodo, resultado, data, partoPrevisto } = $id("formEventoMatrizes").elements;
         const reprodutor = $id("formEventoMatrizes").elements.reprodutor;
         if (evento?.target === metodo) selecionarReprodutor(metodo.value, reprodutor.value);
@@ -248,9 +248,11 @@ const matrizesInterface = (() => {
             const origem = opcoes.matrizes.find(item => item.id === matrizOriginal);
             aviso.textContent = `Ao salvar, o evento sairá de ${origem.nome} e passará para ${destino.selectedOptions[0].textContent}.`;
         }
-        $id("formEventoMatrizes").querySelector("[type=submit]").textContent = transferir ? "Transferir evento" : "Salvar evento";
         partoPrevisto.min = data.value;
-        cruzamentoInterface.conferirCobertura($id("formEventoMatrizes"));
+        const form = $id("formEventoMatrizes");
+        await cruzamentoInterface.conferirCobertura(form);
+        const salvar = form.querySelector("[type=submit]");
+        if (!salvar.disabled) salvar.textContent = transferir ? "Transferir evento" : "Salvar evento";
     }
 
     function abrirEvento(matriz = "", evento, paiId, tipo = "cobertura") {
@@ -350,6 +352,9 @@ const matrizesInterface = (() => {
         });
 
         const evento = $id("formEventoMatrizes");
+        $id("eventoMatrizes").addEventListener("close", () => {
+            if (!$id("eventoMatrizes").open) cruzamentoInterface.limparAlerta();
+        });
         evento.addEventListener("change", atualizarCamposEvento);
         evento.addEventListener("submit", item => {
             if (!cruzamentoInterface.podeSalvar(evento)) {

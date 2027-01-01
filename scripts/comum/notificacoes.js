@@ -85,10 +85,39 @@ function validarFormulario(form, regras = {}) {
     return true;
 }
 
-function mostrarErroAutenticacao(texto) {
+// Só libera o envio quando o JavaScript da página já pode interceptá-lo.
+function prepararFormularioAcesso(form, enviar) {
+    const botao = form.querySelector('button[type="submit"]');
+    const mensagem = document.getElementById("mensagem");
+    if (typeof requisitarJson !== "function" || typeof $ !== "function") return;
+
+    function limparErro() {
+        $(mensagem).stop(true, true).hide();
+        const campo = form.querySelector('[aria-invalid="true"]');
+        campo?.removeAttribute("aria-invalid");
+        campo?.removeAttribute("aria-describedby");
+    }
+
+    form.addEventListener("input", limparErro);
+    form.addEventListener("submit", evento => {
+        evento.preventDefault();
+        if (botao.disabled) return;
+        limparErro();
+        enviar();
+    });
+    document.getElementById("avisoInicializacao").hidden = true;
+    botao.disabled = false;
+}
+
+function mostrarErroAutenticacao(texto, campo) {
     const mensagem = document.getElementById("mensagem");
     mensagem.textContent = texto;
     $(mensagem).stop(true, true).hide().fadeIn(250);
+    if (campo) {
+        campo.setAttribute("aria-invalid", "true");
+        campo.setAttribute("aria-describedby", mensagem.id);
+        campo.focus();
+    }
 }
 
 // Mantém os nós originais (inclusive ícones) para restaurá-los ao fim da ação.

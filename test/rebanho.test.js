@@ -5,7 +5,7 @@ const { join } = require("node:path");
 const { runInNewContext } = require("node:vm");
 
 function carregarScripts(contexto) {
-    const ler = nome => readFileSync(join(__dirname, "../scripts", nome + ".js"), "utf8");
+    const ler = nome => readFileSync(join(__dirname, "../scripts/rebanho", nome + ".js"), "utf8");
     runInNewContext(["dados", "interface"].map(ler).join("\n"), contexto);
     return contexto;
 }

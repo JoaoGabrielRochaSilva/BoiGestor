@@ -1,14 +1,7 @@
 const formCadastro = document.getElementById("formCadastro");
 
-formCadastro.addEventListener("submit", async (evento) => {
-    evento.preventDefault();
-
+prepararFormularioAcesso(formCadastro, async () => {
     const botao = formCadastro.querySelector('button[type="submit"]');
-    if (botao.disabled) return;
-
-    const mensagem = document.getElementById("mensagem");
-    $(mensagem).stop(true, true).hide();
-
     const campos = formCadastro.elements;
     const dados = {
         nome: campos.nome.value.trim(),
@@ -17,13 +10,14 @@ formCadastro.addEventListener("submit", async (evento) => {
         senha: campos.senha.value
     };
 
-    if (!dados.nome || !dados.email || !dados.username || !dados.senha.trim()) {
-        mostrarErroAutenticacao("Preencha todos os campos obrigatórios.");
+    const vazio = [...formCadastro.querySelectorAll("input[required]")].find(campo => !campo.value.trim());
+    if (vazio) {
+        mostrarErroAutenticacao("Preencha todos os campos obrigatórios.", vazio);
         return;
     }
 
     if (!campos.email.validity.valid) {
-        mostrarErroAutenticacao("Informe um e-mail válido.");
+        mostrarErroAutenticacao("Informe um e-mail válido.", campos.email);
         return;
     }
 
@@ -39,7 +33,7 @@ formCadastro.addEventListener("submit", async (evento) => {
         formCadastro.reset();
         window.location.href = "login.html";
     } catch (erro) {
-        mostrarErroAutenticacao(erro.message);
+        mostrarErroAutenticacao(erro.message, campos.namedItem(erro.campo));
     } finally {
         restaurar();
     }

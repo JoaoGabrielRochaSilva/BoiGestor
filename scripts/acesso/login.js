@@ -2,19 +2,17 @@
     Login e encerramento da sessão do usuário.
 */
 
-document.getElementById("formLogin")?.addEventListener("submit", evento => {
-    evento.preventDefault();
-    login();
-});
+const formLogin = document.getElementById("formLogin");
+if (formLogin) prepararFormularioAcesso(formLogin, login);
 
 async function login() {
     const usuario = document.getElementById("user");
     const senha = document.getElementById("senha");
-    const mensagem = document.getElementById("mensagem");
     const botao = usuario.form.querySelector("button");
-    if (botao.disabled) return;
-
-    $(mensagem).stop(true, true).hide();
+    if (!usuario.value.trim()) {
+        mostrarErroAutenticacao("Informe o usuário.", usuario);
+        return;
+    }
     const restaurar = iniciarAcaoBotao(botao, "Entrando…");
 
     const mensagemPadrao = "Não foi possível realizar o login.";

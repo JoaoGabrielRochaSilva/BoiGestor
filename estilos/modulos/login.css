@@ -18,11 +18,11 @@ main {
 }
 
 div#divImg {
-    --imagem-alternativa: url(../imagens/RebanhoMarrom.jpg);
+    --imagem-alternativa: url(../../imagens/RebanhoMarrom.jpg);
 
     position: relative;
     width: 50%;
-    background-image: url(../imagens/imglogin.jpg);
+    background-image: url(../../imagens/imglogin.jpg);
     background-position: center;
     background-repeat: no-repeat;
     background-size: cover;
@@ -63,9 +63,9 @@ div#divImg > section >  p {
 }
 
 .cadastro #divImg {
-    --imagem-alternativa: url(../imagens/vacas.jpg);
+    --imagem-alternativa: url(../../imagens/vacas.jpg);
 
-    background-image: url(../imagens/campo.jpg);
+    background-image: url(../../imagens/campo.jpg);
     box-shadow: var(--sombra-menu-login-esquerda);
 }
 

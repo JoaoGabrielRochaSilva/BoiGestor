@@ -187,6 +187,8 @@ function montarTabelaAnimais(animais) {
         const nome = document.createElement("button");
         nome.type = "button";
         nome.className = "link-vacinacao";
+        nome.setAttribute("aria-controls", "menu-EditaRemove");
+        nome.setAttribute("aria-expanded", "false");
         nome.textContent = animal.nome;
         linha.insertCell().append(nome);
         linha.insertCell().textContent = racaExibida(animal);
@@ -238,7 +240,7 @@ function montarTabelaRebanho(animais) {
     // A biblioteca recria as linhas ao ordenar ou paginar a tabela.
     conteudo.addEventListener("click", evento => {
         const linha = evento.target.closest("tr[data-boi-id]");
-        if (linha) EditaRemove(linha.dataset.boiId, evento);
+        if (linha) abrirMenuAnimal(linha, evento);
     });
 
     secao.append(conteudo);
@@ -263,22 +265,21 @@ function limparFiltro() {
 
 let animalSelecionado = null;
 
-// Na ativação por teclado, posicione o menu junto à linha em vez de usar as coordenadas do ponteiro.
-function EditaRemove(id, event) {
-    animalSelecionado = bois.find(boi => boi.id === id);
+function abrirMenuAnimal(linha, evento) {
+    animalSelecionado = bois.find(boi => boi.id === linha.dataset.boiId);
     if (!animalSelecionado) return;
 
-    const origem = event.target.getBoundingClientRect();
+    const nome = linha.querySelector("button.link-vacinacao");
     const menu = document.getElementById("menu-EditaRemove");
-    menu.style.left = (event.detail ? event.pageX : origem.left + window.scrollX) + "px";
-    menu.style.top = (event.detail ? event.pageY : origem.bottom + window.scrollY) + "px";
-
-    menu.classList.remove("oculto");
-    document.addEventListener("click", fecharMenuAnimal, { capture: true, once: true });
+    nome.focus({ preventScroll: true });
+    abrirMenuRegistro(menu, evento);
+    nome.setAttribute("aria-expanded", "true");
+    menu.addEventListener("beforetoggle", () => nome.setAttribute("aria-expanded", "false"), { once: true });
 }
 
 function fecharMenuAnimal() {
-    document.getElementById("menu-EditaRemove").classList.add("oculto");
+    const menu = document.getElementById("menu-EditaRemove");
+    if (menu.matches(":popover-open")) menu.hidePopover();
 }
 
 let pesoEmEdicao;
@@ -499,16 +500,19 @@ function acompanharDataVacinacao() {
 function iniciarSistema() {
     arquivadosInterface.iniciar();
     acompanharRebanho();
+    const menuAnimal = document.getElementById("menu-EditaRemove");
+    menuAnimal.addEventListener("click", fecharMenuAnimal);
+    menuAnimal.addEventListener("focusout", evento => {
+        if (!menuAnimal.contains(evento.relatedTarget)) fecharMenuAnimal();
+    });
     redimensionarMenu();
     const nav = document.getElementById('menu-hamburguer');
     const btn = document.getElementById('btnHamburguer');
 
     nav.addEventListener('toggle', (event) => {
-        if (event.newState === 'open') {
-            btn.classList.add('aberto');
-        } else {
-            btn.classList.remove('aberto');
-        }
+        const aberto = event.newState === "open";
+        btn.classList.toggle("aberto", aberto);
+        btn.setAttribute("aria-expanded", String(aberto));
     });
 
     nav.addEventListener("click", evento => {

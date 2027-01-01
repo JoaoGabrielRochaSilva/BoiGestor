@@ -179,12 +179,6 @@
     }
 }
 
-@media screen and (max-width: 450px) {
-    #menu-hamburguer {
-        left: 65vw;
-    }
-}
-
 @media (max-width: 600px) {
     .barra-animais [role="group"], #novoAnimal:not([hidden]), #filtrosArquivados button {
         width: 100%;

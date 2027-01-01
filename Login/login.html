@@ -2,20 +2,20 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src-attr 'unsafe-inline'; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data:; connect-src 'self' https://boigestor-backend.onrender.com http://localhost:* http://127.0.0.1:*; frame-src https://app.powerbi.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src-attr 'unsafe-inline'; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data:; connect-src 'self' https://boigestor-backend.onrender.com http://localhost:* http://127.0.0.1:*; frame-src https://app.powerbi.com; object-src 'none'; base-uri 'none'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login-Boi Gestor</title>
 
-    <link rel="stylesheet" href="../estilos/variaveis.css">
-    <link rel="stylesheet" href="../estilos/login.css">
+    <link rel="stylesheet" href="../estilos/base/variaveis.css">
+    <link rel="stylesheet" href="../estilos/modulos/login.css">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous">
     <script src="../lib/jquerry.js"></script>
 
-    <script src="../scripts/config.js"></script>
+    <script src="../scripts/comum/config.js"></script>
 
-    <script src="../scripts/notificacoes.js"></script>
-    <script src="../scripts/login.js" defer></script>
+    <script src="../scripts/comum/notificacoes.js"></script>
+    <script src="../scripts/acesso/login.js" defer></script>
 </head>
 <body>
     <main>
@@ -30,16 +30,17 @@
             <img src="../imagens/Logo de Boi Gestor__.png" alt="Boi Gestor">
             <h1>Bem-Vindo ao <span>Boi Gestor</span></h1>
             <h2>Entre na sua conta para gerenciar seu rebanho</h2>
+            <p id="avisoInicializacao" role="status">Carregando formulário… Se a espera continuar, recarregue a página.</p>
             <div id="mensagem" role="alert"></div>
             <p>
                 <label for="user">Usuário</label>
-                <input type="text" name="user" id="user" autocomplete="username" placeholder="Digite seu usuário">
+                <input type="text" name="user" id="user" required autocomplete="username" placeholder="Digite seu usuário">
             </p>
             <p>
                 <label for="senha">Senha</label>
-                <input type="password" name="senha" id="senha" autocomplete="current-password" placeholder="Digite sua senha">
+                <input type="password" name="senha" id="senha" required autocomplete="current-password" placeholder="Digite sua senha">
             </p>
-            <button type="submit">
+            <button type="submit" disabled>
                 <i class="fa-solid fa-arrow-right-to-bracket"></i> Entrar
             </button>
             <p class="acesso-alternativo">Ainda não tem conta? <a href="cadastro.html">Cadastre-se</a></p>

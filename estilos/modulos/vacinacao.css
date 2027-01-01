@@ -90,19 +90,6 @@ div#resumoVacinação > div > p > span {
     color: var(--cor-ajuda-vacinacao);
 }
 
-#menuAcoesVacinacao {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    border: 0;
-}
-
-#menuAcoesVacinacao > button {
-    width: 100%;
-}
-
 .status-vacinacao-animal,
 .acoes-dose-vacinacao {
     display: flex;

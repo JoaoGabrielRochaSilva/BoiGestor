@@ -5,9 +5,64 @@ const { join } = require("node:path");
 const { runInNewContext } = require("node:vm");
 
 function carregar(contexto = {}) {
-    const codigo = readFileSync(join(__dirname, "../scripts/arquivadosDados.js"), "utf8");
+    const codigo = readFileSync(join(__dirname, "../scripts/rebanho/arquivados/arquivadosDados.js"), "utf8");
     return runInNewContext(codigo + "\narquivadosDados", contexto);
 }
+
+test("a atualização suspende a seleção antiga e só aceita a última leitura dos arquivados", async () => {
+    const elementos = new Map();
+    function elemento(id) {
+        if (!elementos.has(id)) elementos.set(id, {
+            setAttribute(nome, valor) { this[nome] = valor; },
+            removeAttribute(nome) { delete this[nome]; }
+        });
+        return elementos.get(id);
+    }
+    const pendentes = [];
+    const ativos = [{ id: "a" }, { id: "b" }];
+    const interfaceArquivos = runInNewContext(readFileSync(join(__dirname,
+        "../scripts/rebanho/arquivados/arquivadosInterface.js"), "utf8") + "\narquivadosInterface", {
+        document: { getElementById: elemento },
+        FormData: class { *[Symbol.iterator]() {} },
+        bois: ativos,
+        AbortController,
+        sessaoDaPaginaAtiva: () => true,
+        atualizarTabelaPaginada() {},
+        arquivadosDados: {
+            listar: () => new Promise((resolve, reject) => pendentes.push({ resolve, reject })),
+            filtrar: lista => lista
+        }
+    });
+    const inicial = interfaceArquivos.atualizar();
+    pendentes[0].resolve([{ id: "c" }]);
+    await inicial;
+    assert.equal(elemento("totalArquivados").textContent, 1);
+    assert.equal(elemento("excluirTodos").disabled, false);
+
+    ativos.pop();
+    const anterior = interfaceArquivos.atualizar();
+    const atual = interfaceArquivos.atualizar();
+    pendentes[1].resolve([]);
+    await anterior;
+    assert.equal(elemento("totalAtivos").textContent, 1);
+    assert.equal(elemento("totalArquivados").textContent, "…");
+    assert.equal(elemento("verArquivados")["aria-busy"], "true");
+    assert.equal(elemento("conteudoArquivados").hidden, true);
+    assert.equal(elemento("excluirTodos").disabled, true);
+    assert.equal(elemento("restaurarTodos").disabled, true);
+
+    pendentes[2].resolve([{ id: "b" }, { id: "c" }]);
+    await atual;
+    assert.equal(elemento("totalArquivados").textContent, 2);
+    assert.equal(elemento("verArquivados")["aria-busy"], undefined);
+    assert.equal(elemento("conteudoArquivados").hidden, false);
+    const falha = interfaceArquivos.atualizar();
+    pendentes[3].reject(new Error("Sem conexão"));
+    await falha;
+    assert.equal(elemento("totalArquivados").textContent, "—");
+    assert.equal(elemento("relerArquivados").hidden, false);
+    assert.equal(elemento("restaurarTodos").disabled, true);
+});
 
 const animais = [
     { ID: 17, nome: "Pérola", tipo: "Matriz", raca: "Nelore", motivoSaida: "venda", diaSaida: "2025-01-31" },

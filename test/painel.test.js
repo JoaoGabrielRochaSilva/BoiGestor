@@ -4,6 +4,17 @@ const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { runInNewContext } = require("node:vm");
 
+test("o peso médio distingue ausência de animais, média zero e média com dados", () => {
+    const contexto = {};
+    const dados = readFileSync(join(__dirname, "../scripts/rebanho/dados.js"), "utf8");
+    const relatorio = readFileSync(join(__dirname, "../scripts/relatorios/relatorioDados.js"), "utf8");
+    const exibir = runInNewContext(dados + "\n" + relatorio +
+        '\nanimais => { bois = animais; return relatorioDados.medida(calcPesoMédio(), "kg", 1); }', contexto);
+    assert.equal(exibir([]), "—");
+    assert.equal(exibir([{ peso: 0 }]), "0 kg");
+    assert.equal(exibir([{ peso: 320 }, { peso: 335 }]), "327,5 kg");
+});
+
 test("o painel separa as contagens por raça e tipo e recria os gráficos ao atualizar", () => {
     const graficos = new Map();
     const destruidos = [];
@@ -21,7 +32,7 @@ test("o painel separa as contagens por raça e tipo e recria os gráficos ao atu
         contVacinacao: status => status === "Pendente" ? 3 : 1,
         contarPorCampo: campo => campo === "raca" ? { nelore: 2, gir: 1 } : { matriz: 3 }
     };
-    runInNewContext(readFileSync(join(__dirname, "../scripts/painelInterface.js"), "utf8"), painel);
+    runInNewContext(readFileSync(join(__dirname, "../scripts/painel/painelInterface.js"), "utf8"), painel);
     painel.corDoTema = nome => nome;
     painel.montarGraficoMetasPainel = () => {};
     painel.montarGraficos();

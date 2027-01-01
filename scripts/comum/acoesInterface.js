@@ -1,3 +1,14 @@
+// O menu precisa caber na tela mesmo quando a tabela tem rolagem própria.
+function abrirMenuRegistro(menu, evento) {
+    const origem = evento.target.getBoundingClientRect();
+    const x = evento.detail ? evento.clientX : origem.left;
+    const y = evento.detail ? evento.clientY : origem.bottom;
+    menu.showPopover();
+    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - menu.offsetHeight - 8)) + "px";
+    menu.querySelector("button").focus({ preventScroll: true });
+}
+
 // Ações comuns às linhas do tempo e à árvore genealógica.
 function botaoHistorico(texto, icone, acao, perigo = false) {
     const botao = document.createElement("button");
